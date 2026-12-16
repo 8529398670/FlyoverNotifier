@@ -223,12 +223,12 @@ func ( engine *Engine ) keysFor( scope string , store *db.Store , records map[ u
 
 // spender counts requests in the database the key is in, which is borrowed
 // each time: the feed asks long after this look is over.
-func ( engine *Engine ) spender( scope string , holder_id uint64 ) ( spend func( string , int , time.Time ) ( bool , error ) ) {
-	spend = func( name string , daily int , now time.Time ) ( ok bool , err error ) {
+func ( engine *Engine ) spender( scope string , holder_id uint64 ) ( spend func( string , int , int , time.Time ) ( bool , error ) ) {
+	spend = func( name string , cost int , daily int , now time.Time ) ( ok bool , err error ) {
 		store , release , err := engine.manager.Acquire( scope )
 		if err != nil { return }
 		defer release()
-		ok , err = models.SpendSource( store , holder_id , name , daily , now )
+		ok , err = models.SpendSource( store , holder_id , name , cost , daily , now )
 		return
 	}
 	return

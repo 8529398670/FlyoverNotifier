@@ -33,9 +33,14 @@ const Sources = {
   openKey( source ) {
     this.keyFor = source.name;
     Dom.text( Dom.get( "source-key-label" ) , I18n.get( "sources.key_label" ).replace( "{name}" , source.label ) );
+    Dom.text( Dom.get( "source-key-help" ) , this.keyHelp( source ) );
     Dom.get( "source-key" ).value = "";
     Dom.show( Dom.get( "source-key-form" ) , true );
     Dom.get( "source-key" ).focus();
+  },
+
+  keyHelp( source ) {
+    return ( source.key_pair ? I18n.get( "sources.key_pair_help" ) + " " : "" ) + I18n.get( "sources.key_help" );
   },
 
   closeKey() {
@@ -77,7 +82,7 @@ const Sources = {
       ] } ),
       Dom.el( "td" , { text: source.daily > 0 ? I18n.get( "sources.use" ).replace( "{used}" , String( source.used_today ) ).replace( "{daily}" , String( source.daily ) ) : "" } ),
       Dom.el( "td" , { children: [ Dom.rowActions( source.label , [
-        source.needs_key ? button( source.key_set ? "key_change" : "key_add" , "btn-outline-primary" , () => this.openKey( source ) ) : null,
+        source.takes_key ? button( source.key_set ? "key_change" : "key_add" , "btn-outline-primary" , () => this.openKey( source ) ) : null,
         button( source.enabled ? "turn_off" : "turn_on" , "btn-outline-secondary" , () => this.toggle( source ) ),
         source.key_set ? button( "key_remove" , "btn-outline-danger" , () => this.removeKey( source ) ) : null,
       ] , 3 ) ] } ),

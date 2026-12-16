@@ -1166,7 +1166,7 @@ notifications:
 # badges are the ones under sources, below.
 source_keys:
   heading: "Source keys"
-  description: "Some aircraft sources need a key. Your own is used for your zones if you add one. Otherwise you share the one set here by an admin, or by the server's owner."
+  description: "Some aircraft sources need a key, and others allow more with one. Your own is used for your zones if you add one. Otherwise you share the one set here by an admin, or by the server's owner."
   my_heading: "Your keys"
   my_intro: "Optional. Only your zones are asked about with them."
   shared_heading: "Keys for everyone here"
@@ -1179,8 +1179,9 @@ source_keys:
   from_instance: "Shared here"
   from_server: "The server's"
   from_none: "None"
+  from_optional: "None needed"
   off_by_owner: "Switched off by the server's owner."
-  use: "{used} of {daily} requests today"
+  use: "{used} of {daily} used today"
   remove_confirm: "Remove this key for {name}? The next shared key is used instead, if there is one."
 
 # The owner's Aircraft sources screen (static/js/sources.js).
@@ -1207,8 +1208,9 @@ sources:
   key_add: "Add key"
   key_change: "Change key"
   key_remove: "Remove key"
-  key_remove_confirm: "Remove the key for {name}? It stops being asked until you add one."
+  key_remove_confirm: "Remove the key for {name}? If it needs one, it stops being asked until you add another."
   key_label: "Key for {name}"
+  key_pair_help: "Enter the client id and secret as id:secret."
   key_help: "Stored encrypted, and never shown again."
   key_save: "Save key"
   ipb_heading: "iPB"

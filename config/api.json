@@ -401,10 +401,14 @@
       "AircraftSource": {
         "properties": {
           "daily": {
-            "description": "The most requests in one UTC day, 0 for no limit of ours.",
+            "description": "The most requests in one UTC day, or credits for a source that charges by size. 0 for no limit of ours.",
             "type": "integer"
           },
           "enabled": {
+            "type": "boolean"
+          },
+          "key_pair": {
+            "description": "The key is a client id and secret, written id:secret.",
             "type": "boolean"
           },
           "key_set": {
@@ -441,6 +445,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "takes_key": {
+            "description": "A key can be set. Without needs_key it is optional, and allows more.",
+            "type": "boolean"
+          },
           "used_today": {
             "description": "Counted for sources with a daily limit.",
             "type": "integer"
@@ -452,6 +460,7 @@
         "required": [
           "daily",
           "enabled",
+          "key_pair",
           "key_set",
           "label",
           "last_count",
@@ -459,6 +468,7 @@
           "name",
           "needs_key",
           "reserve",
+          "takes_key",
           "used_today",
           "website"
         ],
@@ -2173,7 +2183,7 @@
       "SourceKey": {
         "properties": {
           "daily": {
-            "description": "The most requests in one UTC day with one key, 0 for no limit of ours.",
+            "description": "The most requests in one UTC day with one key, or credits for a source that charges by size. 0 for no limit of ours.",
             "type": "integer"
           },
           "enabled": {
@@ -2189,6 +2199,10 @@
               "none"
             ],
             "type": "string"
+          },
+          "key_pair": {
+            "description": "The key is a client id and secret, written id:secret.",
+            "type": "boolean"
           },
           "key_set": {
             "description": "The key this list is about is saved: yours, or your instance's in the admin list.",
@@ -2211,6 +2225,10 @@
           "name": {
             "type": "string"
           },
+          "needs_key": {
+            "description": "False when the source is asked without a key too, and a key only allows more.",
+            "type": "boolean"
+          },
           "reserve": {
             "description": "Asked only when no other source has answered about a place for 30 seconds.",
             "type": "boolean"
@@ -2231,10 +2249,12 @@
           "daily",
           "enabled",
           "key_from",
+          "key_pair",
           "key_set",
           "label",
           "last_count",
           "name",
+          "needs_key",
           "reserve",
           "used_today",
           "website"

@@ -58,9 +58,14 @@ An aircraft alerts once per zone, and again only after 15 minutes away.
 |---|---|---|
 | [adsb.fi](https://adsb.fi) | None | Main |
 | [FlyItalyADSB](https://flyitalyadsb.com) | Free | Main, once a key is added |
-| [airplanes.live](https://airplanes.live) | Needed | Main, once a key is added. Not tested |
-| [adsb.lol](https://adsb.lol) | None | Reserve: 500 requests a day |
+| [airplanes.live](https://airplanes.live) | For people who feed it | Main, once a key is added. Not tested |
+| [adsb.lol](https://adsb.lol) | Optional, free on request | Reserve: 500 requests a day, 1,000 with a key |
+| [OpenSky Network](https://opensky-network.org) | Optional, free account | Reserve: 400 credits a day, 4,000 with a key. No aircraft types or military flag |
+| [AvioADSB](https://avioadsb.org) | Optional, for people who feed it | Reserve: 100 requests a day, 10,000 a month with a key. Places up to 100 NM |
 | [ADS-B Exchange](https://www.adsbexchange.com) | Paid, RapidAPI | Reserve: 10,000 requests a month. Not tested |
+
+An OpenSky key is the client id and secret from its account page, entered as
+`id:secret`.
 
 Keys can be set at three levels, and the nearest one is used:
 

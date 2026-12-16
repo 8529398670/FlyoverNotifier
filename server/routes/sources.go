@@ -25,9 +25,11 @@ type sourceRow struct {
 	License   string    `json:"license"`
 	Reserve   bool      `json:"reserve" jsonschema_description:"Asked only when no other source has answered about a place for 30 seconds."`
 	NeedsKey  bool      `json:"needs_key"`
+	TakesKey  bool      `json:"takes_key" jsonschema_description:"A key can be set. Without needs_key it is optional, and allows more."`
+	KeyPair   bool      `json:"key_pair" jsonschema_description:"The key is a client id and secret, written id:secret."`
 	KeySet    bool      `json:"key_set"`
 	Enabled   bool      `json:"enabled"`
-	Daily     int       `json:"daily" jsonschema_description:"The most requests in one UTC day, 0 for no limit of ours."`
+	Daily     int       `json:"daily" jsonschema_description:"The most requests in one UTC day, or credits for a source that charges by size. 0 for no limit of ours."`
 	UsedToday int       `json:"used_today" jsonschema_description:"Counted for sources with a daily limit."`
 	LastOK    time.Time `json:"last_ok,omitzero"`
 	LastCount int       `json:"last_count" jsonschema_description:"Aircraft in the last answer."`
@@ -56,8 +58,8 @@ func ( handlers *Handlers ) listSources( c fiber.Ctx , in *apidoc.None ) ( reply
 		status := handlers.Feed.StatusOf( adsb.ServerHolder , source.Name )
 		reply.Sources = append( reply.Sources , sourceRow{
 			Name: source.Name , Label: source.Label , Website: source.Website , License: source.License,
-			Reserve: source.Reserve , NeedsKey: source.NeedsKey , KeySet: record.Key != "" , Enabled: record.Off == false,
-			Daily: source.Daily , UsedToday: record.UsedToday( time.Now() ),
+			Reserve: source.Reserve , NeedsKey: source.NeedsKey , TakesKey: source.TakesKey() , KeyPair: source.KeyPair , KeySet: record.Key != "" , Enabled: record.Off == false,
+			Daily: source.DailyLimit( record.Key != "" ) , UsedToday: record.UsedToday( time.Now() ),
 			LastOK: status.LastOK , LastCount: status.LastCount , LastError: status.LastError , RetryAt: status.RetryAt,
 		} )
 	}
@@ -81,10 +83,11 @@ type sourceKeyRequest struct {
 // )
 func ( handlers *Handlers ) setSourceKey( c fiber.Ctx , in *sourceKeyRequest ) ( reply *okReply , err error ) {
 	source := adsb.FindSource( in.Name )
-	if source == nil || source.NeedsKey == false {
+	if source == nil || source.TakesKey() == false {
 		err = refuse( fiber.StatusNotFound , "no such source" )
 		return
 	}
+	if err = checkKeyPair( source , in.Key ); err != nil { return }
 	set_err := models.SetSourceKey( handlers.Instances.Control() , 0 , source.Name , in.Key )
 	if errors.Is( set_err , models.ErrSourceKey ) {
 		err = refuse( fiber.StatusBadRequest , set_err.Error() )
@@ -97,6 +100,16 @@ func ( handlers *Handlers ) setSourceKey( c fiber.Ctx , in *sourceKeyRequest ) (
 	handlers.Feed.Retry( source.Name )
 	handlers.audit( c , logs.KindAdmin , "source key set" , fiber.Map{ "source": source.Name , "removed": in.Key == "" } )
 	reply = &okReply{ Ok: true }
+	return
+}
+
+// checkKeyPair refuses half of a two-part key, the likely mistake.
+func checkKeyPair( source *adsb.Source , key string ) ( err error ) {
+	key = strings.TrimSpace( key )
+	if source.KeyPair == false || key == "" { return }
+	if id , secret , _ := strings.Cut( key , ":" ); id == "" || secret == "" {
+		err = refuse( fiber.StatusBadRequest , "this key is a client id and secret, written id:secret" )
+	}
 	return
 }
 

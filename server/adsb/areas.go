@@ -30,6 +30,12 @@ type Area struct {
 // Plan covers the wanted circles with as few areas as it easily can. The same
 // circles give the same areas, whatever order they come in.
 func Plan( wanted []Area ) ( areas []Area ) {
+	areas = planWithin( wanted , mergeRadiusNm )
+	return
+}
+
+// planWithin is Plan with the largest circle that may be made by merging.
+func planWithin( wanted []Area , merge_radius int ) ( areas []Area ) {
 	areas = []Area{}
 	sorted := append( []Area{} , wanted... )
 	sort.Slice( sorted , func( i int , j int ) bool {
@@ -43,7 +49,7 @@ func Plan( wanted []Area ) ( areas []Area ) {
 		placed := false
 		for index := range areas {
 			joined := enclose( areas[ index ] , area )
-			if joined.RadiusNm > max( mergeRadiusNm , areas[ index ].RadiusNm ) { continue }
+			if joined.RadiusNm > max( min( merge_radius , mergeRadiusNm ) , areas[ index ].RadiusNm ) { continue }
 			areas[ index ] = joined
 			placed = true
 			break

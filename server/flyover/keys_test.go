@@ -49,7 +49,7 @@ func TestTheKeysAPersonsZonesAreAskedWith( t *testing.T ) {
 		used[ key.Secret ] = true
 		if _ , has := asker.Keys[ adsb.SourceFlyItaly ]; has { t.Fatal( "a key nobody set" ) }
 		if key.Secret == "alices" {
-			if ok , spend_err := key.Spend( adsb.SourceADSBExchange , 10 , time.Now() ); ok == false || spend_err != nil { t.Fatalf( "%v %v" , ok , spend_err ) }
+			if ok , spend_err := key.Spend( adsb.SourceADSBExchange , 1 , 10 , time.Now() ); ok == false || spend_err != nil { t.Fatalf( "%v %v" , ok , spend_err ) }
 		}
 	}
 	if used[ "alices" ] == false || used[ "instances" ] == false { t.Fatalf( "%v" , used ) }

@@ -2,6 +2,7 @@ package adsb
 
 import (
 	fmt "fmt"
+	io "io"
 	math "math"
 	http "net/http"
 	url "net/url"
@@ -17,6 +18,8 @@ const (
 	SourceFlyItaly      = "flyitaly"
 	SourceAirplanesLive = "airplaneslive"
 	SourceADSBLol       = "adsblol"
+	SourceOpenSky       = "opensky"
+	SourceAvioADSB      = "avioadsb"
 	SourceADSBExchange  = "adsbexchange"
 )
 
@@ -31,18 +34,63 @@ type Source struct {
 	License string
 	// Reserve sources have small quotas: they are asked only about an area
 	// no other source has answered for lately.
-	Reserve  bool
-	NeedsKey bool
+	Reserve bool
+	// NeedsKey sources are not asked without a key. OptionalKey ones are
+	// asked either way, and allow more with one.
+	NeedsKey    bool
+	OptionalKey bool
+	// KeyPair is a key made of two parts, written id:secret.
+	KeyPair bool
 	// Every is how often one area is asked about, Gap the least time between
 	// two requests whatever the number of areas, and Daily the most requests
-	// in one UTC day (0 for no limit of ours).
-	Every time.Duration
-	Gap   time.Duration
-	Daily int
+	// in one UTC day (0 for no limit of ours), DailyWithKey the same for a
+	// source whose key is optional.
+	Every        time.Duration
+	Gap          time.Duration
+	Daily        int
+	DailyWithKey int
+	// MaxRadiusNm is the largest circle it answers for, 0 for MaxRadiusNm.
+	// A place that needs more is left to the other sources.
+	MaxRadiusNm int
 
 	base  func( settings config.FlyoverSection ) string
 	path  func( area Area ) string
 	apply func( header http.Header , base *url.URL , key string )
+	// cost is how much of the day one request uses, nil for 1.
+	cost func( area Area ) int
+	// token exchanges a key for what apply sends, nil when the key is sent
+	// as it is.
+	token func( settings config.FlyoverSection ) ( address string )
+	// parse reads an answer, nil for the shape most of them share (Parse).
+	parse func( body io.Reader , source string , received time.Time ) ( list []*Aircraft , err error )
+}
+
+// TakesKey is whether a key can be set for it at all.
+func ( source *Source ) TakesKey() ( result bool ) {
+	result = source.NeedsKey || source.OptionalKey
+	return
+}
+
+// DailyLimit is the most that can be used in one UTC day, 0 for no limit of
+// ours.
+func ( source *Source ) DailyLimit( with_key bool ) ( limit int ) {
+	limit = source.Daily
+	if with_key && source.DailyWithKey > 0 { limit = source.DailyWithKey }
+	return
+}
+
+// plan is the areas this source is asked about to cover the wanted circles.
+func ( source *Source ) plan( wanted []Area ) ( areas []Area ) {
+	if source.MaxRadiusNm == 0 {
+		areas = Plan( wanted )
+		return
+	}
+	fits := []Area{}
+	for _ , each := range wanted {
+		if coarse( each ).RadiusNm <= source.MaxRadiusNm { fits = append( fits , each ) }
+	}
+	areas = planWithin( fits , source.MaxRadiusNm )
+	return
 }
 
 func pointPath( area Area ) ( path string ) {
@@ -62,7 +110,13 @@ func distPath( area Area ) ( path string ) {
 //   - FlyItalyADSB: 30 a minute and 300,000 a month on a free key. Its
 //     distances are kilometres.
 //   - airplanes.live: needs a key; 8,640 a day.
-//   - adsb.lol: no key, 500 a day by its own X-RateLimit headers.
+//   - adsb.lol: 500 a day without a key, 1,000 with the free one it gives on
+//     request. Its X-RateLimit headers say when a key allows less.
+//   - OpenSky: 400 credits a day without a key, 4,000 with a free account; a
+//     request costs 1 to 4 by the size of its box. It gives no aircraft type
+//     and no military flag.
+//   - AvioADSB: 100 a day, one every 10 seconds and 100 NM without a key;
+//     10,000 a month with the key of someone who feeds it.
 //   - ADS-B Exchange: 10,000 a month through RapidAPI.
 var Sources = []*Source{
 	{
@@ -92,9 +146,27 @@ var Sources = []*Source{
 	},
 	{
 		Name: SourceADSBLol , Label: "adsb.lol" , Website: "https://adsb.lol" , License: "ODbL 1.0",
-		Reserve: true , Every: 15 * time.Second , Gap: 15 * time.Second , Daily: 480,
+		Reserve: true , OptionalKey: true , Every: 15 * time.Second , Gap: 15 * time.Second , Daily: 480 , DailyWithKey: 960,
 		base: func( settings config.FlyoverSection ) string { return settings.ADSBLolURL },
 		path: pointPath,
+		apply: func( header http.Header , _ *url.URL , key string ) { header.Set( "X-Api-Key" , key ) },
+	},
+	{
+		Name: SourceOpenSky , Label: "OpenSky Network" , Website: "https://opensky-network.org" , License: "Non-commercial use",
+		Reserve: true , OptionalKey: true , KeyPair: true , Every: 15 * time.Second , Gap: 15 * time.Second , Daily: 380 , DailyWithKey: 3800,
+		base: func( settings config.FlyoverSection ) string { return settings.OpenSkyURL },
+		path: openSkyPath,
+		apply: func( header http.Header , _ *url.URL , key string ) { header.Set( "Authorization" , "Bearer " + key ) },
+		cost: openSkyCost,
+		token: func( settings config.FlyoverSection ) string { return settings.OpenSkyTokenURL },
+		parse: parseOpenSky,
+	},
+	{
+		Name: SourceAvioADSB , Label: "AvioADSB" , Website: "https://avioadsb.org" , License: "CC BY-NC 4.0",
+		Reserve: true , OptionalKey: true , Every: 15 * time.Second , Gap: 15 * time.Second , Daily: 95 , DailyWithKey: 320 , MaxRadiusNm: 100,
+		base: func( settings config.FlyoverSection ) string { return settings.AvioADSBURL },
+		path: pointPath,
+		apply: func( header http.Header , _ *url.URL , key string ) { header.Set( "X-Api-Key" , key ) },
 	},
 	{
 		Name: SourceADSBExchange , Label: "ADS-B Exchange" , Website: "https://www.adsbexchange.com" , License: "Personal use, no redistribution",

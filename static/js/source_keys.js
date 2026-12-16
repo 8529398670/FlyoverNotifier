@@ -32,6 +32,7 @@ const SourceKeys = {
   open( card , source ) {
     card.source = source;
     Dom.text( Dom.get( card.id + "-label" ) , I18n.get( "sources.key_label" ).replace( "{name}" , source.label ) );
+    Dom.text( Dom.get( card.id + "-help" ) , Sources.keyHelp( source ) );
     Dom.get( card.id + "-input" ).value = "";
     Dom.show( Dom.get( card.id + "-form" ) , true );
     Dom.get( card.id + "-input" ).focus();
@@ -90,7 +91,7 @@ const SourceKeys = {
     ] , 2 ) ] : [];
     return Dom.el( "tr" , { attrs: { "data-key": card.id + "-" + source.name } , children: [
       Dom.el( "td" , { children: [ Dom.el( "a" , { text: source.label , attrs: { href: source.website , target: "_blank" , rel: "noopener" } } ) ] } ),
-      Dom.el( "td" , { text: I18n.get( "source_keys.from_" + source.key_from ) } ),
+      Dom.el( "td" , { text: I18n.get( "source_keys.from_" + ( source.key_from === "none" && !source.needs_key ? "optional" : source.key_from ) ) } ),
       this.status( source ),
       Dom.el( "td" , { children: actions } ),
     ] } );

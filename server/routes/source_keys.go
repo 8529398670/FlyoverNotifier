@@ -32,9 +32,11 @@ type sourceKeyRow struct {
 	Website string `json:"website"`
 	Reserve bool   `json:"reserve" jsonschema_description:"Asked only when no other source has answered about a place for 30 seconds."`
 	Enabled bool   `json:"enabled" jsonschema_description:"False when the server's owner switched the source off for everyone. No key is used then."`
+	NeedsKey bool  `json:"needs_key" jsonschema_description:"False when the source is asked without a key too, and a key only allows more."`
+	KeyPair bool   `json:"key_pair" jsonschema_description:"The key is a client id and secret, written id:secret."`
 	KeySet  bool   `json:"key_set" jsonschema_description:"The key this list is about is saved: yours, or your instance's in the admin list."`
 	KeyFrom string `json:"key_from" jsonschema:"enum=you,enum=instance,enum=server,enum=none" jsonschema_description:"Whose key is used: yours, else your instance's, else the server's."`
-	Daily   int    `json:"daily" jsonschema_description:"The most requests in one UTC day with one key, 0 for no limit of ours."`
+	Daily   int    `json:"daily" jsonschema_description:"The most requests in one UTC day with one key, or credits for a source that charges by size. 0 for no limit of ours."`
 	// The rest is about the key this list is about, and is empty without one.
 	UsedToday int       `json:"used_today" jsonschema_description:"Counted for sources with a daily limit."`
 	LastOK    time.Time `json:"last_ok,omitzero"`
@@ -67,7 +69,7 @@ func ( handlers *Handlers ) sourceKeys( c fiber.Ctx , user_id uint64 ) ( reply *
 	}
 	rows := []sourceKeyRow{}
 	for _ , source := range adsb.Sources {
-		if source.NeedsKey == false { continue }
+		if source.TakesKey() == false { continue }
 		servers , get_err := models.GetSource( handlers.Instances.Control() , 0 , source.Name )
 		if get_err != nil {
 			err = get_err
@@ -87,7 +89,7 @@ func ( handlers *Handlers ) sourceKeys( c fiber.Ctx , user_id uint64 ) ( reply *
 		}
 		row := sourceKeyRow{
 			Name: source.Name , Label: source.Label , Website: source.Website , Reserve: source.Reserve,
-			Enabled: servers.Off == false , KeySet: mine.Key != "" , KeyFrom: keyFromNobody , Daily: source.Daily,
+			Enabled: servers.Off == false , NeedsKey: source.NeedsKey , KeyPair: source.KeyPair , KeySet: mine.Key != "" , KeyFrom: keyFromNobody , Daily: source.DailyLimit( true ),
 		}
 		switch {
 		case user_id != 0 && mine.Key != "":
@@ -114,10 +116,11 @@ func ( handlers *Handlers ) saveSourceKey( c fiber.Ctx , user_id uint64 , in *so
 		return
 	}
 	source := adsb.FindSource( in.Name )
-	if source == nil || source.NeedsKey == false {
+	if source == nil || source.TakesKey() == false {
 		err = refuse( fiber.StatusNotFound , "no such source" )
 		return
 	}
+	if err = checkKeyPair( source , in.Key ); err != nil { return }
 	set_err := models.SetSourceKey( handlers.store( c ) , user_id , source.Name , in.Key )
 	if errors.Is( set_err , models.ErrSourceKey ) {
 		err = refuse( fiber.StatusBadRequest , set_err.Error() )

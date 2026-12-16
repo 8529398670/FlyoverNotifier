@@ -226,6 +226,9 @@ type FlyoverSection struct {
 	FlyItalyURL      string `yaml:"flyitaly_url"`
 	AirplanesLiveURL string `yaml:"airplaneslive_url"`
 	ADSBLolURL       string `yaml:"adsblol_url"`
+	OpenSkyURL       string `yaml:"opensky_url"`
+	OpenSkyTokenURL  string `yaml:"opensky_token_url"`
+	AvioADSBURL      string `yaml:"avioadsb_url"`
 	ADSBExchangeURL  string `yaml:"adsbexchange_url"`
 	ElevationURL     string `yaml:"elevation_url"`
 	PushSubject      string `yaml:"push_subject"`
@@ -877,6 +880,9 @@ func ( file *File ) Validate() ( err error ) {
 	check( validSourceURL( file.Flyover.FlyItalyURL ) , "flyover.flyitaly_url must be an http(s) address" )
 	check( validSourceURL( file.Flyover.AirplanesLiveURL ) , "flyover.airplaneslive_url must be an http(s) address" )
 	check( validSourceURL( file.Flyover.ADSBLolURL ) , "flyover.adsblol_url must be an http(s) address" )
+	check( validSourceURL( file.Flyover.OpenSkyURL ) , "flyover.opensky_url must be an http(s) address" )
+	check( validSourceURL( file.Flyover.OpenSkyTokenURL ) , "flyover.opensky_token_url must be an http(s) address" )
+	check( validSourceURL( file.Flyover.AvioADSBURL ) , "flyover.avioadsb_url must be an http(s) address" )
 	check( validSourceURL( file.Flyover.ADSBExchangeURL ) , "flyover.adsbexchange_url must be an http(s) address" )
 	check( file.Flyover.ElevationURL == "" || validSourceURL( file.Flyover.ElevationURL ) , "flyover.elevation_url must be empty or an http(s) address" )
 	check( validPushSubject( file.Flyover.PushSubject ) , "flyover.push_subject must be empty, a mailto: address, or an https:// URL" )

@@ -5581,8 +5581,9 @@ The shapes the routes above refer to by name.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `daily` | integer | yes |  | The most requests in one UTC day, 0 for no limit of ours. |
+| `daily` | integer | yes |  | The most requests in one UTC day, or credits for a source that charges by size. 0 for no limit of ours. |
 | `enabled` | boolean | yes |  |  |
+| `key_pair` | boolean | yes |  | The key is a client id and secret, written id:secret. |
 | `key_set` | boolean | yes |  |  |
 | `label` | string | yes |  |  |
 | `last_count` | integer | yes |  | Aircraft in the last answer. |
@@ -5593,6 +5594,7 @@ The shapes the routes above refer to by name.
 | `needs_key` | boolean | yes |  |  |
 | `reserve` | boolean | yes |  | Asked only when no other source has answered about a place for 30 seconds. |
 | `retry_at` | string (date-time) | no |  |  |
+| `takes_key` | boolean | yes |  | A key can be set. Without needs_key it is optional, and allows more. |
 | `used_today` | integer | yes |  | Counted for sources with a daily limit. |
 | `website` | string | yes |  |  |
 
@@ -6057,15 +6059,17 @@ One of these:
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `daily` | integer | yes |  | The most requests in one UTC day with one key, 0 for no limit of ours. |
+| `daily` | integer | yes |  | The most requests in one UTC day with one key, or credits for a source that charges by size. 0 for no limit of ours. |
 | `enabled` | boolean | yes |  | False when the server's owner switched the source off for everyone. No key is used then. |
 | `key_from` | string | yes | one of `you`, `instance`, `server`, `none` | Whose key is used: yours, else your instance's, else the server's. |
+| `key_pair` | boolean | yes |  | The key is a client id and secret, written id:secret. |
 | `key_set` | boolean | yes |  | The key this list is about is saved: yours, or your instance's in the admin list. |
 | `label` | string | yes |  |  |
 | `last_count` | integer | yes |  | Aircraft in the last answer. |
 | `last_error` | string | no |  |  |
 | `last_ok` | string (date-time) | no |  |  |
 | `name` | string | yes |  |  |
+| `needs_key` | boolean | yes |  | False when the source is asked without a key too, and a key only allows more. |
 | `reserve` | boolean | yes |  | Asked only when no other source has answered about a place for 30 seconds. |
 | `retry_at` | string (date-time) | no |  |  |
 | `used_today` | integer | yes |  | Counted for sources with a daily limit. |

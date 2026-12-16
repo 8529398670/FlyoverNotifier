@@ -55,8 +55,9 @@ type Key struct {
 	Holder string
 	// Secret is empty when the saved key could not be read.
 	Secret string
-	// Spend counts a request against this key's day (see models.SpendSource).
-	Spend func( source string , daily int , now time.Time ) ( ok bool , err error )
+	// Spend counts a request of that cost against this key's day (see
+	// models.SpendSource).
+	Spend func( source string , cost int , daily int , now time.Time ) ( ok bool , err error )
 }
 
 // ServerHolder is who holds the owner's keys, and the sources that need none.
@@ -104,6 +105,11 @@ type lane struct {
 	nextAt   time.Time
 	turn     int
 	failures int
+	// token is what the key was last exchanged for, when the source needs
+	// that. Only ask touches these, and one request is out at a time.
+	token      string
+	tokenFor   string
+	tokenUntil time.Time
 }
 
 // fix is an older report kept to measure the turn from.
@@ -190,7 +196,7 @@ func ( feed *Feed ) Watch( askers []Asker ) {
 		for _ , area := range asker.Areas { circles[ coarse( area ) ] = true }
 		for _ , source := range Sources {
 			id := laneID{ source.Name , ServerHolder }
-			if key , own := asker.Keys[ source.Name ]; own && source.NeedsKey {
+			if key , own := asker.Keys[ source.Name ]; own && source.TakesKey() {
 				id.holder = key.Holder
 				keys[ id ] = key
 			}
@@ -198,9 +204,12 @@ func ( feed *Feed ) Watch( askers []Asker ) {
 		}
 	}
 
+	plans := map[ laneID ][]Area{}
+	for id , areas := range wanted { plans[ id ] = FindSource( id.source ).plan( areas ) }
+
 	feed.lock.Lock()
 	defer feed.lock.Unlock()
-	for id , areas := range wanted {
+	for id := range wanted {
 		state , known := feed.lanes[ id ]
 		// A changed key starts afresh. A request still out with the old one
 		// reports to the old lane, which nobody reads any more.
@@ -208,7 +217,7 @@ func ( feed *Feed ) Watch( askers []Asker ) {
 			state = &lane{}
 			feed.lanes[ id ] = state
 		}
-		state.key , state.areas , state.wantedAt = keys[ id ] , Plan( areas ) , now
+		state.key , state.areas , state.wantedAt = keys[ id ] , plans[ id ] , now
 	}
 	for id , state := range feed.lanes {
 		if len( wanted[ id ] ) > 0 { continue }
@@ -295,13 +304,15 @@ func ( feed *Feed ) step( now time.Time ) {
 		record , err := models.GetSource( feed.control , 0 , source.Name )
 		if err != nil || record.Off { continue }
 		for _ , each := range due {
-			state , key := each.state , each.key
+			state , key , err := each.state , each.key , error( nil )
 			if key.Holder == ServerHolder {
 				key , err = feed.serverKey( record )
 				if err == nil && key.Secret == "" && source.NeedsKey { continue }
 				if err != nil { log.Printf( "[adsb] %s: its key could not be read: %v" , source.Name , err ) }
 			}
-			if source.NeedsKey && key.Secret == "" {
+			// Nobody else's lane exists without a key, so an empty one there
+			// is a key that did not open.
+			if err != nil || ( key.Holder != ServerHolder && key.Secret == "" ) {
 				feed.failed( source , state , now , "its key could not be read" , refusedWait )
 				continue
 			}
@@ -309,8 +320,10 @@ func ( feed *Feed ) step( now time.Time ) {
 			// reserve source about the same place.
 			area , found := feed.next( source , state , now )
 			if found == false { continue }
-			if source.Daily > 0 {
-				allowed , spend_err := key.Spend( source.Name , source.Daily , now )
+			if daily := source.DailyLimit( key.Secret != "" ); daily > 0 {
+				cost := 1
+				if source.cost != nil { cost = source.cost( area ) }
+				allowed , spend_err := key.Spend( source.Name , cost , daily , now )
 				if spend_err != nil { continue }
 				if allowed == false {
 					tomorrow := now.UTC().Truncate( 24 * time.Hour ).Add( 24 * time.Hour )
@@ -331,8 +344,8 @@ func ( feed *Feed ) step( now time.Time ) {
 // serverKey is the owner's key for a source, with an empty Secret when there
 // is none.
 func ( feed *Feed ) serverKey( record *models.SourceRecord ) ( key Key , err error ) {
-	key.Spend = func( name string , daily int , now time.Time ) ( ok bool , err error ) {
-		ok , err = models.SpendSource( feed.control , 0 , name , daily , now )
+	key.Spend = func( name string , cost int , daily int , now time.Time ) ( ok bool , err error ) {
+		ok , err = models.SpendSource( feed.control , 0 , name , cost , daily , now )
 		return
 	}
 	key.Secret , err = record.OpenKey( feed.control )
@@ -414,6 +427,17 @@ func ( feed *Feed ) failed( source *Source , state *lane , now time.Time , messa
 
 // ask makes one request and takes in the answer.
 func ( feed *Feed ) ask( source *Source , state *lane , settings config.FlyoverSection , key string , area Area ) {
+	if source.token != nil && key != "" {
+		token , err := feed.tokenOf( source , state , settings , key )
+		if err != nil {
+			if feed.context.Err() != nil { return }
+			wait := time.Duration( 0 )
+			if errors.Is( err , errKeyRefused ) { wait = refusedWait }
+			feed.failed( source , state , time.Now() , plain( err ) , wait )
+			return
+		}
+		key = token
+	}
 	request , err := source.request( settings , key , area )
 	if err != nil {
 		feed.failed( source , state , time.Now() , "its address could not be used" , refusedWait )
@@ -422,15 +446,13 @@ func ( feed *Feed ) ask( source *Source , state *lane , settings config.FlyoverS
 	response , err := feed.client.Do( request.WithContext( feed.context ) )
 	if err != nil {
 		if feed.context.Err() != nil { return }
-		// The http package quotes the whole URL, and with it the area.
-		var wrapped *url.Error
-		if errors.As( err , &wrapped ) { err = wrapped.Err }
-		feed.failed( source , state , time.Now() , err.Error() , 0 )
+		feed.failed( source , state , time.Now() , plain( err ) , 0 )
 		return
 	}
 	defer response.Body.Close()
 	now := time.Now()
 	if response.StatusCode != http.StatusOK {
+		if response.StatusCode == http.StatusUnauthorized { state.token = "" }
 		wait := retryAfter( response.Header )
 		if wait == 0 && response.StatusCode < 500 { wait = refusedWait }
 		if response.StatusCode == http.StatusTooManyRequests { wait = max( wait , time.Minute ) }
@@ -439,7 +461,9 @@ func ( feed *Feed ) ask( source *Source , state *lane , settings config.FlyoverS
 		feed.failed( source , state , now , message , wait )
 		return
 	}
-	list , err := Parse( response.Body , source.Name , now )
+	parse := source.parse
+	if parse == nil { parse = Parse }
+	list , err := parse( response.Body , source.Name , now )
 	if err != nil {
 		feed.failed( source , state , now , err.Error() , 0 )
 		return
@@ -447,9 +471,35 @@ func ( feed *Feed ) ask( source *Source , state *lane , settings config.FlyoverS
 	feed.take( source , state , area , list , now , exhausted( response.Header ) )
 }
 
-// retryAfter reads a wait in seconds or as a date. 0 is none given.
+// tokenOf is what to send for a key that has to be exchanged first. It is
+// kept until shortly before it ends.
+func ( feed *Feed ) tokenOf( source *Source , state *lane , settings config.FlyoverSection , key string ) ( token string , err error ) {
+	if state.token == "" || state.tokenFor != key || time.Now().After( state.tokenUntil ) {
+		fresh , lasts , fetch_err := fetchToken( feed.context , feed.client , source.token( settings ) , key )
+		if fetch_err != nil {
+			err = fetch_err
+			return
+		}
+		state.token , state.tokenFor , state.tokenUntil = fresh , key , time.Now().Add( lasts )
+	}
+	token = state.token
+	return
+}
+
+// plain is an error without the address: the http package quotes the whole
+// URL, and with it the area.
+func plain( err error ) ( message string ) {
+	var wrapped *url.Error
+	if errors.As( err , &wrapped ) { err = wrapped.Err }
+	message = err.Error()
+	return
+}
+
+// retryAfter reads a wait in seconds or as a date. 0 is none given. OpenSky
+// has a header of its own for it.
 func retryAfter( header http.Header ) ( wait time.Duration ) {
 	value := header.Get( "Retry-After" )
+	if value == "" { value = header.Get( "X-Rate-Limit-Retry-After-Seconds" ) }
 	if seconds , err := strconv.Atoi( value ); err == nil {
 		if seconds > 0 { wait = time.Duration( seconds ) * time.Second }
 		return

@@ -47,6 +47,8 @@ func TestTheNearestSourceKeyIsUsed( t *testing.T ) {
 
 	if status , _ := send( t , alice , shared , fiber.Map{ "key": "x" } ); status != 403 { t.Fatalf( "a user set the instance's key: %d" , status ) }
 	if status , _ := send( t , alice , mine , fiber.Map{ "key": "two words" } ); status != 400 { t.Fatalf( "%d" , status ) }
+	if status , _ := send( t , alice , "/api/sources/" + adsb.SourceOpenSky + "/key" , fiber.Map{ "key": "only-the-id" } ); status != 400 { t.Fatalf( "half a key: %d" , status ) }
+	if status , _ := send( t , alice , "/api/sources/" + adsb.SourceOpenSky + "/key" , fiber.Map{ "key": "id:secret" } ); status != 200 { t.Fatalf( "%d" , status ) }
 	if status , _ := send( t , alice , "/api/sources/" + adsb.SourceADSBFi + "/key" , fiber.Map{ "key": "x" } ); status != 404 { t.Fatalf( "%d" , status ) }
 }
 
@@ -60,9 +62,9 @@ func TestAPersonsSourceKeyIsSealedCountedAndPurged( t *testing.T ) {
 	if key , err := record.OpenKey( store ); err != nil || key != "alices" { t.Fatalf( "%q %v" , key , err ) }
 
 	now := time.Now()
-	if ok , _ := models.SpendSource( store , fixture.alice.ID , name , 1 , now ); ok == false { t.Fatal( "the first request was refused" ) }
-	if ok , _ := models.SpendSource( store , fixture.alice.ID , name , 1 , now ); ok { t.Fatal( "past her limit" ) }
-	if ok , _ := models.SpendSource( store , 0 , name , 1 , now ); ok == false { t.Fatal( "her requests were counted on the instance's key" ) }
+	if ok , _ := models.SpendSource( store , fixture.alice.ID , name , 1 , 1 , now ); ok == false { t.Fatal( "the first request was refused" ) }
+	if ok , _ := models.SpendSource( store , fixture.alice.ID , name , 1 , 1 , now ); ok { t.Fatal( "past her limit" ) }
+	if ok , _ := models.SpendSource( store , 0 , name , 1 , 1 , now ); ok == false { t.Fatal( "her requests were counted on the instance's key" ) }
 
 	// Someone who is gone takes their key with them; the instance's stays.
 	if err := models.SetSourceKey( store , 9999 , name , "gone" ); err != nil { t.Fatal( err ) }

@@ -20,10 +20,13 @@ the page is open. An app with background location can send the position to
 
 ## Check once there are keys
 
-- airplanes.live: the name of its key header is a guess (`X-Api-Key`).
+- airplanes.live: the name of its key header is a guess (`X-Api-Key`). Since
+  August 2026 its keys are reportedly only for people who feed it.
+- adsb.lol, OpenSky and AvioADSB work without a key. Their keys follow the
+  published documentation and have not been tried.
 - ADS-B Exchange through RapidAPI: the host and path are not confirmed.
 
-Both are in `server/adsb/sources.go`.
+All are in `server/adsb/sources.go`.
 
 ## Tune by ear
 

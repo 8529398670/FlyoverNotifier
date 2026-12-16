@@ -34,7 +34,8 @@ type SourceRecord struct {
 	Key    string `json:"key,omitempty"`
 	// Off is the owner switching it off; a row that does not exist is on.
 	Off bool `json:"off,omitempty"`
-	// Day is the UTC day Used counts, as 2006-01-02.
+	// Day is the UTC day Used counts, as 2006-01-02. Used is requests, or
+	// credits for a service that charges by size.
 	Day  string `json:"day,omitempty"`
 	Used int    `json:"used,omitempty"`
 }
@@ -129,14 +130,14 @@ func ( record *SourceRecord ) UsedToday( now time.Time ) ( used int ) {
 	return
 }
 
-// SpendSource counts one request against today's limit of the key it uses,
-// before it is sent, so a restart never forgets one. ok is false when the
-// day's are used up.
-func SpendSource( store *db.Store , user_id uint64 , name string , daily int , now time.Time ) ( ok bool , err error ) {
+// SpendSource counts one request of that cost against today's limit of the
+// key it uses, before it is sent, so a restart never forgets one. ok is false
+// when the day has too little left.
+func SpendSource( store *db.Store , user_id uint64 , name string , cost int , daily int , now time.Time ) ( ok bool , err error ) {
 	err = changeSource( store , user_id , name , func( record *SourceRecord ) {
 		used := record.UsedToday( now )
-		if used >= daily { return }
-		record.Day , record.Used = now.UTC().Format( time.DateOnly ) , used + 1
+		if used + cost > daily { return }
+		record.Day , record.Used = now.UTC().Format( time.DateOnly ) , used + cost
 		ok = true
 	} )
 	if err != nil { ok = false }

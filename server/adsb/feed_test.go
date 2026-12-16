@@ -12,6 +12,7 @@ import (
 	config "flyovernotifier/server/config"
 	db "flyovernotifier/server/db"
 	encryption "flyovernotifier/server/encryption"
+	geo "flyovernotifier/server/geo"
 	models "flyovernotifier/server/models"
 )
 
@@ -23,7 +24,7 @@ type service struct {
 }
 
 func ( fake *service ) ServeHTTP( reply http.ResponseWriter , request *http.Request ) {
-	key := request.Header.Get( "X-Api-Key" ) + request.Header.Get( "X-RapidAPI-Key" )
+	key := request.Header.Get( "Authorization" ) + request.Header.Get( "X-Api-Key" ) + request.Header.Get( "X-RapidAPI-Key" )
 	fake.lock.Lock()
 	defer fake.lock.Unlock()
 	fake.asked[ strings.Split( request.URL.Path , "/" )[ 1 ] + ":" + key ]++
@@ -31,7 +32,16 @@ func ( fake *service ) ServeHTTP( reply http.ResponseWriter , request *http.Requ
 		reply.WriteHeader( http.StatusUnauthorized )
 		return
 	}
-	reply.Write( []byte( `{"ac":[]}` ) )
+	switch {
+	case request.URL.Path == "/token" && request.FormValue( "client_secret" ) == "wrong":
+		reply.WriteHeader( http.StatusUnauthorized )
+	case request.URL.Path == "/token":
+		reply.Write( []byte( `{"access_token":"for-` + request.FormValue( "client_id" ) + `","expires_in":1800}` ) )
+	case strings.HasPrefix( request.URL.Path , "/opensky" ):
+		reply.Write( []byte( `{"time":1,"states":null}` ) )
+	default:
+		reply.Write( []byte( `{"ac":[]}` ) )
+	}
 }
 
 func ( fake *service ) count( name string ) ( count int ) {
@@ -52,13 +62,14 @@ func testFeed( t *testing.T ) ( feed *Feed , control *db.Store , fake *service )
 	feed = New( control , config.NewStaticHolder( &config.Config{ Flyover: config.FlyoverSection{
 		Enabled: true , ADSBFiURL: server.URL + "/fi" , FlyItalyURL: server.URL + "/italy" , AirplanesLiveURL: server.URL + "/live",
 		ADSBLolURL: server.URL + "/lol" , ADSBExchangeURL: server.URL + "/exchange",
+		OpenSkyURL: server.URL + "/opensky" , OpenSkyTokenURL: server.URL + "/token" , AvioADSBURL: server.URL + "/avio",
 	} } ) )
 	t.Cleanup( feed.Close )
 	return
 }
 
 func ownKey( holder string , secret string ) ( key Key ) {
-	key = Key{ Holder: holder , Secret: secret , Spend: func( string , int , time.Time ) ( bool , error ) { return true , nil } }
+	key = Key{ Holder: holder , Secret: secret , Spend: func( string , int , int , time.Time ) ( bool , error ) { return true , nil } }
 	return
 }
 
@@ -109,8 +120,7 @@ func TestARefusedKeyHoldsBackNobodyElse( t *testing.T ) {
 
 func TestAReserveSourceIsAskedOnceAboutAPlace( t *testing.T ) {
 	feed , control , fake := testFeed( t )
-	models.SetSourceEnabled( control , SourceADSBFi , false )
-	models.SetSourceEnabled( control , SourceADSBLol , false )
+	for _ , name := range []string{ SourceADSBFi , SourceADSBLol , SourceOpenSky , SourceAvioADSB } { models.SetSourceEnabled( control , name , false ) }
 	people := []Asker{}
 	for _ , name := range []string{ "one" , "two" } {
 		people = append( people , Asker{ Areas: []Area{ boston } , Keys: map[ string ]Key{ SourceADSBExchange: ownKey( "person:a:" + name , name ) } } )
@@ -140,5 +150,80 @@ func TestEveryPlaceIsCoveredByItsPlan( t *testing.T ) {
 			for _ , area := range planned { found = found || covers( area , coarse( each ) ) }
 			if found == false { t.Fatalf( "%v is not covered by %v" , each , planned ) }
 		}
+	}
+}
+
+// only leaves one source switched on, and gives the time a reserve one is due.
+func only( t *testing.T , control *db.Store , name string ) ( due time.Time ) {
+	t.Helper()
+	for _ , source := range Sources {
+		if source.Name == name { continue }
+		if err := models.SetSourceEnabled( control , source.Name , false ); err != nil { t.Fatal( err ) }
+	}
+	due = time.Now().Add( reserveAfter + time.Second )
+	return
+}
+
+func TestAnOptionalKeyIsUsedWhenThereIsOne( t *testing.T ) {
+	feed , control , fake := testFeed( t )
+	due := only( t , control , SourceADSBLol )
+	feed.Watch( []Asker{ { Areas: []Area{ denver } } , { Areas: []Area{ boston } , Keys: map[ string ]Key{ SourceADSBLol: ownKey( "person:a:1" , "mine" ) } } } )
+	feed.step( due )
+	feed.done.Wait()
+	if fake.count( "lol:" ) != 1 || fake.count( "lol:mine" ) != 1 { t.Fatalf( "%v" , fake.asked ) }
+}
+
+func TestAnOpenSkyKeyIsExchangedOnce( t *testing.T ) {
+	feed , control , fake := testFeed( t )
+	due := only( t , control , SourceOpenSky )
+	feed.Watch( []Asker{ { Areas: []Area{ boston } , Keys: map[ string ]Key{ SourceOpenSky: ownKey( "person:a:1" , "me:secret" ) } } } )
+	for round := 0; round < 2; round++ {
+		feed.step( due.Add( time.Duration( round ) * time.Minute ) )
+		feed.done.Wait()
+	}
+	if fake.count( "opensky:Bearer for-me" ) != 2 || fake.count( "token:" ) != 1 { t.Fatalf( "%v" , fake.asked ) }
+
+	feed.Watch( []Asker{ { Areas: []Area{ boston } , Keys: map[ string ]Key{ SourceOpenSky: ownKey( "person:a:1" , "me:wrong" ) } } } )
+	feed.step( due.Add( 2 * time.Minute ) )
+	feed.done.Wait()
+	if status := feed.StatusOf( "person:a:1" , SourceOpenSky ); status.LastError != errKeyRefused.Error() { t.Fatalf( "%q" , status.LastError ) }
+	if fake.count( "opensky:" ) != 0 { t.Fatal( "a refused key was used as if there were none" ) }
+}
+
+func TestOpenSkysAnswerIsRead( t *testing.T ) {
+	received := time.Now()
+	list , err := parseOpenSky( strings.NewReader( `{"time":1000,"states":[
+		["A57339","MVK92   ","United States",990,1000,-88.25,41.88,1000,false,100,197.5,5,null,1100,null,false,0,8],
+		["a03b6d",null,"United States",null,1000,null,null,null,true,0,2.8,null,null,null,null,false,0,0],
+		["short"]]}` ) , SourceOpenSky , received )
+	if err != nil || len( list ) != 1 { t.Fatalf( "%d aircraft, %v" , len( list ) , err ) }
+	found := list[ 0 ]
+	if found.Hex != "a57339" || found.Flight != "MVK92" || found.Category != "A7" || found.OnGround || found.HasVector == false { t.Fatalf( "%+v" , found ) }
+	if int( found.AltitudeFt ) != 3608 || int( found.SpeedKt ) != 194 || int( found.RateFpm ) != 984 { t.Fatalf( "units: %+v" , found ) }
+	if age := received.Sub( found.SeenAt ); age != 10 * time.Second { t.Fatalf( "seen %s ago" , age ) }
+	if list , err = parseOpenSky( strings.NewReader( `{"time":1,"states":null}` ) , SourceOpenSky , received ); err != nil || list == nil { t.Fatalf( "an empty sky: %v" , err ) }
+	if _ , err = parseOpenSky( strings.NewReader( `{"error":"x"}` ) , SourceOpenSky , received ); err == nil { t.Fatal( "an error was read as an empty sky" ) }
+}
+
+// The box holds the whole circle, anywhere, and the price follows its size.
+func TestAnOpenSkyBoxHoldsItsCircle( t *testing.T ) {
+	for _ , lat := range []float64{ -89 , -60 , 0 , 42 , 75 , 89 } {
+		for _ , lon := range []float64{ -179.9 , -71 , 0 , 179.9 } {
+			area := Area{ Lat: lat , Lon: lon , RadiusNm: 150 }
+			south , north , west , east := box( area )
+			for bearing := 0.0; bearing < 360; bearing += 5 {
+				edge := geo.Move( geo.Point{ Lat: lat , Lon: lon } , bearing , 150 * geo.MetersPerNm )
+				if edge.Lat < south || edge.Lat > north || edge.Lon < west || edge.Lon > east { t.Fatalf( "%v at %v is outside" , area , edge ) }
+			}
+		}
+	}
+	if small , large := openSkyCost( boston ) , openSkyCost( Area{ Lat: 42 , Lon: 179.9 , RadiusNm: 150 } ); small != 1 || large != 4 { t.Fatalf( "%d %d" , small , large ) }
+}
+
+func TestAvioADSBIsOnlyAskedAboutPlacesItCanCover( t *testing.T ) {
+	areas := FindSource( SourceAvioADSB ).plan( []Area{ boston , { Lat: 43.2 , Lon: -71 , RadiusNm: 60 } , { Lat: 42 , Lon: -71 , RadiusNm: 140 } , denver } )
+	if len( areas ) == 0 { t.Fatal( "nothing planned" ) }
+	for _ , area := range areas {
+		if area.RadiusNm > 100 { t.Fatalf( "%v" , areas ) }
 	}
 }
