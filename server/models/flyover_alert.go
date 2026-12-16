@@ -81,6 +81,9 @@ type FlyoverPrefs struct {
 	// OwnSourcesOnly also hides positions from those sources that were asked
 	// for someone else on the server.
 	OwnSourcesOnly bool `json:"own_sources_only,omitempty"`
+	// PlaceProvider is who finds the places they search for (server/places),
+	// "" for whichever is the default.
+	PlaceProvider string `json:"place_provider,omitempty"`
 }
 
 // GetFlyoverPrefs is a person's choices, or the defaults.
@@ -159,6 +162,7 @@ func PurgeFlyover( store *db.Store , keep time.Duration ) ( removed int , err er
 				each := item.( *SavedMap )
 				return here[ each.UserID ] == false || each.deletedLongAgo()
 			} },
+			{ db.BucketPlaceSearches , func() any { return &placeSearches{} } , func( item any ) bool { return here[ item.( *placeSearches ).UserID ] == false } },
 			{ db.BucketFlyoverAlerts , func() any { return &FlyoverAlert{} } , func( item any ) bool {
 				alert := item.( *FlyoverAlert )
 				return here[ alert.UserID ] == false || alert.CreatedAt.Before( oldest )
@@ -177,6 +181,17 @@ func PurgeFlyover( store *db.Store , keep time.Duration ) ( removed int , err er
 			}
 			removed += count
 		}
+		// After the maps, so a share goes with its map.
+		live := map[ string ]bool{}
+		tx_err = tx.ForEach( db.BucketMaps , func() any { return &SavedMap{} } , func( _ []byte , item any ) bool {
+			live[ item.( *SavedMap ).ID ] = true
+			return true
+		} )
+		if tx_err != nil { return }
+		shares , tx_err := tx.DeleteWhere( db.BucketMapShares , func() any { return &mapShare{} } , func( _ []byte , item any ) bool { return live[ item.( *mapShare ).MapID ] == false } )
+		if tx_err != nil { return }
+		searches , tx_err := dropExpiredSearchesTx( tx , time.Now() )
+		removed += shares + searches
 		return
 	} )
 	return

@@ -73,6 +73,7 @@
           <a class="nav-link" href="/alerts" data-nav="alerts"><i class="bi bi-airplane" aria-hidden="true"></i><span data-i18n="nav.alerts"></span></a>
           <a class="nav-link" href="/notifications" data-nav="notifications"><i class="bi bi-bell" aria-hidden="true"></i><span data-i18n="nav.notifications"></span></a>
           <a class="nav-link" href="/source-keys" data-nav="source-keys"><i class="bi bi-broadcast-pin" aria-hidden="true"></i><span data-i18n="nav.source_keys"></span></a>
+          <a class="nav-link" href="/address-search" data-nav="place-providers"><i class="bi bi-search" aria-hidden="true"></i><span data-i18n="nav.place_providers"></span></a>
           <a class="nav-link" href="/appearance" data-nav="appearance" data-write><i class="bi bi-palette" aria-hidden="true"></i><span data-i18n="nav.appearance"></span></a>
           <a class="nav-link" href="/shortcuts" data-nav="shortcuts" data-write><i class="bi bi-keyboard" aria-hidden="true"></i><span data-i18n="nav.shortcuts"></span></a>
           <a class="nav-link" href="/files" data-nav="files"><i class="bi bi-folder" aria-hidden="true"></i><span data-i18n="nav.files"></span></a>
@@ -703,7 +704,7 @@
         </section>
 
         <!-- The map, the zones and what is on its way: js/flyover_map.js, js/maps.js,
-             js/places.js, js/zones.js and js/follow.js. data-no-track: it shows where people live. -->
+             js/shared_map.js, js/places.js, js/zones.js and js/follow.js. data-no-track: it shows where people live. -->
         <section class="view view-full" data-view="map" data-path="/map" id="map-panel" data-no-track hidden>
           <h2 class="view-title" data-i18n="map.heading"></h2>
           <div class="row g-3">
@@ -713,29 +714,47 @@
                   <div id="places" class="places" hidden>
                     <form id="places-form" class="input-group input-group-sm" role="search">
                       <label for="places-query" class="visually-hidden" data-i18n="places.label"></label>
-                      <input id="places-query" class="form-control" type="search" maxlength="200" required autocomplete="off" enterkeyhint="search" data-i18n-attr="placeholder:places.placeholder" />
+                      <input id="places-query" class="form-control" type="search" maxlength="200" required autocomplete="off" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="places-list" data-i18n-attr="placeholder:places.placeholder" />
                       <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-search me-1" aria-hidden="true"></i><span data-i18n="places.button"></span></button>
                     </form>
                     <div id="places-found" class="places-found" hidden>
                       <p id="places-status" class="small text-body-secondary mb-0" role="status"></p>
-                      <ul id="places-list" class="list-unstyled mb-0"></ul>
+                      <ul id="places-list" class="list-unstyled mb-0" role="listbox" data-i18n-attr="aria-label:places.list_label"></ul>
+                      <p id="places-google" class="google-maps-credit mb-0" translate="no" hidden>Google Maps</p>
                     </div>
                   </div>
-                  <div class="d-flex flex-wrap align-items-center gap-2">
+                  <!-- Someone else's shared map: js/shared_map.js. -->
+                  <div id="shared-map-bar" class="alert alert-info d-flex flex-wrap align-items-center gap-2 py-2 mb-0" hidden>
+                    <span class="me-auto"><span class="badge text-bg-primary me-1" data-i18n="shared_map.badge"></span> <strong id="shared-map-name" class="text-break"></strong></span>
+                    <button id="shared-map-import" type="button" class="btn btn-sm btn-primary" data-write><i class="bi bi-download me-1" aria-hidden="true"></i><span data-i18n="shared_map.import_button"></span></button>
+                    <button id="shared-map-close" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="shared_map.close_button"></button>
+                  </div>
+                  <div class="d-flex flex-wrap align-items-center gap-2" data-own>
                     <label for="maps-select" class="visually-hidden" data-i18n="maps.select_label"></label>
                     <select id="maps-select" class="form-select form-select-sm map-select me-auto"></select>
+                    <button id="maps-share" type="button" class="btn btn-sm btn-outline-secondary" aria-expanded="false" aria-controls="maps-share-box" data-write hidden><i class="bi bi-share me-1" aria-hidden="true"></i><span id="maps-share-label"></span></button>
                     <button id="maps-edit" type="button" class="btn btn-sm btn-outline-secondary" data-write hidden><i class="bi bi-pencil me-1" aria-hidden="true"></i><span data-i18n="maps.edit_button"></span></button>
                     <button id="maps-delete" type="button" class="btn btn-sm btn-outline-danger" data-write hidden><i class="bi bi-trash me-1" aria-hidden="true"></i><span data-i18n="maps.delete_button"></span></button>
                     <button id="maps-new" type="button" class="btn btn-sm btn-primary" data-write><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><span data-i18n="maps.new_button"></span></button>
                   </div>
+                  <div id="maps-share-box" class="alert alert-info mb-0" data-own data-write hidden>
+                    <p id="maps-share-text" class="mb-2"></p>
+                    <div id="maps-share-with-link" class="link-box mb-2">
+                      <code id="maps-share-link"></code>
+                      <button id="maps-share-copy" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="admin.copy_button"></button>
+                    </div>
+                    <button id="maps-share-start" type="button" class="btn btn-sm btn-primary" data-i18n="maps.share_start"></button>
+                    <button id="maps-share-stop" type="button" class="btn btn-sm btn-outline-danger" data-i18n="maps.share_stop"></button>
+                  </div>
                   <div class="d-flex flex-wrap align-items-center gap-2">
                     <span id="map-status" class="small text-body-secondary me-auto" role="status"></span>
                     <button id="map-paths" type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="true"><i class="bi bi-bezier2 me-1" aria-hidden="true"></i><span data-i18n="map.paths_button"></span></button>
-                    <button id="map-fit" type="button" class="btn btn-sm btn-outline-secondary"><i class="bi bi-bounding-box me-1" aria-hidden="true"></i><span data-i18n="map.fit_button"></span></button>
-                    <button id="follow-start" type="button" class="btn btn-sm btn-outline-primary" data-write><i class="bi bi-crosshair me-1" aria-hidden="true"></i><span data-i18n="map.follow_start"></span></button>
+                    <button id="map-fit" type="button" class="btn btn-sm btn-outline-secondary" data-own><i class="bi bi-bounding-box me-1" aria-hidden="true"></i><span data-i18n="map.fit_button"></span></button>
+                    <button id="follow-start" type="button" class="btn btn-sm btn-outline-primary" data-own data-write><i class="bi bi-crosshair me-1" aria-hidden="true"></i><span data-i18n="map.follow_start"></span></button>
                     <button id="follow-stop" type="button" class="btn btn-sm btn-primary" data-write hidden><i class="bi bi-crosshair me-1" aria-hidden="true"></i><span data-i18n="map.follow_stop"></span></button>
                   </div>
                   <p id="zone-draw-hint" class="alert alert-info py-2 mb-0" role="status" hidden></p>
+                  <p id="map-google-failed" class="alert alert-warning py-2 mb-0" role="status" hidden><span data-i18n="map.google_failed"></span> <a href="/address-search" data-i18n="nav.place_providers"></a></p>
                   <div id="flyover-map" class="flyover-map" role="application" data-i18n-attr="aria-label:map.heading"></div>
                   <details>
                     <summary data-i18n="map.key_heading"></summary>
@@ -748,6 +767,15 @@
               </section>
             </div>
             <div class="col-lg-4 d-flex flex-column gap-3">
+              <section class="card" id="shared-map-card" hidden>
+                <div class="card-body">
+                  <h3 class="card-title" data-i18n="shared_map.zones_heading"></h3>
+                  <p class="small text-body-secondary" data-i18n="shared_map.about"></p>
+                  <ul id="shared-map-zones" class="list-unstyled d-flex flex-column gap-2 mb-0"></ul>
+                  <p id="shared-map-empty" class="text-body-secondary mb-0" data-i18n="shared_map.empty"></p>
+                </div>
+              </section>
+
               <section class="card" id="maps-form-card" hidden>
                 <div class="card-body">
                   <h3 class="card-title" id="maps-form-title"></h3>
@@ -907,7 +935,7 @@
                 </div>
               </section>
 
-              <section class="card" id="zones-card">
+              <section class="card" id="zones-card" data-own>
                 <div class="card-body">
                   <h3 class="card-title text-break" id="zones-heading"></h3>
                   <p id="maps-summary" class="small text-body-secondary" hidden></p>
@@ -921,7 +949,7 @@
                 </div>
               </section>
 
-              <section class="card">
+              <section class="card" data-own>
                 <div class="card-body">
                   <h3 class="card-title" data-i18n="map.coming_heading"></h3>
                   <ul id="coming-list" class="list-unstyled d-flex flex-column gap-2 mb-0"></ul>
@@ -1102,7 +1130,79 @@
           </section>
         </section>
 
-        <!-- Owner only: the ADS-B services and the iPB connection; see js/sources.js. -->
+        <!-- Everyone's choice of who finds places for the map's search, their keys
+             and past searches; see js/place_providers.js. -->
+        <section class="view view-wide" data-view="place-providers" data-path="/address-search" id="place-providers-panel" hidden>
+          <h2 class="view-title" data-i18n="place_providers.heading"></h2>
+          <p class="view-description" data-i18n="place_providers.description"></p>
+          <section class="card">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="place_providers.my_heading"></h3>
+              <p class="card-text" data-i18n="place_providers.my_intro"></p>
+              <div class="table-responsive">
+                <table id="my-places-table" class="table table-hover align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="source_keys.table_chosen"></th>
+                      <th scope="col" data-i18n="place_providers.table_name"></th>
+                      <th scope="col" data-i18n="source_keys.table_used"></th>
+                      <th scope="col" data-i18n="place_providers.table_use"></th>
+                      <th scope="col" data-i18n="source_keys.table_actions"></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <form id="my-places-form" class="pt-3" data-write hidden>
+                <label for="my-places-input" class="form-label" id="my-places-label"></label>
+                <input id="my-places-input" class="form-control" type="password" maxlength="512" autocomplete="off" required />
+                <div id="my-places-help" class="form-text"></div>
+                <div class="d-flex flex-wrap gap-2 pt-3">
+                  <button type="submit" class="btn btn-primary" data-i18n="sources.key_save"></button>
+                  <button id="my-places-cancel" type="button" class="btn btn-outline-secondary" data-i18n="ui.cancel"></button>
+                </div>
+              </form>
+            </div>
+          </section>
+          <section class="card" data-write>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="place_providers.past_heading"></h3>
+              <p class="card-text" data-i18n="place_providers.past_intro"></p>
+              <button id="places-clear" type="button" class="btn btn-outline-danger" data-i18n="place_providers.clear_button"></button>
+            </div>
+          </section>
+          <section class="card" id="shared-places-panel" hidden>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="source_keys.shared_heading"></h3>
+              <p class="card-text" data-i18n="source_keys.shared_intro"></p>
+              <div class="table-responsive">
+                <table id="shared-places-table" class="table table-hover align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="place_providers.table_name"></th>
+                      <th scope="col" data-i18n="source_keys.table_used"></th>
+                      <th scope="col" data-i18n="place_providers.table_use"></th>
+                      <th scope="col" data-i18n="source_keys.table_actions"></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <form id="shared-places-form" class="pt-3" data-write hidden>
+                <label for="shared-places-input" class="form-label" id="shared-places-label"></label>
+                <input id="shared-places-input" class="form-control" type="password" maxlength="512" autocomplete="off" required />
+                <div id="shared-places-help" class="form-text"></div>
+                <div class="d-flex flex-wrap gap-2 pt-3">
+                  <button type="submit" class="btn btn-primary" data-i18n="sources.key_save"></button>
+                  <button id="shared-places-cancel" type="button" class="btn btn-outline-secondary" data-i18n="ui.cancel"></button>
+                </div>
+              </form>
+            </div>
+          </section>
+        </section>
+
+        <!-- Owner only: the ADS-B services, the server's keys for address search
+             (js/place_providers.js) and the iPB connection; see js/sources.js. -->
         <section class="view view-wide" data-view="sources" data-path="/owner/sources" id="sources-panel" hidden>
           <h2 class="view-title" data-i18n="sources.heading"></h2>
           <p class="view-description" data-i18n="sources.description"></p>
@@ -1129,6 +1229,34 @@
                 <div class="d-flex flex-wrap gap-2 pt-3">
                   <button type="submit" class="btn btn-primary" data-i18n="sources.key_save"></button>
                   <button id="source-key-cancel" type="button" class="btn btn-outline-secondary" data-i18n="ui.cancel"></button>
+                </div>
+              </form>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="place_providers.heading"></h3>
+              <p class="card-text" data-i18n="place_providers.server_intro"></p>
+              <div class="table-responsive">
+                <table id="server-places-table" class="table table-hover align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="place_providers.table_name"></th>
+                      <th scope="col" data-i18n="source_keys.table_used"></th>
+                      <th scope="col" data-i18n="place_providers.table_use"></th>
+                      <th scope="col" data-i18n="source_keys.table_actions"></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <form id="server-places-form" class="pt-3" data-write hidden>
+                <label for="server-places-input" class="form-label" id="server-places-label"></label>
+                <input id="server-places-input" class="form-control" type="password" maxlength="512" autocomplete="off" required />
+                <div id="server-places-help" class="form-text"></div>
+                <div class="d-flex flex-wrap gap-2 pt-3">
+                  <button type="submit" class="btn btn-primary" data-i18n="sources.key_save"></button>
+                  <button id="server-places-cancel" type="button" class="btn btn-outline-secondary" data-i18n="ui.cancel"></button>
                 </div>
               </form>
             </div>
@@ -1944,6 +2072,7 @@
   <script src="/js/aircraft_icons.js"></script>
   <script src="/js/flyover_map.js"></script>
   <script src="/js/maps.js"></script>
+  <script src="/js/shared_map.js"></script>
   <script src="/js/places.js"></script>
   <script src="/js/zones.js"></script>
   <script src="/js/follow.js"></script>
@@ -1951,6 +2080,7 @@
   <script src="/js/notifications.js"></script>
   <script src="/js/sources.js"></script>
   <script src="/js/source_keys.js"></script>
+  <script src="/js/place_providers.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

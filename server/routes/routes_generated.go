@@ -334,6 +334,20 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Role: apidoc.Admin,
 		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
 	} , handlers.syncMirror , handlers.Guard.RequireAdmin )
+	apidoc.Mount( app , "GET" , "/api/admin/place-providers" , apidoc.Op{
+		Summary: "The instance's keys for address search",
+		Description: "The address searches that take a key, and whether this instance has one for everyone in it. A key itself is never shown.",
+		Tag: "Flyovers",
+		Role: apidoc.Admin,
+		Errors: []int{ 401 , 403 , 404 },
+	} , handlers.listInstancePlaceProviders , handlers.Guard.RequireAdmin )
+	apidoc.Mount( app , "POST" , "/api/admin/place-providers/{name}/key" , apidoc.Op{
+		Summary: "Set the instance's key for an address search",
+		Description: "Used for everyone in this instance who has no key of their own, in place of the server's. It is stored encrypted and never shown again. An empty key removes it.",
+		Tag: "Flyovers",
+		Role: apidoc.Admin,
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.setInstancePlaceKey , handlers.Guard.RequireAdmin )
 	apidoc.Mount( app , "GET" , "/api/admin/sources" , apidoc.Op{
 		Summary: "The instance's keys for aircraft sources",
 		Description: "The aircraft sources that take a key, and whether this instance has one for everyone in it. A key itself is never shown.",
@@ -965,9 +979,25 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		MCPHTTP: "The browser's own activity reports (track.js), not an action.",
 		Errors: []int{ 400 , 401 , 403 , 404 },
 	} , handlers.recordUIEvents , handlers.featureGuards()[ "logs" ] , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "GET" , "/api/map-tiles/google/attribution" , apidoc.Op{
+		Summary: "Whose data Google's map shows",
+		Description: "The text Google wants beside its map for the part in view.",
+		Tag: "Flyovers",
+		Access: apidoc.SessionOnly,
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+	} , handlers.googleMapCredit , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
+	apidoc.MountStream( app , "GET" , "/api/map-tiles/google/{zoom}/{x}/{y}" , apidoc.Op{
+		Summary: "A piece of Google's map",
+		Description: "For someone who searches with Google. Fetched from Google with the key in use and not kept here.",
+		Tag: "Flyovers",
+		Access: apidoc.SessionOnly,
+		ReplyType: "image/png",
+		ReplyDescription: "The picture",
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+	} , handlers.googleTile , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
 	apidoc.Mount( app , "GET" , "/api/maps" , apidoc.Op{
 		Summary: "List your saved maps",
-		Description: "Your saved maps, by name. Which zones are in each is in GET /api/zones. Nobody else can see them.",
+		Description: "Your saved maps, by name. Which zones are in each is in GET /api/zones. Nobody else can see one that is not shared.",
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 },
 	} , handlers.listMaps , handlers.Guard.RequireLogin )
@@ -996,6 +1026,12 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
 	} , handlers.restoreMap , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/maps/{map_id}/share" , apidoc.Op{
+		Summary: "Share a saved map, or stop",
+		Description: "Shared, anyone signed in on this server who has its address can see its name, view and zones, in any instance, and copy them. That can show where you live. Not shared, nobody else can open it; copies already made stay with whoever made them.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.shareMap , handlers.Guard.RequireLogin )
 	apidoc.MountStream( app , "GET" , "/api/mcp.json" , apidoc.Op{
 		Summary: "The MCP tools: every tool /mcp has, its arguments, and the route it stands for",
 		Tag: "Monitoring",
@@ -1251,6 +1287,20 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		ReplyType: "text/event-stream",
 		Errors: []int{ 400 , 404 },
 	} , handlers.streamLogs , handlers.featureGuards()[ "logs" ] , handlers.Guard.RequireInstanceAdmin )
+	apidoc.Mount( app , "GET" , "/api/owner/place-providers" , apidoc.Op{
+		Summary: "The server's keys for address search",
+		Tag: "Owner",
+		Access: apidoc.SessionOnly,
+		Role: apidoc.Owner,
+		Errors: []int{ 404 },
+	} , handlers.listServerPlaceProviders , handlers.Guard.RequireOwner )
+	apidoc.Mount( app , "POST" , "/api/owner/place-providers/{name}/key" , apidoc.Op{
+		Summary: "Set the server's key for an address search",
+		Tag: "Owner",
+		Access: apidoc.SessionOnly,
+		Role: apidoc.Owner,
+		Errors: []int{ 400 , 403 , 404 },
+	} , handlers.setServerPlaceKey , handlers.Guard.RequireOwner )
 	apidoc.Mount( app , "GET" , "/api/owner/portal" , apidoc.Op{
 		Summary: "ProjectPortal's accounts",
 		Description: "The service accounts ProjectPortal works through, each with its live keys and when they expire.",
@@ -1440,12 +1490,54 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Status: 202,
 		Errors: []int{ 400 , 403 , 404 },
 	} , handlers.testWebhook , handlers.featureGuards()[ "webhooks" ] , handlers.Guard.RequireOwner )
-	apidoc.Mount( app , "POST" , "/api/places/search" , apidoc.Op{
-		Summary: "Find a place by name",
-		Description: "Where a country, city or address is, for a map's center or a zone. Asks the service in flyover.places_url, at most once a second.",
+	apidoc.Mount( app , "GET" , "/api/places/history" , apidoc.Op{
+		Summary: "Your past searches",
+		Description: "What you searched the map for with the service you use now, and what was found. Nobody else can see them, not even through a view link.",
+		Tag: "Flyovers",
+		Errors: []int{ 401 },
+	} , handlers.listPastSearches , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/places/history/clear" , apidoc.Op{
+		Summary: "Forget your past searches",
+		Description: "All of them, with every service. They cannot be put back.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 403 },
+	} , handlers.clearPastSearches , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/places/provider" , apidoc.Op{
+		Summary: "Choose who finds places for you",
+		Description: "Your map's search asks this service from now on. With google your map is Google's too, because its results may not be shown on another. One that needs a key is refused until there is one you can use.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+	} , handlers.choosePlaceProvider , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "GET" , "/api/places/providers" , apidoc.Op{
+		Summary: "Who finds places for you",
+		Description: "Every service that can find an address for the map's search, which one you chose, and whose key it uses: yours, else your instance's, else the server's. A key itself is never shown.",
+		Tag: "Flyovers",
+		Errors: []int{ 401 , 404 },
+	} , handlers.listPlaceProviders , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/places/providers/{name}/key" , apidoc.Op{
+		Summary: "Set your own key for an address search",
+		Description: "Your searches use it instead of a shared one. It is stored encrypted and never shown again. An empty key removes it.",
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.setMyPlaceKey , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/places/resolve" , apidoc.Op{
+		Summary: "Pick a suggested place",
+		Description: "Answers where a suggestion is, and remembers it with your past searches. query is what was typed. Send the suggestion's id, or the suggestion as place when it had none.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+	} , handlers.resolvePlace , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/places/search" , apidoc.Op{
+		Summary: "Find a place by name",
+		Description: "Where a country, city or address is, for a map's center or a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before: then its answer from that time is given.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
 	} , handlers.searchPlaces , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/places/suggest" , apidoc.Op{
+		Summary: "Suggest places while someone types",
+		Description: "Like a search, for a query that is not finished. Empty when the service you chose does not allow that, as Nominatim does not. Nothing is remembered until one is picked (POST /api/places/resolve).",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+	} , handlers.suggestPlaces , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/portal/owner-login-link" , apidoc.Op{
 		Summary: "A login link for the owner, for ProjectPortal",
 		Description: "Only a service account's key, and only once the owner switched on \"Sign me in from ProjectPortal\" for that account (403 otherwise). Answers a login link for the owner that works once, for 15 minutes, and user_id, the owner's id here. Two-factor sign-in still asks for a code.",
@@ -1479,6 +1571,19 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Tag: "Monitoring",
 		Access: apidoc.Public,
 	} , handlers.getReady )
+	apidoc.Mount( app , "GET" , "/api/shared-maps/{address}" , apidoc.Op{
+		Summary: "Open a map someone shared",
+		Description: "A shared map and its zones as they are now, from any instance on this server. Not whose it is, or how it alerts. Not for someone looking through a view link.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 404 },
+	} , handlers.getSharedMap , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/shared-maps/{address}/import" , apidoc.Op{
+		Summary: "Copy a shared map to your own",
+		Description: "Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through iPB if you use it. Later changes to either one do not reach the other.",
+		Tag: "Flyovers",
+		Status: 201,
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+	} , handlers.importSharedMap , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "GET" , "/api/sources" , apidoc.Op{
 		Summary: "Your aircraft sources",
 		Description: "Every aircraft source, whether you chose it, and whose key is used for you: yours, else your instance's, else the server's. A key itself is never shown.",
@@ -1717,6 +1822,19 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Name: "admin_list_view_links",
 		Title: "An account's view links (admin)",
 		Description: "The account's view links, newest first, with what each allows and whether it still opens the account. Revoked and expired ones stay listed for 30 days.",
+		AdminOnly: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "GET /api/admin/place-providers" , handlers.listInstancePlaceProviders , mcp.Tool{
+		Name: "admin_place_providers_list",
+		Title: "The instance's keys for address search (admin)",
+		Description: "The address searches that take a key, and whether this instance has one for everyone in it. A key itself is never shown.",
+		ReadOnly: true,
+		AdminOnly: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/admin/place-providers/{name}/key" , handlers.setInstancePlaceKey , mcp.Tool{
+		Name: "admin_place_providers_set_key",
+		Title: "Set the instance's key for an address search (admin)",
+		Description: "Used for everyone in this instance who has no key of their own, in place of the server's. It is stored encrypted and never shown again. An empty key removes it.",
 		AdminOnly: true,
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/admin/users/{user_id}/reissue-login" , handlers.reissueLogin , mcp.Tool{
@@ -2050,13 +2168,18 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	server.Register( mcp.ForRoute( "GET /api/maps" , handlers.listMaps , mcp.Tool{
 		Name: "maps_list",
 		Title: "List your saved maps",
-		Description: "Your saved maps, by name. Which zones are in each is in GET /api/zones. Nobody else can see them.",
+		Description: "Your saved maps, by name. Which zones are in each is in GET /api/zones. Nobody else can see one that is not shared.",
 		ReadOnly: true,
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/maps/{map_id}/restore" , handlers.restoreMap , mcp.Tool{
 		Name: "maps_restore",
 		Title: "Put a deleted map back",
 		Description: "Undoes a delete from the last 10 minutes, with the zones that were deleted along with it.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/maps/{map_id}/share" , handlers.shareMap , mcp.Tool{
+		Name: "maps_share",
+		Title: "Share a saved map, or stop",
+		Description: "Shared, anyone signed in on this server who has its address can see its name, view and zones, in any instance, and copy them. That can show where you live. Not shared, nobody else can open it; copies already made stay with whoever made them.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/maps/{map_id}" , handlers.updateMap , mcp.Tool{
 		Name: "maps_update",
@@ -2102,10 +2225,49 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Title: "Send yourself a test",
 		Description: "Sends to every device you added and to iPB, and says how each one went.",
 	} , nil ) )
+	server.Register( mcp.ForRoute( "GET /api/places/history" , handlers.listPastSearches , mcp.Tool{
+		Name: "places_history",
+		Title: "Your past searches",
+		Description: "What you searched the map for with the service you use now, and what was found. Nobody else can see them, not even through a view link.",
+		ReadOnly: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/places/history/clear" , handlers.clearPastSearches , mcp.Tool{
+		Name: "places_history_clear",
+		Title: "Forget your past searches",
+		Description: "All of them, with every service. They cannot be put back.",
+		Destructive: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "GET /api/places/providers" , handlers.listPlaceProviders , mcp.Tool{
+		Name: "places_providers",
+		Title: "Who finds places for you",
+		Description: "Every service that can find an address for the map's search, which one you chose, and whose key it uses: yours, else your instance's, else the server's. A key itself is never shown.",
+		ReadOnly: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/places/resolve" , handlers.resolvePlace , mcp.Tool{
+		Name: "places_resolve",
+		Title: "Pick a suggested place",
+		Description: "Answers where a suggestion is, and remembers it with your past searches. query is what was typed. Send the suggestion's id, or the suggestion as place when it had none.",
+	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/places/search" , handlers.searchPlaces , mcp.Tool{
 		Name: "places_search",
 		Title: "Find a place by name",
-		Description: "Where a country, city or address is, for a map's center or a zone. Asks the service in flyover.places_url, at most once a second.",
+		Description: "Where a country, city or address is, for a map's center or a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before: then its answer from that time is given.",
+		ReadOnly: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/places/providers/{name}/key" , handlers.setMyPlaceKey , mcp.Tool{
+		Name: "places_set_key",
+		Title: "Set your own key for an address search",
+		Description: "Your searches use it instead of a shared one. It is stored encrypted and never shown again. An empty key removes it.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/places/provider" , handlers.choosePlaceProvider , mcp.Tool{
+		Name: "places_set_provider",
+		Title: "Choose who finds places for you",
+		Description: "Your map's search asks this service from now on. With google your map is Google's too, because its results may not be shown on another. One that needs a key is refused until there is one you can use.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/places/suggest" , handlers.suggestPlaces , mcp.Tool{
+		Name: "places_suggest",
+		Title: "Suggest places while someone types",
+		Description: "Like a search, for a query that is not finished. Empty when the service you chose does not allow that, as Nominatim does not. Nothing is remembered until one is picked (POST /api/places/resolve).",
 		ReadOnly: true,
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/account/rename" , handlers.renameAccount , mcp.Tool{
@@ -2145,6 +2307,17 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Name: "set_themes",
 		Title: "Replace your own themes",
 		Description: "Replace your whole list of color themes (1 to 40) and pick the one you use. themes: null goes back to following the app's defaults. A theme is the Theme schema in the API reference (config/api.json): id, name, mode light|dark, accent, second, and optional colors as #rrggbb. whoami shows the current list.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "GET /api/shared-maps/{address}" , handlers.getSharedMap , mcp.Tool{
+		Name: "shared_maps_get",
+		Title: "Open a map someone shared",
+		Description: "A shared map and its zones as they are now, from any instance on this server. Not whose it is, or how it alerts. Not for someone looking through a view link.",
+		ReadOnly: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/shared-maps/{address}/import" , handlers.importSharedMap , mcp.Tool{
+		Name: "shared_maps_import",
+		Title: "Copy a shared map to your own",
+		Description: "Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through iPB if you use it. Later changes to either one do not reach the other.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/sources" , handlers.listMySources , mcp.Tool{
 		Name: "sources_list",

@@ -71,13 +71,17 @@ func GetSource( store *db.Store , user_id uint64 , name string ) ( record *Sourc
 	return
 }
 
-// SourcesWithKeys is every record in the database that has a key, by whose it
+// PlaceRowPrefix begins the name of a row that is about a service that finds
+// places (server/places), not one that knows aircraft.
+const PlaceRowPrefix = "places-"
+
+// SourcesWithKeys is every ADS-B record in the database that has a key, by whose it
 // is and then by service.
 func SourcesWithKeys( store *db.Store ) ( records map[ uint64 ]map[ string ]*SourceRecord , err error ) {
 	records = map[ uint64 ]map[ string ]*SourceRecord{}
 	err = store.ForEach( db.BucketSources , func() any { return &SourceRecord{} } , func( _ []byte , item any ) bool {
 		record := item.( *SourceRecord )
-		if record.Key == "" || record.Name == ipbRow { return true }
+		if record.Key == "" || record.Name == ipbRow || strings.HasPrefix( record.Name , PlaceRowPrefix ) { return true }
 		if records[ record.UserID ] == nil { records[ record.UserID ] = map[ string ]*SourceRecord{} }
 		records[ record.UserID ][ record.Name ] = record
 		return true

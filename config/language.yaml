@@ -45,6 +45,7 @@ nav:
   alerts: "Past alerts"
   notifications: "Notifications"
   source_keys: "Aircraft sources"
+  place_providers: "Address search"
   files: "Files"
   about: "About"
   admin_heading: "Admin"
@@ -142,6 +143,10 @@ undo:
   map_change: "map changed"
   map_delete: "map deleted"
   map_delete_zones: "map deleted, with its zones"
+  map_share: "map shared"
+  map_unshare: "map no longer shared"
+  map_import: "map imported"
+  place_provider: "address search change"
   zone_add: "zone added"
   zone_change: "zone changed"
   zone_delete: "zone deleted"
@@ -1047,6 +1052,8 @@ map:
   crossing_in: "Enters {zone} {when}, {altitude}"
   crossing_out: "Leaves {zone} {when}, {altitude}"
   nearest: "Nearest to you {when}: {distance} away, {altitude}"
+  # For someone who searches with Google. A link to Address search follows.
+  google_failed: "Google's map did not load. Check the key and today's use, or choose another search, under"
   credits: "Aircraft positions from"
   # The list of icons under the map.
   key_heading: "What the icons mean"
@@ -1102,6 +1109,10 @@ places:
   label: "Find a place"
   placeholder: "Find a country, city or address"
   button: "Search"
+  # The list's name for screen readers.
+  list_label: "Places"
+  # The clock beside a match from an earlier search.
+  past: "Searched before"
   # Over the list of matches.
   choose: "Go to:"
   none: "Nothing found. Check the spelling, or add the country."
@@ -1114,6 +1125,13 @@ maps:
   new_button: "Save as a map"
   edit_button: "Edit"
   delete_button: "Delete"
+  # Opens the box with the link. The second is for a map that is shared.
+  share_button: "Share"
+  shared_button: "Shared"
+  share_off: "Share this map to get a link to it. Anyone signed in on this server who has the link can see its name and zones, and copy them, even outside your group. Zones can show where you live."
+  share_on: "Anyone signed in on this server can open this link, and copy the map."
+  share_start: "Share this map"
+  share_stop: "Stop sharing"
   new_title: "Save as a map"
   edit_title: "Edit map"
   name_label: "Name"
@@ -1134,6 +1152,17 @@ maps:
   summary_push: "your devices"
   summary_ipb: "iPB"
   summary_quiet: "Quiet {from} to {to}."
+
+# A map someone else shared, opened from its link (static/js/shared_map.js).
+shared_map:
+  badge: "Shared map"
+  import_button: "Import"
+  close_button: "Close"
+  zones_heading: "Zones in this map"
+  about: "You see the map as its owner has it now. Import it to get a copy of your own that alerts you."
+  empty: "No zones in this map."
+  # Beside a zone that goes around its owner.
+  follow: "goes around whoever has the map"
 
 # Zones: the list beside the map and its form (static/js/zones.js).
 zones:
@@ -1303,6 +1332,34 @@ source_keys:
   off_by_owner: "Switched off by the server's owner."
   use: "{used} of {daily} used today"
   remove_confirm: "Remove this key for {name}? The next shared key is used instead, if there is one."
+
+# The Address search screen (static/js/place_providers.js).
+place_providers:
+  heading: "Address search"
+  description: "Choose which service finds the places you type over the map. What you type is sent to it."
+  my_heading: "Your search"
+  my_intro: "A key of your own is used first, then one set here by an admin, then the server's."
+  # A choice's name for screen readers.
+  choose: "Search with {name}"
+  table_name: "Service"
+  table_use: "Today"
+  about_photon: "Suggests places as you type."
+  about_geoapify: "Suggests places as you type. Needs a free key."
+  about_nominatim: "Searches when you press Enter."
+  about_google: "Suggests places as you type, and shows Google's map. Needs a key with billing."
+  use_search: "{used} of {daily} searches"
+  use_suggest: "{used} of {daily} suggestions"
+  use_tiles: "{used} of {daily} map pieces"
+  key_help_geoapify: "Make one on geoapify.com, under My Projects."
+  key_help_google: "Make one in Google Cloud, and turn on the Places API (New), Geocoding API and Map Tiles API for it."
+  remove_confirm: "Remove this key for {name}? The next shared key is used instead, if there is one."
+  past_heading: "Past searches"
+  past_intro: "Places you searched for before show up at once, without asking the service again. Only you can see them. Those from Google are forgotten after 30 days."
+  clear_button: "Clear past searches"
+  clear_confirm: "Clear all your past searches? This cannot be undone."
+  cleared: "Past searches cleared"
+  # On the owner's Aircraft sources screen.
+  server_intro: "Keys for the map's search, used for anyone without their own, or one from their instance's admin."
 
 # The owner's Aircraft sources screen (static/js/sources.js).
 sources:

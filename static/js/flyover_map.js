@@ -59,15 +59,6 @@ const FlyoverMap = {
     Nav.fallback = "map";
     this.map = L.map( "flyover-map" , { worldCopyJump: true , maxZoom: 18 , minZoom: 3 } ).setView( [ 39.5 , -98.35 ] , 4 );
     this.map.attributionControl.setPrefix( false );
-    // crossOrigin: this page only takes a picture from another site when it is
-    // asked for that way (Cross-Origin-Embedder-Policy). referrerPolicy:
-    // OpenStreetMap refuses tiles to a page that does not say where it is.
-    L.tileLayer( "https://tile.openstreetmap.org/{z}/{x}/{y}.png" , {
-      maxZoom: 19,
-      crossOrigin: "anonymous",
-      referrerPolicy: "strict-origin-when-cross-origin",
-      attribution: "&copy; <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap</a>",
-    } ).addTo( this.map );
     this.zoneLayer = L.layerGroup().addTo( this.map );
     this.pathLayer = L.layerGroup().addTo( this.map );
     Dom.get( "map-fit" ).addEventListener( "click" , () => this.fit() );
@@ -92,8 +83,91 @@ const FlyoverMap = {
     document.addEventListener( "visibilitychange" , () => this.poll() );
     Maps.init();
     Places.init();
-    await Zones.init( me );
+    try {
+      await Zones.init( me );
+    } finally {
+      // Places.take sets it, unless the zones did not load.
+      if ( !this.baseLayer ) this.setBase( "" );
+    }
     Follow.init( me );
+  },
+
+  // ---- the map under everything
+
+  // Who finds this person's places ("" before that is known), and what is
+  // drawn for them. Google's results may only be shown on Google's map, so
+  // when that fails it says so, and never shows another in its place.
+  provider: null,
+  baseLayer: null,
+  googleMark: null,
+  credit: "",
+  creditTimer: null,
+
+  setBase( provider ) {
+    if ( this.baseLayer && this.provider === provider ) return;
+    this.provider = provider;
+    const google = provider === "google";
+    if ( this.baseLayer ) this.baseLayer.remove();
+    this.paintCredit( "" );
+    Dom.show( Dom.get( "map-google-failed" ) , false );
+    if ( google ) {
+      // Through this server, which adds the key (routes/map_tiles.go).
+      this.baseLayer = L.tileLayer( "/api/map-tiles/google/{z}/{x}/{y}" , { maxZoom: 22 } );
+      let failed = false;
+      const paint = () => Dom.show( Dom.get( "map-google-failed" ) , failed );
+      this.baseLayer.on( "loading" , () => { failed = false; } );
+      this.baseLayer.on( "tileerror" , () => {
+        failed = true;
+        paint();
+      } );
+      this.baseLayer.on( "load" , paint );
+    } else {
+      // crossOrigin: this page only takes a picture from another site when it
+      // is asked for that way (Cross-Origin-Embedder-Policy). referrerPolicy:
+      // OpenStreetMap refuses tiles to a page that does not say where it is.
+      const credits = [ "&copy; <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap</a>" ];
+      // The search's free plan asks for this.
+      if ( provider === "geoapify" ) credits.push( "Powered by <a href=\"https://www.geoapify.com/\" target=\"_blank\" rel=\"noopener\">Geoapify</a>" );
+      this.baseLayer = L.tileLayer( "https://tile.openstreetmap.org/{z}/{x}/{y}.png" , {
+        maxZoom: 19,
+        crossOrigin: "anonymous",
+        referrerPolicy: "strict-origin-when-cross-origin",
+        attribution: credits.join( " | " ),
+      } );
+    }
+    this.baseLayer.addTo( this.map );
+    if ( !this.googleMark ) {
+      this.googleMark = L.control( { position: "bottomleft" } );
+      this.googleMark.onAdd = () => Dom.el( "div" , { class: "google-maps-mark" , text: "Google Maps" , attrs: { translate: "no" } } );
+    }
+    this.googleMark.remove();
+    if ( google ) {
+      this.googleMark.addTo( this.map );
+      this.askCredit();
+    }
+  },
+
+  paintCredit( text ) {
+    const control = this.map.attributionControl;
+    // Leaflet takes it as HTML.
+    const safe = Dom.el( "span" , { text } ).innerHTML;
+    if ( this.credit ) control.removeAttribution( this.credit );
+    this.credit = safe;
+    if ( safe ) control.addAttribution( safe );
+  },
+
+  // Whose data Google's map shows depends on the part in view.
+  askCredit() {
+    window.clearTimeout( this.creditTimer );
+    if ( this.provider !== "google" ) return;
+    this.creditTimer = window.setTimeout( async () => {
+      if ( this.provider !== "google" || !this.showing() ) return;
+      const question = Object.assign( this.box() , { zoom: Math.round( this.map.getZoom() ) } );
+      try {
+        const answer = await Api.request( "/api/map-tiles/google/attribution" + Api.query( question ) );
+        if ( this.provider === "google" ) this.paintCredit( answer.copyright );
+      } catch ( error ) { /* the map itself says when Google does not answer */ }
+    } , this.settleMs );
   },
 
   paintPaths() {
@@ -113,10 +187,13 @@ const FlyoverMap = {
 
   opened() {
     this.map.invalidateSize();
+    Maps.followAddress();
     if ( !this.fitted ) {
       this.start();
       this.fitted = true;
     }
+    Maps.paintAddress();
+    this.askCredit();
     this.poll();
   },
 
@@ -139,8 +216,10 @@ const FlyoverMap = {
 
   onMoved() {
     if ( !this.fitted ) return;
+    this.askCredit();
     const center = this.map.getCenter().wrap();
-    window.localStorage.setItem( this.placeKey , JSON.stringify( { lat: center.lat , lon: center.lng , zoom: this.map.getZoom() } ) );
+    // Someone else's map is not where this person left theirs.
+    if ( SharedMap.address === "" ) window.localStorage.setItem( this.placeKey , JSON.stringify( { lat: center.lat , lon: center.lng , zoom: this.map.getZoom() } ) );
     window.clearTimeout( this.settling );
     this.settling = window.setTimeout( () => this.poll() , Math.max( this.settleMs , this.askedAt + this.leastMs - Date.now() ) );
     this.looked = 0;
@@ -219,6 +298,8 @@ const FlyoverMap = {
       const question = Object.assign( this.box() , { view: this.viewID } );
       if ( Maps.current() ) question.map_id = Maps.chosen;
       const payload = await Api.request( "/api/aircraft" + Api.query( question ) );
+      // Which aircraft matter to the person's own zones says nothing here.
+      if ( SharedMap.map ) payload.aircraft.forEach( ( aircraft ) => Object.assign( aircraft , { passes: [] , crossings: [] , nearest: null } ) );
       this.looked = payload.looking ? this.looked + 1 : 0;
       if ( payload.looking && this.looked <= this.lookingMost ) wait = this.lookingMs;
       this.draw( payload );

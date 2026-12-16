@@ -333,9 +333,19 @@ flyover:
   # Where the ground height of a zone is looked up when someone presses the
   # button. Empty hides the button.
   elevation_url: "https://api.open-meteo.com/v1/elevation"   # [live]
-  # Where the map's search box looks places up: a Nominatim service. What
-  # people type there is sent to it. Empty hides the box.
+  # Where the map's search box looks places up. Each person picks one under
+  # Address search, and what they type is sent to it. Empty switches that one
+  # off; with all of them off there is no search box. Photon is used for
+  # anyone who has not picked, or Nominatim when Photon is off.
+  photon_url: "https://photon.komoot.io"                     # [live]
   places_url: "https://nominatim.openstreetmap.org"          # [live]
+  # These two need a key, entered on the Address search or Aircraft sources
+  # screen. Google needs the last two: its results may only be shown on its
+  # own map, which the last one is. Without the first it makes no suggestions.
+  geoapify_url: "https://api.geoapify.com/v1/geocode"        # [live]
+  google_places_url: "https://places.googleapis.com/v1"      # [live]
+  google_geocode_url: "https://maps.googleapis.com/maps/api/geocode/json" # [live]
+  google_tiles_url: "https://tile.googleapis.com"            # [live]
   # Where the airports an airline flight goes between are looked up, when
   # someone opens an aircraft on the map: a copy of
   # https://github.com/vradarserver/standing-data. Empty switches it off.

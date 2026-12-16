@@ -94,6 +94,8 @@ func init() {
 	RegisterUserDataRecords( UserDataRecords{ Name: "zones" , Bucket: db.BucketZones , NameMax: ZoneNameMax , Links: map[ string ]string{ "map_id": "maps" } } )
 	RegisterUserDataNotCopied( "flyover_alerts" , "a history of what one person was told" )
 	RegisterUserDataNotCopied( "push_devices" , "a subscription belongs to one person's own phone or browser" )
+	RegisterUserDataNotCopied( "map_shares" , "a copy of a shared map is not shared until its owner shares it" )
+	RegisterUserDataNotCopied( "place_searches" , "what one person searched the map for" )
 	RegisterUserDataNotCopied( "source_keys" , "a key belongs to the person who was given it" )
 }
 

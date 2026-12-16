@@ -122,6 +122,9 @@ type zonesReply struct {
 	ElevationLookup bool `json:"elevation_lookup"`
 	// PlaceSearch is whether POST /api/places/search is.
 	PlaceSearch     bool `json:"place_search" jsonschema_description:"Whether POST /api/places/search is switched on."`
+	// PlaceProvider decides the base map too.
+	PlaceProvider   string `json:"place_provider" jsonschema_description:"The service that finds places for you, empty when searching is off. With google, what it finds may only be shown on Google's map."`
+	PlaceSuggest    bool `json:"place_suggest" jsonschema_description:"Whether that service suggests places while you type."`
 	Max             int  `json:"max" jsonschema_description:"The most zones one person may have."`
 	Paged
 }
@@ -142,10 +145,13 @@ func ( handlers *Handlers ) mySpot( c fiber.Ctx ) ( spot flyover.Spot , ok bool 
 func ( handlers *Handlers ) listZones( c fiber.Ctx , in *Page ) ( reply *zonesReply , err error ) {
 	zones , err := models.ListZones( handlers.store( c ) , security.UserFrom( c ).ID )
 	if err != nil { return }
+	provider , err := handlers.placeProvider( c )
+	if err != nil { return }
 	spot , located := handlers.mySpot( c )
 	rows := []zoneRow{}
 	for _ , zone := range zones { rows = append( rows , newZoneRow( zone , located ) ) }
-	reply = &zonesReply{ ElevationLookup: handlers.cfg().Flyover.ElevationURL != "" , PlaceSearch: handlers.cfg().Flyover.PlacesURL != "" , Max: models.MaxZonesPerUser }
+	reply = &zonesReply{ ElevationLookup: handlers.cfg().Flyover.ElevationURL != "" , PlaceSearch: provider != nil , Max: models.MaxZonesPerUser }
+	if provider != nil { reply.PlaceProvider , reply.PlaceSuggest = provider.Name , provider.Suggests( handlers.cfg().Flyover ) }
 	reply.Zones , reply.Paged = cutPage( rows , *in )
 	if located { reply.Position = &livePosition{ Point: spot.Point , At: spot.At } }
 	return

@@ -101,6 +101,8 @@ type Handlers struct {
 	Routes   *flights.Routes
 	// Places finds a place by its name (server/places).
 	Places   *places.Finder
+	// Tiles is Google's map, for the people who search with Google.
+	Tiles    *places.Tiles
 	// Metrics counts requests for /metrics, set by main.go.
 	Metrics *metrics.Recorder
 	// LogStreams is who has the Logs screen open with Live on, one hub per
@@ -123,6 +125,7 @@ type Handlers struct {
 	uploads       models.UploadLocks
 	uiEventBudget eventBudget
 	readiness     readiness
+	tileMeter     tileMeter
 }
 
 func New( manager *instances.Manager , settings *config.Holder , guard *security.Guard , lang *language.Language , static_server *static.Server , version string ) ( handlers *Handlers ) {
@@ -142,6 +145,7 @@ func New( manager *instances.Manager , settings *config.Holder , guard *security
 		Views:    flyover.NewViews(),
 		Routes:   flights.NewRoutes(),
 		Places:   places.NewFinder(),
+		Tiles:    places.NewTiles(),
 		Notifier: push.NewNotifier( manager , settings ),
 	}
 	return
@@ -202,6 +206,8 @@ func ( handlers *Handlers ) Register( app *fiber.App ) {
 	app.Get( "/i/:scope" , handlers.ShowInstanceSignIn )
 	app.Get( "/view/*" , handlers.ShowViewPage )
 	app.Get( "/join/*" , handlers.ShowJoinPage )
+	// A saved map's own address (shared_maps.go).
+	app.Get( "/maps/*" , handlers.ShowMapPage )
 	// The readable API and MCP references, for an app with no app.repo to
 	// link to (api_docs_md.go).
 	app.Get( "/docs/*" , handlers.ShowDocsPage )

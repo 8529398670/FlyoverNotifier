@@ -77,10 +77,33 @@ and the line above it says so.
 
 ### Finding a place
 
-Type a country, city or address in the box above the map and press Enter, then
-pick a match to go there. From there, **Save as a map** starts a map of it, with
-the name filled in. A chosen map that does not cover the place is let go, so a
-new zone does not end up in it.
+Type a country, city or address in the box above the map. Places you searched
+for before show at once, marked with a clock, and nothing is asked again for
+them. After 3 letters, suggestions follow. Pick one to go there, or press Enter
+for a full search. From there, **Save as a map** starts a map of it, with the
+name filled in. A chosen map that does not cover the place is let go, so a new
+zone does not end up in it.
+
+**Address search** is where each person picks who finds places for them:
+
+| Service | Key | While typing | Map |
+|---|---|---|---|
+| [Photon](https://photon.komoot.io), used at first | None | Yes | OpenStreetMap |
+| [Geoapify](https://www.geoapify.com) | Free | Yes. Not tested | OpenStreetMap |
+| [Nominatim](https://nominatim.org) | None | No, Enter only: its rules | OpenStreetMap |
+| [Google](https://developers.google.com/maps) | With billing | Yes. Not tested with a real key | Google's |
+
+- Keys work at the same three levels as for aircraft sources, below: your own,
+  your instance's (both on **Address search**), then the server's (under
+  **Aircraft sources**, for the owner).
+- Google's results may only be shown on Google's map, so choosing it changes
+  your map too. Its key needs the Places API (New), Geocoding API and Map Tiles
+  API.
+- Each Google key is held to 300 searches, 300 suggestions and 3,000 map pieces
+  a day, and each Geoapify key to 2,500 searches, to stay within what is free.
+  They start again at midnight UTC.
+- Up to 200 past searches are kept per person, and only they can see them.
+  Google's are deleted after 30 days. **Clear past searches** deletes them all.
 
 ### Saved maps
 
@@ -94,6 +117,20 @@ zones** for everything.
   and quiet hours. A zone can keep its own instead.
 - Its zones alert whether or not the map is open.
 - Deleting a map deletes its zones too. Undo brings both back, for 10 minutes.
+- Each map has its own address, which the address bar shows while it is open.
+
+### Sharing a map
+
+**Share** on an open map gives a link to it. Until then, only you can open the
+address.
+
+- Anyone signed in on this server who has the link can open it, in any instance.
+  They see the map's name and its zones with their settings, which can show
+  where you live. They do not see whose it is, your notifications, or where you
+  are.
+- They see it as it is now. **Import** makes a copy of their own that alerts
+  them, and later changes to either one do not reach the other.
+- **Stop sharing** closes the link at once. Copies already made stay.
 
 ## Alerts
 
@@ -145,14 +182,18 @@ the map shows. Map data is from
 What leaves the server: the middle of each area, rounded to about 5 km, goes to
 the sources: around your zones, around you while your location is followed, and
 of the part of the map you are looking at. A zone's middle, rounded to about 1 km, goes to Open-Meteo for the
-ground height (`flyover.elevation_url`, empty to switch it off). What is typed
-in the map's search box goes to OpenStreetMap's Nominatim
-(`flyover.places_url`, empty to switch it off). Opening an aircraft asks
+ground height (`flyover.elevation_url`, empty to switch it off).
+What is typed in the map's search box goes to the service each person chose,
+from this server, while they type if it suggests places. Each has a setting,
+empty to switch it off: `flyover.photon_url`, `geoapify_url`, `places_url`
+(Nominatim), and `google_geocode_url` with `google_tiles_url`.
+Opening an aircraft asks
 OpenSky for its track by its address, and GitHub for its
 airline's list of routes and the airports on it, from the
 [Virtual Radar Server standing data](https://github.com/vradarserver/standing-data)
 (`flyover.routes_url`, empty to switch it off). The map's
-tiles are loaded by the browser from OpenStreetMap.
+tiles are loaded by the browser from OpenStreetMap. Google's are fetched by this
+server, so Google sees which part of the map is asked for but not by whom.
 
 ## Limits
 

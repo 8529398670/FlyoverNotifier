@@ -585,8 +585,19 @@ html { scrollbar-gutter: stable; overflow-anchor: auto; }
 /* The place search over the map. What it found lies over what is under it. */
 .places { position: relative; }
 .places-found { position: absolute; z-index: 5; top: 100%; left: 0; right: 0; margin-top: 0.25rem; padding: 0.5rem; border: 1px solid var(--app-border); border-radius: var(--app-radius); background: var(--app-surface); box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.2); }
-.places-found button { display: block; width: 100%; padding: 0.5rem; border: 0; border-radius: var(--app-radius); background: none; color: var(--app-text); text-align: left; overflow-wrap: anywhere; }
-.places-found button:hover, .places-found button:focus-visible { background: var(--app-nested); }
+.places-found [role="option"] { display: flex; gap: 0.5rem; padding: 0.5rem; border-radius: var(--app-radius); color: var(--app-text); cursor: pointer; }
+.places-found [role="option"]:hover, .places-found [aria-selected="true"] { background: var(--app-nested); }
+.places-found [aria-selected="true"] { outline: 2px solid currentColor; outline-offset: -2px; }
+.places-label { min-width: 0; overflow-wrap: anywhere; }
+/* Google's name beside its results and on its map, as its terms want it: its
+   own font, never translated, and nothing over it. Its tiles are light in
+   every theme, so the mark on the map is dark. */
+.google-maps-credit, .google-maps-mark { font: 400 0.875rem Roboto, Arial, sans-serif; letter-spacing: normal; white-space: nowrap; }
+.google-maps-credit { padding: 0.25rem 0.5rem 0; color: var(--app-text); text-align: right; }
+.google-maps-mark { padding: 0.125rem 0.375rem; border-radius: var(--app-radius); background: rgba(255, 255, 255, 0.85); color: #1f1f1f; }
+/* Someone else's shared map is open: the person's own zones step aside
+   (js/shared_map.js). */
+.is-shared [data-own] { display: none !important; }
 .map-select { width: auto; min-width: 12rem; max-width: 100%; }
 .flyover-map .leaflet-control-attribution { font-size: 0.7rem; }
 .flyover-map.is-drawing { cursor: crosshair; }

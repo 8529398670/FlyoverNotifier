@@ -55,15 +55,18 @@ type mapRow struct {
 	QuietTo   string    `json:"quiet_to"`
 	TimeZone  string    `json:"time_zone"`
 	CreatedAt time.Time `json:"created_at"`
+	Address   string    `json:"address" jsonschema_description:"Where it opens: /maps/ and this. For you alone, until it is shared."`
+	Shared    bool      `json:"shared" jsonschema_description:"Anyone signed in on this server who has the address can open it. See POST /api/maps/{map_id}/share."`
 }
 
 func ( mapRow ) APIName() ( name string ) { name = "SavedMap"; return }
 
-func newMapRow( saved *models.SavedMap ) ( row mapRow ) {
+func newMapRow( saved *models.SavedMap , scope string , shared bool ) ( row mapRow ) {
 	row = mapRow{
 		ID: saved.ID , Name: saved.Name , Center: saved.Center , Zoom: saved.Zoom,
 		Alerts: saved.Alerts , Push: saved.Push , IPB: saved.IPB,
 		QuietFrom: saved.QuietFrom , QuietTo: saved.QuietTo , TimeZone: saved.TimeZone , CreatedAt: saved.CreatedAt,
+		Address: mapAddress( scope , saved.ID ) , Shared: shared,
 	}
 	return
 }
@@ -76,14 +79,16 @@ type mapsReply struct {
 
 // @route("GET /api/maps", summary="List your saved maps",
 //     tag="Flyovers",
-//     description="Your saved maps, by name. Which zones are in each is in GET /api/zones. Nobody else can see them.",
+//     description="Your saved maps, by name. Which zones are in each is in GET /api/zones. Nobody else can see one that is not shared.",
 //     mcp="maps_list", read_only=True,
 // )
 func ( handlers *Handlers ) listMaps( c fiber.Ctx , in *Page ) ( reply *mapsReply , err error ) {
 	maps , err := models.ListMaps( handlers.store( c ) , security.UserFrom( c ).ID )
 	if err != nil { return }
+	shared , err := models.SharedMaps( handlers.store( c ) , security.UserFrom( c ).ID )
+	if err != nil { return }
 	rows := []mapRow{}
-	for _ , each := range maps { rows = append( rows , newMapRow( each ) ) }
+	for _ , each := range maps { rows = append( rows , newMapRow( each , security.ScopeFrom( c ) , shared[ each.ID ] ) ) }
 	reply = &mapsReply{ Max: models.MaxMapsPerUser }
 	reply.Maps , reply.Paged = cutPage( rows , *in )
 	return
@@ -128,7 +133,7 @@ func ( handlers *Handlers ) createMap( c fiber.Ctx , in *createMapRequest ) ( re
 		return
 	}
 	handlers.zonesChanged( c )
-	row := newMapRow( saved )
+	row := newMapRow( saved , security.ScopeFrom( c ) , false )
 	reply = &row
 	return
 }
@@ -154,8 +159,10 @@ func ( handlers *Handlers ) updateMap( c fiber.Ctx , in *updateMapRequest ) ( re
 		err = mapRefusal( update_err )
 		return
 	}
+	shared , err := models.SharedMaps( handlers.store( c ) , security.UserFrom( c ).ID )
+	if err != nil { return }
 	handlers.zonesChanged( c )
-	row := newMapRow( saved )
+	row := newMapRow( saved , security.ScopeFrom( c ) , shared[ saved.ID ] )
 	reply = &row
 	return
 }

@@ -9,11 +9,12 @@ import (
 // What keeps a credential out of anything written down. The error handler needs
 // this with or without the activity log.
 
-// The path prefixes whose next segment is a credential: a login link, an
-// invite link. Opening one is logged; the credential is not. Matched without
-// regard to case, because the router routes /LOGIN/<credential> to the same
-// page as /login/<credential>.
-var secretPathPrefixes = []string{ "/login/" , "/join/" , "/view/" }
+// The path prefixes whose rest is not written: a login link's or an invite
+// link's credential, a shared map's address, which opens it, and which piece
+// of a map someone looked at. Opening one is logged; the rest is not. Matched
+// without regard to case, because the router routes /LOGIN/<credential> to the
+// same page as /login/<credential>.
+var secretPathPrefixes = []string{ "/login/" , "/join/" , "/view/" , "/maps/" , "/api/shared-maps/" , "/api/map-tiles/" }
 
 // Query parameters whose values are never written, whatever route they are on.
 var secretQueryKeys = map[string]bool{

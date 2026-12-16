@@ -232,6 +232,11 @@ type FlyoverSection struct {
 	ADSBExchangeURL  string `yaml:"adsbexchange_url"`
 	ElevationURL     string `yaml:"elevation_url"`
 	PlacesURL        string `yaml:"places_url"`
+	PhotonURL        string `yaml:"photon_url"`
+	GeoapifyURL      string `yaml:"geoapify_url"`
+	GooglePlacesURL  string `yaml:"google_places_url"`
+	GoogleGeocodeURL string `yaml:"google_geocode_url"`
+	GoogleTilesURL   string `yaml:"google_tiles_url"`
 	RoutesURL        string `yaml:"routes_url"`
 	PushSubject      string `yaml:"push_subject"`
 }
@@ -888,6 +893,11 @@ func ( file *File ) Validate() ( err error ) {
 	check( validSourceURL( file.Flyover.ADSBExchangeURL ) , "flyover.adsbexchange_url must be an http(s) address" )
 	check( file.Flyover.ElevationURL == "" || validSourceURL( file.Flyover.ElevationURL ) , "flyover.elevation_url must be empty or an http(s) address" )
 	check( file.Flyover.PlacesURL == "" || validSourceURL( file.Flyover.PlacesURL ) , "flyover.places_url must be empty or an http(s) address" )
+	check( file.Flyover.PhotonURL == "" || validSourceURL( file.Flyover.PhotonURL ) , "flyover.photon_url must be empty or an http(s) address" )
+	check( file.Flyover.GeoapifyURL == "" || validSourceURL( file.Flyover.GeoapifyURL ) , "flyover.geoapify_url must be empty or an http(s) address" )
+	check( file.Flyover.GooglePlacesURL == "" || validSourceURL( file.Flyover.GooglePlacesURL ) , "flyover.google_places_url must be empty or an http(s) address" )
+	check( file.Flyover.GoogleGeocodeURL == "" || validSourceURL( file.Flyover.GoogleGeocodeURL ) , "flyover.google_geocode_url must be empty or an http(s) address" )
+	check( file.Flyover.GoogleTilesURL == "" || validSourceURL( file.Flyover.GoogleTilesURL ) , "flyover.google_tiles_url must be empty or an http(s) address" )
 	check( file.Flyover.RoutesURL == "" || validSourceURL( file.Flyover.RoutesURL ) , "flyover.routes_url must be empty or an http(s) address" )
 	check( validPushSubject( file.Flyover.PushSubject ) , "flyover.push_subject must be empty, a mailto: address, or an https:// URL" )
 	check( file.Files.MaxFileBytes > 0 , "files.max_file_bytes must be positive" )

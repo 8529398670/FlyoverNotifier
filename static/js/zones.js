@@ -49,6 +49,10 @@ const Zones = {
 
   paint() {
     Maps.paint();
+    if ( SharedMap.map ) {
+      FlyoverMap.drawZones( SharedMap.zones() , null );
+      return;
+    }
     const shown = this.rows.filter( ( zone ) => Maps.holds( zone ) );
     FlyoverMap.drawZones( shown.filter( ( zone ) => !this.draft || zone.id !== this.draft.id ) , this.position );
     FlyoverMap.showHere( this.position );

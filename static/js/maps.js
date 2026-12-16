@@ -3,6 +3,10 @@
 //
 // With no map chosen, every zone shows wherever the map is scrolled. With one
 // chosen, only its own zones do, and new ones go in it.
+//
+// A chosen map has an address of its own in the address bar, /maps/<address>.
+// Only its owner can open that until they share it; someone else's shared map
+// opens in shared_map.js.
 const Maps = {
   rows: [],
   // The chosen map's id, "" for none. Remembered in this browser.
@@ -24,6 +28,11 @@ const Maps = {
     Dom.onPress( Dom.get( "maps-delete" ) , () => this.remove( this.current() ) );
     Dom.onSubmit( Dom.get( "maps-form" ) , ( event ) => this.onSave( event ) );
     Dom.get( "maps-cancel" ).addEventListener( "click" , () => this.close() );
+    Dom.get( "maps-share" ).addEventListener( "click" , () => this.openShare( !this.sharing ) );
+    Dom.onPress( Dom.get( "maps-share-start" ) , () => this.share( this.current() , true ) );
+    Dom.onPress( Dom.get( "maps-share-stop" ) , () => this.share( this.current() , false ) );
+    Dom.onPress( Dom.get( "maps-share-copy" ) , () => Dom.copy( Dom.get( "maps-share-link" ) ) );
+    SharedMap.init();
     [ "maps-alerts" , "maps-quiet" ].forEach( ( id ) => Dom.get( id ).addEventListener( "change" , () => this.paintForm() ) );
   },
 
@@ -46,6 +55,77 @@ const Maps = {
     window.localStorage.setItem( this.storageKey , id );
   },
 
+  // ---- addresses
+
+  prefix: "/maps/",
+
+  // The address in the address bar, "" when it names no map.
+  addressed() {
+    const path = Nav.clean( window.location.pathname );
+    if ( !path.startsWith( this.prefix ) ) return "";
+    try {
+      return decodeURIComponent( path.slice( this.prefix.length ) );
+    } catch ( error ) { return ""; }
+  },
+
+  // Opens the map the address bar names: one of theirs, or a shared one.
+  followAddress() {
+    const address = this.addressed();
+    const row = this.rows.find( ( each ) => each.address === address );
+    if ( address !== "" && !row ) {
+      SharedMap.open( address );
+      return;
+    }
+    SharedMap.leave();
+    if ( !row ) return;
+    this.linked = true;
+    if ( row.id !== this.chosen ) this.choose( row.id );
+  },
+
+  // The address bar names the chosen map, so a reload or a bookmark opens it.
+  // Not before the address it came with was followed.
+  paintAddress() {
+    if ( !FlyoverMap.fitted || SharedMap.address !== "" || !Dom.get( "map-panel" ).classList.contains( "view-active" ) ) return;
+    const row = this.current();
+    const path = row ? this.prefix + row.address : Nav.pathOf( "map" );
+    if ( window.location.pathname !== path ) window.history.replaceState( null , "" , path );
+  },
+
+  // ---- sharing
+
+  sharing: false,
+
+  openShare( open ) {
+    this.sharing = open;
+    this.paintShare();
+    if ( open ) Dom.reveal( Dom.get( "maps-share-box" ) );
+  },
+
+  paintShare() {
+    const row = this.current();
+    const open = this.sharing && Boolean( row );
+    Dom.show( Dom.get( "maps-share" ) , Boolean( row ) );
+    Dom.get( "maps-share" ).setAttribute( "aria-expanded" , String( open ) );
+    Dom.show( Dom.get( "maps-share-box" ) , open );
+    if ( !row ) return;
+    Dom.text( Dom.get( "maps-share-label" ) , I18n.get( row.shared ? "maps.shared_button" : "maps.share_button" ) );
+    Dom.text( Dom.get( "maps-share-text" ) , I18n.get( row.shared ? "maps.share_on" : "maps.share_off" ) );
+    Dom.text( Dom.get( "maps-share-link" ) , window.location.origin + this.prefix + row.address );
+    Dom.show( Dom.get( "maps-share-with-link" ) , row.shared );
+    Dom.show( Dom.get( "maps-share-start" ) , !row.shared );
+    Dom.show( Dom.get( "maps-share-stop" ) , row.shared );
+  },
+
+  async share( row , shared ) {
+    const set = async ( value ) => {
+      await Api.post( "/api/maps/" + row.id + "/share" , { shared: value } );
+      await Zones.refresh();
+    };
+    try {
+      await Undo.run( { label: I18n.get( shared ? "undo.map_share" : "undo.map_unshare" ) , do: () => set( shared ) , undo: () => set( !shared ) } );
+    } catch ( error ) { App.showError( error.message ); }
+  },
+
   // Whether a zone belongs on the map as it is now.
   holds( zone ) {
     return !this.current() || zone.map_id === this.chosen;
@@ -53,6 +133,7 @@ const Maps = {
 
   choose( id ) {
     this.remember( id );
+    this.sharing = false;
     Zones.close();
     this.close();
     if ( this.current() ) this.show( this.current() );
@@ -83,6 +164,8 @@ const Maps = {
     Dom.text( Dom.get( "zones-heading" ) , row ? I18n.get( "maps.zones_heading" ).replace( "{map}" , () => row.name ) : I18n.get( "zones.heading" ) );
     Dom.text( Dom.get( "maps-summary" ) , row ? this.summary( row ) : "" );
     Dom.show( Dom.get( "maps-summary" ) , Boolean( row ) );
+    this.paintShare();
+    this.paintAddress();
   },
 
   // How a map's zones alert, in a line.
@@ -161,6 +244,13 @@ const Maps = {
     return saved;
   },
 
+  // Undoes erase.
+  async putBack( id ) {
+    await Api.post( "/api/maps/" + id + "/restore" );
+    this.remember( id );
+    await Zones.refresh();
+  },
+
   async erase( id , body ) {
     await Api.post( "/api/maps/" + id + "/delete" , body );
     await Zones.refresh();
@@ -210,11 +300,7 @@ const Maps = {
       await Undo.run( {
         label: I18n.get( Zones.rows.some( ( zone ) => zone.map_id === row.id ) ? "undo.map_delete_zones" : "undo.map_delete" ) , toast: true,
         do: () => this.erase( row.id ),
-        undo: async () => {
-          await Api.post( "/api/maps/" + row.id + "/restore" );
-          this.remember( row.id );
-          await Zones.refresh();
-        },
+        undo: () => this.putBack( row.id ),
       } );
     } catch ( error ) { App.showError( error.message ); }
   },

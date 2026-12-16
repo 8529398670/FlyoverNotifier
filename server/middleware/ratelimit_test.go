@@ -181,3 +181,12 @@ func statusFrom( t *testing.T , app *fiber.App , target string , header string ,
 	code = response.StatusCode
 	return
 }
+
+func TestPiecesOfAMapHaveTheirOwnBudget( t *testing.T ) {
+	app := limitedApp( 1 , 1 )
+	for count := 0; count < tilesPerGeneral; count++ {
+		if code := status( t , app , http.MethodGet , "/api/map-tiles/google/3/1/2" ); code != 200 { t.Fatalf( "piece %d: %d" , count , code ) }
+	}
+	if code := status( t , app , http.MethodGet , "/API/map-tiles/google/3/1/2" ); code != 429 { t.Fatalf( "past the budget: %d" , code ) }
+	if code := status( t , app , http.MethodGet , "/api/me" ); code != 200 { t.Fatalf( "the page's budget was spent on the map: %d" , code ) }
+}

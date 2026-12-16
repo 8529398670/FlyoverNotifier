@@ -31,6 +31,8 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`admin_list_user_sessions`](#admin_list_user_sessions) | [`GET /api/admin/users/{user_id}/sessions`](api.md#get-apiadminusersuser_idsessions) | admin keys | An account's signed-in devices (admin) |
 | [`admin_list_users`](#admin_list_users) | [`GET /api/admin/users`](api.md#get-apiadminusers) | admin keys | List users (admin) |
 | [`admin_list_view_links`](#admin_list_view_links) | [`GET /api/admin/users/{user_id}/view-links`](api.md#get-apiadminusersuser_idview-links) | admin keys | An account's view links (admin) |
+| [`admin_place_providers_list`](#admin_place_providers_list) | [`GET /api/admin/place-providers`](api.md#get-apiadminplace-providers) | admin keys | The instance's keys for address search (admin) |
+| [`admin_place_providers_set_key`](#admin_place_providers_set_key) | [`POST /api/admin/place-providers/{name}/key`](api.md#post-apiadminplace-providersnamekey) | admin keys | Set the instance's key for an address search (admin) |
 | [`admin_reissue_login`](#admin_reissue_login) | [`POST /api/admin/users/{user_id}/reissue-login`](api.md#post-apiadminusersuser_idreissue-login) | admin keys | A new login link for an account (admin) |
 | [`admin_rename_invite_link`](#admin_rename_invite_link) | [`POST /api/admin/invite-links/{link_id}/rename`](api.md#post-apiadmininvite-linkslink_idrename) | admin keys | Rename an invite link (admin) |
 | [`admin_rename_user`](#admin_rename_user) | [`POST /api/admin/users/{user_id}/rename`](api.md#post-apiadminusersuser_idrename) | admin keys | Rename someone (admin) |
@@ -84,6 +86,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`maps_delete`](#maps_delete) | [`POST /api/maps/{map_id}/delete`](api.md#post-apimapsmap_iddelete) | any key | Delete a saved map |
 | [`maps_list`](#maps_list) | [`GET /api/maps`](api.md#get-apimaps) | any key | List your saved maps |
 | [`maps_restore`](#maps_restore) | [`POST /api/maps/{map_id}/restore`](api.md#post-apimapsmap_idrestore) | any key | Put a deleted map back |
+| [`maps_share`](#maps_share) | [`POST /api/maps/{map_id}/share`](api.md#post-apimapsmap_idshare) | any key | Share a saved map, or stop |
 | [`maps_update`](#maps_update) | [`POST /api/maps/{map_id}`](api.md#post-apimapsmap_id) | any key | Change a saved map |
 | [`mint_api_key`](#mint_api_key) | [`POST /api/keys/self/mint`](api.md#post-apikeysselfmint) | any key | Make a short-lived key for an agent |
 | [`my_storage`](#my_storage) | [`GET /api/account/storage`](api.md#get-apiaccountstorage) | any key | Your storage |
@@ -92,7 +95,14 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`notifications_set_ipb_key`](#notifications_set_ipb_key) | [`POST /api/notifications/ipb-key`](api.md#post-apinotificationsipb-key) | any key | Set your iPB key |
 | [`notifications_set_units`](#notifications_set_units) | [`POST /api/notifications/units`](api.md#post-apinotificationsunits) | any key | Choose miles or kilometers |
 | [`notifications_test`](#notifications_test) | [`POST /api/notifications/test`](api.md#post-apinotificationstest) | any key | Send yourself a test |
+| [`places_history`](#places_history) | [`GET /api/places/history`](api.md#get-apiplaceshistory) | any key | Your past searches |
+| [`places_history_clear`](#places_history_clear) | [`POST /api/places/history/clear`](api.md#post-apiplaceshistoryclear) | any key | Forget your past searches |
+| [`places_providers`](#places_providers) | [`GET /api/places/providers`](api.md#get-apiplacesproviders) | any key | Who finds places for you |
+| [`places_resolve`](#places_resolve) | [`POST /api/places/resolve`](api.md#post-apiplacesresolve) | any key | Pick a suggested place |
 | [`places_search`](#places_search) | [`POST /api/places/search`](api.md#post-apiplacessearch) | any key | Find a place by name |
+| [`places_set_key`](#places_set_key) | [`POST /api/places/providers/{name}/key`](api.md#post-apiplacesprovidersnamekey) | any key | Set your own key for an address search |
+| [`places_set_provider`](#places_set_provider) | [`POST /api/places/provider`](api.md#post-apiplacesprovider) | any key | Choose who finds places for you |
+| [`places_suggest`](#places_suggest) | [`POST /api/places/suggest`](api.md#post-apiplacessuggest) | any key | Suggest places while someone types |
 | [`rename_account`](#rename_account) | [`POST /api/account/rename`](api.md#post-apiaccountrename) | any key | Rename your account |
 | [`revoke_my_other_sessions`](#revoke_my_other_sessions) | [`POST /api/account/sessions/revoke-others`](api.md#post-apiaccountsessionsrevoke-others) | any key | Sign out all your devices |
 | [`revoke_my_session`](#revoke_my_session) | [`POST /api/account/sessions/{session_id}/revoke`](api.md#post-apiaccountsessionssession_idrevoke) | any key | Sign out one of your devices |
@@ -100,6 +110,8 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`set_shortcuts`](#set_shortcuts) | [`POST /api/account/shortcuts`](api.md#post-apiaccountshortcuts) | any key | Change your keyboard shortcuts |
 | [`set_theme`](#set_theme) | [`POST /api/account/theme`](api.md#post-apiaccounttheme) | any key | Pick your theme |
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
+| [`shared_maps_get`](#shared_maps_get) | [`GET /api/shared-maps/{address}`](api.md#get-apishared-mapsaddress) | any key | Open a map someone shared |
+| [`shared_maps_import`](#shared_maps_import) | [`POST /api/shared-maps/{address}/import`](api.md#post-apishared-mapsaddressimport) | any key | Copy a shared map to your own |
 | [`sources_list`](#sources_list) | [`GET /api/sources`](api.md#get-apisources) | any key | Your aircraft sources |
 | [`sources_set_enabled`](#sources_set_enabled) | [`POST /api/sources/{name}/enabled`](api.md#post-apisourcesnameenabled) | any key | Choose whether a source is used for you |
 | [`sources_set_key`](#sources_set_key) | [`POST /api/sources/{name}/key`](api.md#post-apisourcesnamekey) | any key | Set your own key for a source |
@@ -456,6 +468,38 @@ The account's view links, newest first, with what each allows and whether it sti
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `user_id` | integer | yes | at least 1 | The account's id, from GET /api/admin/users (admin_list_users over MCP). |
+
+## admin_place_providers_list
+
+The address searches that take a key, and whether this instance has one for everyone in it. A key itself is never shown.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/admin/place-providers`](api.md#get-apiadminplace-providers) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
+## admin_place_providers_set_key
+
+Used for everyone in this instance who has no key of their own, in place of the server's. It is stored encrypted and never shown again. An empty key removes it.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/admin/place-providers/{name}/key`](api.md#post-apiadminplace-providersnamekey) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `key` | string | yes | at most 512 characters | Stored encrypted and never shown again. Empty removes it. |
+| `name` | string | yes |  | The provider's name, as the list of providers gives it. |
 
 ## admin_reissue_login
 
@@ -1399,7 +1443,7 @@ Its zones are deleted with it, unless keep_zones is true. It can be put back for
 
 ## maps_list
 
-Your saved maps, by name. Which zones are in each is in GET /api/zones. Nobody else can see them.
+Your saved maps, by name. Which zones are in each is in GET /api/zones. Nobody else can see one that is not shared.
 
 |  |  |
 |---|---|
@@ -1429,6 +1473,23 @@ Undoes a delete from the last 10 minutes, with the zones that were deleted along
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `map_id` | string | yes |  | The map's id, from GET /api/maps (maps_list over MCP). |
+
+## maps_share
+
+Shared, anyone signed in on this server who has its address can see its name, view and zones, in any instance, and copy them. That can show where you live. Not shared, nobody else can open it; copies already made stay with whoever made them.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/maps/{map_id}/share`](api.md#post-apimapsmap_idshare) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `map_id` | string | yes |  | The map's id, from GET /api/maps (maps_list over MCP). |
+| `shared` | boolean | yes |  |  |
 
 ## maps_update
 
@@ -1568,13 +1629,135 @@ Sends to every device you added and to iPB, and says how each one went.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 
+## places_history
+
+What you searched the map for with the service you use now, and what was found. Nobody else can see them, not even through a view link.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/places/history`](api.md#get-apiplaceshistory) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
+## places_history_clear
+
+All of them, with every service. They cannot be put back.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/places/history/clear`](api.md#post-apiplaceshistoryclear) |
+| Read only | no |
+| Destructive | yes |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
+## places_providers
+
+Every service that can find an address for the map's search, which one you chose, and whose key it uses: yours, else your instance's, else the server's. A key itself is never shown.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/places/providers`](api.md#get-apiplacesproviders) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
+## places_resolve
+
+Answers where a suggestion is, and remembers it with your past searches. query is what was typed. Send the suggestion's id, or the suggestion as place when it had none.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/places/resolve`](api.md#post-apiplacesresolve) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `id` | string | no | at most 400 characters | The suggestion's id, when it had one. |
+| `place` | object or null | no |  | The suggestion itself, when it said where it is. |
+| `place.center` | object | yes |  |  |
+| `place.center.lat` | number | yes |  |  |
+| `place.center.lon` | number | yes |  |  |
+| `place.label` | string | yes |  | The full name, with the region and country it is in. |
+| `place.name` | string | yes |  |  |
+| `place.view` | object | yes |  | The part of the map that shows it, in degrees. East can be past 180, or west below -180. |
+| `place.view.east` | number | yes |  |  |
+| `place.view.north` | number | yes |  |  |
+| `place.view.south` | number | yes |  |  |
+| `place.view.west` | number | yes |  |  |
+| `query` | string | yes | 1 to 200 characters | A country, city, address or landmark. |
+
 ## places_search
 
-Where a country, city or address is, for a map's center or a zone. Asks the service in flyover.places_url, at most once a second.
+Where a country, city or address is, for a map's center or a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before: then its answer from that time is given.
 
 |  |  |
 |---|---|
 | Route | [`POST /api/places/search`](api.md#post-apiplacessearch) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `query` | string | yes | 1 to 200 characters | A country, city, address or landmark. |
+
+## places_set_key
+
+Your searches use it instead of a shared one. It is stored encrypted and never shown again. An empty key removes it.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/places/providers/{name}/key`](api.md#post-apiplacesprovidersnamekey) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `key` | string | yes | at most 512 characters | Stored encrypted and never shown again. Empty removes it. |
+| `name` | string | yes |  | The provider's name, as the list of providers gives it. |
+
+## places_set_provider
+
+Your map's search asks this service from now on. With google your map is Google's too, because its results may not be shown on another. One that needs a key is refused until there is one you can use.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/places/provider`](api.md#post-apiplacesprovider) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `name` | string | yes | at most 40 characters | The provider's name, from GET /api/places/providers. |
+
+## places_suggest
+
+Like a search, for a query that is not finished. Empty when the service you chose does not allow that, as Nominatim does not. Nothing is remembered until one is picked (POST /api/places/resolve).
+
+|  |  |
+|---|---|
+| Route | [`POST /api/places/suggest`](api.md#post-apiplacessuggest) |
 | Read only | yes |
 | Destructive | no |
 
@@ -1724,6 +1907,38 @@ Replace your whole list of color themes (1 to 40) and pick the one you use. them
 | `themes[].overrides` | map of string | no |  | Worked-out colors replaced by name: text, accent, accentFg, accentText, second, secondFg, secondText, link, navLink, background, surface, nested, chrome, bar (the bar across the top), barText, info, infoBorder, border, rowOdd and rowEven (alternating table rows), and for each button variant V (Secondary, Success, Danger, Warning, Info, Light, Dark) btnV, btnVFg and btnVText. Leaving one out puts the readable color back. |
 | `themes[].second` | string | yes |  | Says where you are: active nav item, headings, info. |
 | `themes[].surface` | string | no |  | Cards. Left out: the mode's own. |
+
+## shared_maps_get
+
+A shared map and its zones as they are now, from any instance on this server. Not whose it is, or how it alerts. Not for someone looking through a view link.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/shared-maps/{address}`](api.md#get-apishared-mapsaddress) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `address` | string | yes | at most 100 characters | The part of the map's link after /maps/, which is also its address in GET /api/maps. |
+
+## shared_maps_import
+
+Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through iPB if you use it. Later changes to either one do not reach the other.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/shared-maps/{address}/import`](api.md#post-apishared-mapsaddressimport) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `address` | string | yes | at most 100 characters | The part of the map's link after /maps/, which is also its address in GET /api/maps. |
 
 ## sources_list
 

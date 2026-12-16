@@ -905,6 +905,56 @@
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "The instance's keys for address search (admin)"
+      },
+      "description": "The address searches that take a key, and whether this instance has one for everyone in it. A key itself is never shown.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "admin_place_providers_list",
+      "route": "GET /api/admin/place-providers",
+      "title": "The instance's keys for address search (admin)"
+    },
+    {
+      "adminOnly": true,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Set the instance's key for an address search (admin)"
+      },
+      "description": "Used for everyone in this instance who has no key of their own, in place of the server's. It is stored encrypted and never shown again. An empty key removes it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "Stored encrypted and never shown again. Empty removes it.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "name": {
+            "description": "The provider's name, as the list of providers gives it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "admin_place_providers_set_key",
+      "route": "POST /api/admin/place-providers/{name}/key",
+      "title": "Set the instance's key for an address search (admin)"
+    },
+    {
+      "adminOnly": true,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
         "readOnlyHint": false,
         "title": "A new login link for an account (admin)"
       },
@@ -3149,7 +3199,7 @@
         "readOnlyHint": true,
         "title": "List your saved maps"
       },
-      "description": "Your saved maps, by name. Which zones are in each is in GET /api/zones. Nobody else can see them.",
+      "description": "Your saved maps, by name. Which zones are in each is in GET /api/zones. Nobody else can see one that is not shared.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -3197,6 +3247,36 @@
       "name": "maps_restore",
       "route": "POST /api/maps/{map_id}/restore",
       "title": "Put a deleted map back"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Share a saved map, or stop"
+      },
+      "description": "Shared, anyone signed in on this server who has its address can see its name, view and zones, in any instance, and copy them. That can show where you live. Not shared, nobody else can open it; copies already made stay with whoever made them.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "map_id": {
+            "description": "The map's id, from GET /api/maps (maps_list over MCP).",
+            "type": "string"
+          },
+          "shared": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "map_id",
+          "shared"
+        ],
+        "type": "object"
+      },
+      "name": "maps_share",
+      "route": "POST /api/maps/{map_id}/share",
+      "title": "Share a saved map, or stop"
     },
     {
       "adminOnly": false,
@@ -3466,9 +3546,161 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Your past searches"
+      },
+      "description": "What you searched the map for with the service you use now, and what was found. Nobody else can see them, not even through a view link.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "places_history",
+      "route": "GET /api/places/history",
+      "title": "Your past searches"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Forget your past searches"
+      },
+      "description": "All of them, with every service. They cannot be put back.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "places_history_clear",
+      "route": "POST /api/places/history/clear",
+      "title": "Forget your past searches"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Who finds places for you"
+      },
+      "description": "Every service that can find an address for the map's search, which one you chose, and whose key it uses: yours, else your instance's, else the server's. A key itself is never shown.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "places_providers",
+      "route": "GET /api/places/providers",
+      "title": "Who finds places for you"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Pick a suggested place"
+      },
+      "description": "Answers where a suggestion is, and remembers it with your past searches. query is what was typed. Send the suggestion's id, or the suggestion as place when it had none.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The suggestion's id, when it had one.",
+            "maxLength": 400,
+            "type": "string"
+          },
+          "place": {
+            "description": "The suggestion itself, when it said where it is.",
+            "oneOf": [
+              {
+                "properties": {
+                  "center": {
+                    "properties": {
+                      "lat": {
+                        "type": "number"
+                      },
+                      "lon": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "lat",
+                      "lon"
+                    ],
+                    "type": "object"
+                  },
+                  "label": {
+                    "description": "The full name, with the region and country it is in.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "view": {
+                    "description": "The part of the map that shows it, in degrees. East can be past 180, or west below -180.",
+                    "properties": {
+                      "east": {
+                        "type": "number"
+                      },
+                      "north": {
+                        "type": "number"
+                      },
+                      "south": {
+                        "type": "number"
+                      },
+                      "west": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "east",
+                      "north",
+                      "south",
+                      "west"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "center",
+                  "label",
+                  "name",
+                  "view"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "query": {
+            "description": "A country, city, address or landmark.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "places_resolve",
+      "route": "POST /api/places/resolve",
+      "title": "Pick a suggested place"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Find a place by name"
       },
-      "description": "Where a country, city or address is, for a map's center or a zone. Asks the service in flyover.places_url, at most once a second.",
+      "description": "Where a country, city or address is, for a map's center or a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before: then its answer from that time is given.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -3487,6 +3719,93 @@
       "name": "places_search",
       "route": "POST /api/places/search",
       "title": "Find a place by name"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Set your own key for an address search"
+      },
+      "description": "Your searches use it instead of a shared one. It is stored encrypted and never shown again. An empty key removes it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "Stored encrypted and never shown again. Empty removes it.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "name": {
+            "description": "The provider's name, as the list of providers gives it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "places_set_key",
+      "route": "POST /api/places/providers/{name}/key",
+      "title": "Set your own key for an address search"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Choose who finds places for you"
+      },
+      "description": "Your map's search asks this service from now on. With google your map is Google's too, because its results may not be shown on another. One that needs a key is refused until there is one you can use.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The provider's name, from GET /api/places/providers.",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "places_set_provider",
+      "route": "POST /api/places/provider",
+      "title": "Choose who finds places for you"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Suggest places while someone types"
+      },
+      "description": "Like a search, for a query that is not finished. Empty when the service you chose does not allow that, as Nominatim does not. Nothing is remembered until one is picked (POST /api/places/resolve).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "description": "A country, city, address or landmark.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "places_suggest",
+      "route": "POST /api/places/suggest",
+      "title": "Suggest places while someone types"
     },
     {
       "adminOnly": false,
@@ -3880,6 +4199,60 @@
       "name": "set_themes",
       "route": "POST /api/account/themes",
       "title": "Replace your own themes"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Open a map someone shared"
+      },
+      "description": "A shared map and its zones as they are now, from any instance on this server. Not whose it is, or how it alerts. Not for someone looking through a view link.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "description": "The part of the map's link after /maps/, which is also its address in GET /api/maps.",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "type": "object"
+      },
+      "name": "shared_maps_get",
+      "route": "GET /api/shared-maps/{address}",
+      "title": "Open a map someone shared"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Copy a shared map to your own"
+      },
+      "description": "Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through iPB if you use it. Later changes to either one do not reach the other.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "description": "The part of the map's link after /maps/, which is also its address in GET /api/maps.",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "type": "object"
+      },
+      "name": "shared_maps_import",
+      "route": "POST /api/shared-maps/{address}/import",
+      "title": "Copy a shared map to your own"
     },
     {
       "adminOnly": false,

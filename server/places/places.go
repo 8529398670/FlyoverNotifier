@@ -8,20 +8,17 @@ import (
 	math "math"
 	http "net/http"
 	url "net/url"
-	strconv "strconv"
 	strings "strings"
 	sync "sync"
 	time "time"
 
+	config "flyovernotifier/server/config"
 	geo "flyovernotifier/server/geo"
 )
 
 const (
 	// lookTimeout is short because someone is waiting for the answer.
 	lookTimeout = 8 * time.Second
-	// askEvery is the most often OpenStreetMap's service may be asked, by
-	// everyone here together: https://operations.osmfoundation.org/policies/nominatim/
-	askEvery = time.Second
 	// waitMost is how long a search may wait for its turn.
 	waitMost = 5 * time.Second
 	// answerKept is how long an answer is used again, and answersMost bounds
@@ -51,6 +48,7 @@ const (
 var (
 	ErrBusy     = errors.New( "too many searches at once" )
 	ErrNoAnswer = errors.New( "the place search did not answer" )
+	ErrKeyRefused = errors.New( "the address search refused the key" )
 )
 
 // Box is the part of the world to show for a place. East can be past 180, or
@@ -63,6 +61,8 @@ type Box struct {
 }
 
 type Place struct {
+	// ID is set on a suggestion that has nothing else but its names yet.
+	ID string
 	// Name is the place's own, Label the whole of it: "Amman, Jordan".
 	Name   string
 	Label  string
@@ -70,42 +70,90 @@ type Place struct {
 	View   Box
 }
 
+// Question is one thing to ask a provider.
+type Question struct {
+	// Query is what was typed, ID a suggestion's id to look up instead.
+	Query string
+	ID    string
+	// Language is an Accept-Language header, for the names.
+	Language string
+	Key      string
+}
+
 type answer struct {
 	places []Place
 	until  time.Time
 }
 
-// Finder asks a Nominatim service. Answers are held in memory.
+// Finder asks the providers. Answers that may be shared between people are
+// held in memory.
 type Finder struct {
 	client  *http.Client
-	every   time.Duration
 	lock    sync.Mutex
 	answers map[ string ]answer
-	// next is when the service may be asked again.
-	next time.Time
+	// every is the least time between two requests to a provider, next when
+	// it may be asked again.
+	every map[ string ]time.Duration
+	next  map[ string ]time.Time
 }
 
 func NewFinder() ( finder *Finder ) {
-	finder = &Finder{ client: &http.Client{ Timeout: lookTimeout } , every: askEvery , answers: map[ string ]answer{} }
+	finder = &Finder{ client: &http.Client{ Timeout: lookTimeout } , answers: map[ string ]answer{} , every: map[ string ]time.Duration{} , next: map[ string ]time.Time{} }
+	for _ , provider := range Providers { finder.every[ provider.Name ] = provider.every }
 	return
 }
 
-// Find is the places a search matches, best first, none when there are none.
-// language is an Accept-Language header, for the names.
-func ( finder *Finder ) Find( base string , query string , language string ) ( places []Place , err error ) {
-	query = strings.Join( strings.Fields( query ) , " " )
-	if language == "" { language = "en" }
-	key := strings.Join( []string{ base , language , strings.ToLower( query ) } , "\n" )
-	finder.lock.Lock()
-	held , known := finder.answers[ key ]
-	finder.lock.Unlock()
-	if known && time.Now().Before( held.until ) {
-		places = held.places
+// Search is the places a query matches, best first, none when there are none.
+func ( finder *Finder ) Search( settings config.FlyoverSection , provider *Provider , question Question ) ( places []Place , err error ) {
+	places , err = finder.find( "search" , settings , provider , question , provider.search )
+	return
+}
+
+// Suggest is Search for what someone is still typing. The places may have
+// only an ID, to look up with Resolve.
+func ( finder *Finder ) Suggest( settings config.FlyoverSection , provider *Provider , question Question ) ( places []Place , err error ) {
+	if provider.suggest == nil {
+		places = []Place{}
 		return
 	}
-	if err = finder.takeTurn(); err != nil { return }
-	places , err = finder.ask( base , query , language )
+	places , err = finder.find( "suggest" , settings , provider , question , provider.suggest )
+	return
+}
+
+// Resolve is the place a suggestion's ID stands for.
+func ( finder *Finder ) Resolve( settings config.FlyoverSection , provider *Provider , question Question ) ( place Place , err error ) {
+	if provider.resolve == nil || question.ID == "" {
+		err = ErrNoAnswer
+		return
+	}
+	places , err := provider.resolve( finder , provider.base( settings ) , question )
 	if err != nil { return }
+	if len( places ) == 0 {
+		err = ErrNoAnswer
+		return
+	}
+	place = places[ 0 ]
+	return
+}
+
+func ( finder *Finder ) find( what string , settings config.FlyoverSection , provider *Provider , question Question , ask asker ) ( places []Place , err error ) {
+	question.Query = strings.Join( strings.Fields( question.Query ) , " " )
+	if question.Language == "" { question.Language = "en" }
+	base := provider.base( settings )
+	if what == "suggest" && provider.suggestBase != nil { base = provider.suggestBase( settings ) }
+	key := strings.Join( []string{ what , provider.Name , base , question.Language , strings.ToLower( question.Query ) } , "\n" )
+	if provider.Private == false {
+		finder.lock.Lock()
+		held , known := finder.answers[ key ]
+		finder.lock.Unlock()
+		if known && time.Now().Before( held.until ) {
+			places = held.places
+			return
+		}
+	}
+	if err = finder.takeTurn( provider.Name ); err != nil { return }
+	places , err = ask( finder , base , question )
+	if err != nil || provider.Private { return }
 	finder.lock.Lock()
 	defer finder.lock.Unlock()
 	if len( finder.answers ) >= answersMost { finder.dropOldest() }
@@ -113,18 +161,32 @@ func ( finder *Finder ) Find( base string , query string , language string ) ( p
 	return
 }
 
-// takeTurn waits until the service may be asked, or is ErrBusy when too many
+// Held is whether the answer is in memory, so that asking costs nothing.
+func ( finder *Finder ) Held( settings config.FlyoverSection , provider *Provider , suggest bool , question Question ) ( held bool ) {
+	if provider.Private { return }
+	what , language := "search" , question.Language
+	if suggest { what = "suggest" }
+	if language == "" { language = "en" }
+	key := strings.Join( []string{ what , provider.Name , provider.base( settings ) , language , strings.ToLower( strings.Join( strings.Fields( question.Query ) , " " ) ) } , "\n" )
+	finder.lock.Lock()
+	defer finder.lock.Unlock()
+	found , known := finder.answers[ key ]
+	held = known && time.Now().Before( found.until )
+	return
+}
+
+// takeTurn waits until the provider may be asked, or is ErrBusy when too many
 // are waiting already.
-func ( finder *Finder ) takeTurn() ( err error ) {
+func ( finder *Finder ) takeTurn( name string ) ( err error ) {
 	finder.lock.Lock()
 	now := time.Now()
-	turn := finder.next
+	turn := finder.next[ name ]
 	if turn.Before( now ) { turn = now }
 	wait := turn.Sub( now )
 	if wait > waitMost {
 		err = ErrBusy
 	} else {
-		finder.next = turn.Add( finder.every )
+		finder.next[ name ] = turn.Add( finder.every[ name ] )
 	}
 	finder.lock.Unlock()
 	if err == nil { time.Sleep( wait ) }
@@ -139,57 +201,60 @@ func ( finder *Finder ) dropOldest() {
 	delete( finder.answers , oldest )
 }
 
-// match is one result as Nominatim's jsonv2 gives it, with its numbers as
-// text. Box is south, north, west, east.
-type match struct {
-	Name  string   `json:"name"`
-	Label string   `json:"display_name"`
-	Lat   string   `json:"lat"`
-	Lon   string   `json:"lon"`
-	Box   []string `json:"boundingbox"`
-}
-
-func ( finder *Finder ) ask( base string , query string , language string ) ( places []Place , err error ) {
-	wanted := url.Values{ "q": { query } , "format": { "jsonv2" } , "limit": { strconv.Itoa( placesMost ) } }
-	request , request_err := http.NewRequest( http.MethodGet , strings.TrimRight( base , "/" ) + "/search?" + wanted.Encode() , nil )
-	if request_err != nil {
-		err = ErrNoAnswer
-		return
-	}
+// fetch sends a request and reads its JSON. An error never says more than
+// what went wrong: the address has the search in it, and maybe a key.
+func ( finder *Finder ) fetch( request *http.Request , language string , into any ) ( err error ) {
 	request.Header.Set( "User-Agent" , "flyover-notifier" )
 	request.Header.Set( "Accept-Language" , language )
-	// The error is not passed on: it has the address in it, and so the search.
 	response , do_err := finder.client.Do( request )
 	if do_err != nil {
 		err = ErrNoAnswer
 		return
 	}
 	defer response.Body.Close()
-	matches := []match{}
-	if response.StatusCode != http.StatusOK || json.NewDecoder( io.LimitReader( response.Body , maxAnswerBytes ) ).Decode( &matches ) != nil {
+	switch {
+	case response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden:
+		err = ErrKeyRefused
+	case response.StatusCode == http.StatusTooManyRequests:
+		err = ErrBusy
+	case response.StatusCode != http.StatusOK:
 		err = ErrNoAnswer
-		return
-	}
-	places = []Place{}
-	for _ , each := range matches {
-		if place , ok := each.place(); ok { places = append( places , place ) }
+	case json.NewDecoder( io.LimitReader( response.Body , maxAnswerBytes ) ).Decode( into ) != nil:
+		err = ErrNoAnswer
 	}
 	return
 }
 
-func ( found match ) place() ( place Place , ok bool ) {
-	if len( found.Box ) != 4 { return }
-	numbers := [ 6 ]float64{}
-	for index , text := range append( []string{ found.Lat , found.Lon } , found.Box... ) {
-		number , err := strconv.ParseFloat( text , 64 )
-		if err != nil || math.IsNaN( number ) || math.IsInf( number , 0 ) { return }
-		numbers[ index ] = number
+func ( finder *Finder ) get( address string , wanted url.Values , language string , into any ) ( err error ) {
+	request , request_err := http.NewRequest( http.MethodGet , address + "?" + wanted.Encode() , nil )
+	if request_err != nil {
+		err = ErrNoAnswer
+		return
 	}
-	place = Place{ Name: found.Name , Label: found.Label , Center: geo.Point{ Lat: numbers[ 0 ] , Lon: numbers[ 1 ] } }
-	// A street address has no name of its own.
-	if place.Name == "" { place.Name , _ , _ = strings.Cut( found.Label , "," ) }
-	place.View = viewOf( place.Center , Box{ South: numbers[ 2 ] , North: numbers[ 3 ] , West: numbers[ 4 ] , East: numbers[ 5 ] } )
-	ok = place.Center.Valid() && place.Name != ""
+	err = finder.fetch( request , language , into )
+	return
+}
+
+// firstLanguage is the first one an Accept-Language header names, as "pt-BR".
+func firstLanguage( header string ) ( tag string ) {
+	tag , _ , _ = strings.Cut( header , "," )
+	tag , _ , _ = strings.Cut( tag , ";" )
+	tag = strings.TrimSpace( tag )
+	if tag == "" || tag == "*" || len( tag ) > 35 { tag = "en" }
+	return
+}
+
+// sizes is half the width in degrees of the view for a kind of place, for an
+// answer that does not say how large the place is.
+var sizes = map[ string ]float64{
+	"country": 5 , "state": 2 , "county": 0.4 , "city": 0.1 , "postcode": 0.05 , "district": 0.04 , "suburb": 0.04 , "locality": 0.03 , "street": 0.005,
+}
+
+func around( center geo.Point , kind string ) ( view Box ) {
+	half , known := sizes[ kind ]
+	if known == false { half = 0.003 }
+	wide := math.Min( half / math.Max( math.Cos( center.Lat * math.Pi / 180 ) , 0.1 ) , wideHalfLon )
+	view = Box{ South: math.Max( center.Lat - half , -90 ) , North: math.Min( center.Lat + half , 90 ) , West: center.Lon - wide , East: center.Lon + wide }
 	return
 }
 

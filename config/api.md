@@ -3422,6 +3422,8 @@ Accounts matching a name
 | POST | [`/api/owner/logs/ip-names/delete`](#post-apiownerlogsip-namesdelete) | Take a name off an address or a range | browser session only, instance admins and the owner |
 | POST | [`/api/owner/logs/prune`](#post-apiownerlogsprune) | Apply the retention rules now | browser session only, the owner |
 | GET | [`/api/owner/logs/stream`](#get-apiownerlogsstream) | New log entries as they happen | browser session only, instance admins and the owner |
+| GET | [`/api/owner/place-providers`](#get-apiownerplace-providers) | The server's keys for address search | browser session only, the owner |
+| POST | [`/api/owner/place-providers/{name}/key`](#post-apiownerplace-providersnamekey) | Set the server's key for an address search | browser session only, the owner |
 | GET | [`/api/owner/portal`](#get-apiownerportal) | ProjectPortal's accounts | browser session only, the owner |
 | POST | [`/api/owner/portal/connect`](#post-apiownerportalconnect) | Connect ProjectPortal | browser session only, the owner |
 | POST | [`/api/owner/portal/disconnect`](#post-apiownerportaldisconnect) | Disconnect ProjectPortal | browser session only, the owner |
@@ -3682,6 +3684,49 @@ New log entries as they happen
 **Reply 200**: Success
 
 Text, as `text/event-stream`.
+
+### GET /api/owner/place-providers
+
+The server's keys for address search
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 404, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `providers` | array of [`PlaceProvider`](#placeprovider) | yes |  |  |
+
+### POST /api/owner/place-providers/{name}/key
+
+Set the server's key for an address search
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes |  | The provider's name, as the list of providers gives it. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `key` | string | yes | at most 512 characters | Stored encrypted and never shown again. Empty removes it. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
 
 ### GET /api/owner/portal
 
@@ -4438,23 +4483,86 @@ Text, as `text/plain`.
 
 | Method | Path | Summary | Who may call |
 |---|---|---|---|
+| GET | [`/api/admin/place-providers`](#get-apiadminplace-providers) | The instance's keys for address search | browser session or API key, admins |
+| POST | [`/api/admin/place-providers/{name}/key`](#post-apiadminplace-providersnamekey) | Set the instance's key for an address search | browser session or API key, admins |
 | GET | [`/api/aircraft`](#get-apiaircraft) | Aircraft on the map, or around you and your zones | browser session or API key, anyone signed in |
 | GET | [`/api/aircraft/{hex}/flight`](#get-apiaircrafthexflight) | Where an aircraft is flying from and to | browser session or API key, anyone signed in |
 | GET | [`/api/alerts`](#get-apialerts) | Your past alerts | browser session or API key, anyone signed in |
 | POST | [`/api/elevation`](#post-apielevation) | Look up the ground's height | browser session or API key, anyone signed in |
 | POST | [`/api/location`](#post-apilocation) | Say where you are | browser session or API key, anyone signed in |
 | POST | [`/api/location/forget`](#post-apilocationforget) | Stop following you | browser session or API key, anyone signed in |
+| GET | [`/api/map-tiles/google/attribution`](#get-apimap-tilesgoogleattribution) | Whose data Google's map shows | browser session only, anyone signed in |
+| GET | [`/api/map-tiles/google/{zoom}/{x}/{y}`](#get-apimap-tilesgooglezoomxy) | A piece of Google's map | browser session only, anyone signed in |
 | GET | [`/api/maps`](#get-apimaps) | List your saved maps | browser session or API key, anyone signed in |
 | POST | [`/api/maps`](#post-apimaps) | Save a map | browser session or API key, anyone signed in |
 | POST | [`/api/maps/{map_id}`](#post-apimapsmap_id) | Change a saved map | browser session or API key, anyone signed in |
 | POST | [`/api/maps/{map_id}/delete`](#post-apimapsmap_iddelete) | Delete a saved map | browser session or API key, anyone signed in |
 | POST | [`/api/maps/{map_id}/restore`](#post-apimapsmap_idrestore) | Put a deleted map back | browser session or API key, anyone signed in |
+| POST | [`/api/maps/{map_id}/share`](#post-apimapsmap_idshare) | Share a saved map, or stop | browser session or API key, anyone signed in |
+| GET | [`/api/places/history`](#get-apiplaceshistory) | Your past searches | browser session or API key, anyone signed in |
+| POST | [`/api/places/history/clear`](#post-apiplaceshistoryclear) | Forget your past searches | browser session or API key, anyone signed in |
+| POST | [`/api/places/provider`](#post-apiplacesprovider) | Choose who finds places for you | browser session or API key, anyone signed in |
+| GET | [`/api/places/providers`](#get-apiplacesproviders) | Who finds places for you | browser session or API key, anyone signed in |
+| POST | [`/api/places/providers/{name}/key`](#post-apiplacesprovidersnamekey) | Set your own key for an address search | browser session or API key, anyone signed in |
+| POST | [`/api/places/resolve`](#post-apiplacesresolve) | Pick a suggested place | browser session or API key, anyone signed in |
 | POST | [`/api/places/search`](#post-apiplacessearch) | Find a place by name | browser session or API key, anyone signed in |
+| POST | [`/api/places/suggest`](#post-apiplacessuggest) | Suggest places while someone types | browser session or API key, anyone signed in |
+| GET | [`/api/shared-maps/{address}`](#get-apishared-mapsaddress) | Open a map someone shared | browser session or API key, anyone signed in |
+| POST | [`/api/shared-maps/{address}/import`](#post-apishared-mapsaddressimport) | Copy a shared map to your own | browser session or API key, anyone signed in |
 | GET | [`/api/zones`](#get-apizones) | List your zones | browser session or API key, anyone signed in |
 | POST | [`/api/zones`](#post-apizones) | Create a zone | browser session or API key, anyone signed in |
 | POST | [`/api/zones/{zone_id}`](#post-apizoneszone_id) | Change a zone | browser session or API key, anyone signed in |
 | POST | [`/api/zones/{zone_id}/delete`](#post-apizoneszone_iddelete) | Delete a zone | browser session or API key, anyone signed in |
 | POST | [`/api/zones/{zone_id}/restore`](#post-apizoneszone_idrestore) | Put a deleted zone back | browser session or API key, anyone signed in |
+
+### GET /api/admin/place-providers
+
+The instance's keys for address search
+
+The address searches that take a key, and whether this instance has one for everyone in it. A key itself is never shown.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, admins |
+| MCP tool | [`admin_place_providers_list`](mcp.md#admin_place_providers_list) |
+| Errors | 401, 403, 404, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `providers` | array of [`PlaceProvider`](#placeprovider) | yes |  |  |
+
+### POST /api/admin/place-providers/{name}/key
+
+Set the instance's key for an address search
+
+Used for everyone in this instance who has no key of their own, in place of the server's. It is stored encrypted and never shown again. An empty key removes it.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, admins |
+| MCP tool | [`admin_place_providers_set_key`](mcp.md#admin_place_providers_set_key) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes |  | The provider's name, as the list of providers gives it. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `key` | string | yes | at most 512 characters | Stored encrypted and never shown again. Empty removes it. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
 
 ### GET /api/aircraft
 
@@ -4625,11 +4733,61 @@ Forgets your position. Your follow zones wait until you send another.
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
 
+### GET /api/map-tiles/google/attribution
+
+Whose data Google's map shows
+
+The text Google wants beside its map for the part in view.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `zoom` | query | integer | no | 0 to 22 |  |
+| `south` | query | number | no | -90 to 90 |  |
+| `north` | query | number | no | -90 to 90 |  |
+| `west` | query | number | no | -180 to 180 |  |
+| `east` | query | number | no | -180 to 180 |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `copyright` | string | yes |  |  |
+
+### GET /api/map-tiles/google/{zoom}/{x}/{y}
+
+A piece of Google's map
+
+For someone who searches with Google. Fetched from Google with the key in use and not kept here.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `zoom` | path | integer | yes | 0 to 22 |  |
+| `x` | path | integer | yes | at least 0 |  |
+| `y` | path | integer | yes | at least 0 |  |
+
+**Reply 200**: The picture
+
+Text, as `image/png`.
+
 ### GET /api/maps
 
 List your saved maps
 
-Your saved maps, by name. Which zones are in each is in GET /api/zones. Nobody else can see them.
+Your saved maps, by name. Which zones are in each is in GET /api/zones. Nobody else can see one that is not shared.
 
 |  |  |
 |---|---|
@@ -4787,17 +4945,187 @@ Undoes a delete from the last 10 minutes, with the zones that were deleted along
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
 
+### POST /api/maps/{map_id}/share
+
+Share a saved map, or stop
+
+Shared, anyone signed in on this server who has its address can see its name, view and zones, in any instance, and copy them. That can show where you live. Not shared, nobody else can open it; copies already made stay with whoever made them.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`maps_share`](mcp.md#maps_share) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `map_id` | path | string | yes |  | The map's id, from GET /api/maps (maps_list over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `shared` | boolean | yes |  |  |
+
+**Reply 200**: Success
+
+[`SavedMap`](#savedmap).
+
+### GET /api/places/history
+
+Your past searches
+
+What you searched the map for with the service you use now, and what was found. Nobody else can see them, not even through a view link.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`places_history`](mcp.md#places_history) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `searches` | array of [`PastSearch`](#pastsearch) | yes |  | The last used first, at most 200. |
+
+### POST /api/places/history/clear
+
+Forget your past searches
+
+All of them, with every service. They cannot be put back.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`places_history_clear`](mcp.md#places_history_clear) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/places/provider
+
+Choose who finds places for you
+
+Your map's search asks this service from now on. With google your map is Google's too, because its results may not be shown on another. One that needs a key is refused until there is one you can use.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`places_set_provider`](mcp.md#places_set_provider) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `name` | string | yes | at most 40 characters | The provider's name, from GET /api/places/providers. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### GET /api/places/providers
+
+Who finds places for you
+
+Every service that can find an address for the map's search, which one you chose, and whose key it uses: yours, else your instance's, else the server's. A key itself is never shown.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`places_providers`](mcp.md#places_providers) |
+| Errors | 401, 404, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `providers` | array of [`PlaceProvider`](#placeprovider) | yes |  |  |
+
+### POST /api/places/providers/{name}/key
+
+Set your own key for an address search
+
+Your searches use it instead of a shared one. It is stored encrypted and never shown again. An empty key removes it.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`places_set_key`](mcp.md#places_set_key) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes |  | The provider's name, as the list of providers gives it. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `key` | string | yes | at most 512 characters | Stored encrypted and never shown again. Empty removes it. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/places/resolve
+
+Pick a suggested place
+
+Answers where a suggestion is, and remembers it with your past searches. query is what was typed. Send the suggestion's id, or the suggestion as place when it had none.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`places_resolve`](mcp.md#places_resolve) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `id` | string | no | at most 400 characters | The suggestion's id, when it had one. |
+| `place` | [`Place`](#place) or null | no |  | The suggestion itself, when it said where it is. |
+| `query` | string | yes | 1 to 200 characters | A country, city, address or landmark. |
+
+**Reply 200**: Success
+
+[`Place`](#place).
+
 ### POST /api/places/search
 
 Find a place by name
 
-Where a country, city or address is, for a map's center or a zone. Asks the service in flyover.places_url, at most once a second.
+Where a country, city or address is, for a map's center or a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before: then its answer from that time is given.
 
 |  |  |
 |---|---|
 | Who may call | browser session or API key, anyone signed in |
 | MCP tool | [`places_search`](mcp.md#places_search) |
-| Errors | 400, 401, 403, 404, 429, 503 |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
 
 **Request body**
 
@@ -4810,7 +5138,90 @@ Where a country, city or address is, for a map's center or a zone. Asks the serv
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `past` | boolean | yes |  | You searched for this before, and nobody was asked again. |
 | `places` | array of [`Place`](#place) | yes |  | Up to 5, best match first. |
+
+### POST /api/places/suggest
+
+Suggest places while someone types
+
+Like a search, for a query that is not finished. Empty when the service you chose does not allow that, as Nominatim does not. Nothing is remembered until one is picked (POST /api/places/resolve).
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`places_suggest`](mcp.md#places_suggest) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `query` | string | yes | 1 to 200 characters | A country, city, address or landmark. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `places` | array of [`PlaceSuggestion`](#placesuggestion) | yes |  | Up to 5, best match first. |
+
+### GET /api/shared-maps/{address}
+
+Open a map someone shared
+
+A shared map and its zones as they are now, from any instance on this server. Not whose it is, or how it alerts. Not for someone looking through a view link.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`shared_maps_get`](mcp.md#shared_maps_get) |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `address` | path | string | yes | at most 100 characters | The part of the map's link after /maps/, which is also its address in GET /api/maps. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `center` | object | yes |  |  |
+| `center.lat` | number | yes |  |  |
+| `center.lon` | number | yes |  |  |
+| `name` | string | yes |  |  |
+| `zones` | array of [`SharedZone`](#sharedzone) | yes |  |  |
+| `zoom` | number | yes |  |  |
+
+### POST /api/shared-maps/{address}/import
+
+Copy a shared map to your own
+
+Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through iPB if you use it. Later changes to either one do not reach the other.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`shared_maps_import`](mcp.md#shared_maps_import) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `address` | path | string | yes | at most 100 characters | The part of the map's link after /maps/, which is also its address in GET /api/maps. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 201**: Success
+
+[`SavedMap`](#savedmap).
 
 ### GET /api/zones
 
@@ -4838,7 +5249,9 @@ The places you watch, by name, and where you last said you were. Nobody else can
 | `elevation_lookup` | boolean | yes |  |  |
 | `max` | integer | yes |  | The most zones one person may have. |
 | `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
+| `place_provider` | string | yes |  | The service that finds places for you, empty when searching is off. With google, what it finds may only be shown on Google's map. |
 | `place_search` | boolean | yes |  | Whether POST /api/places/search is switched on. |
+| `place_suggest` | boolean | yes |  | Whether that service suggests places while you type. |
 | `position` | [`LivePosition`](#liveposition) or null | yes |  | Where you last said you were, or null once that is over 10 minutes old. |
 | `total` | integer | yes |  |  |
 | `zones` | array of [`Zone`](#zone) | yes |  |  |
@@ -6257,6 +6670,14 @@ One of these:
 | `ok` | boolean | yes |  |  |
 | `reason` | string | no |  | Why it failed. |
 
+### PastSearch
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `places` | array of [`Place`](#place) | yes |  |  |
+| `query` | string | yes |  |  |
+| `used_at` | string (date-time) | yes |  |  |
+
 ### PathCrossing
 
 | Field | Type | Required | Limits | Description |
@@ -6289,6 +6710,42 @@ One of these:
 | `label` | string | yes |  | The full name, with the region and country it is in. |
 | `name` | string | yes |  |  |
 | `view` | object | yes |  | The part of the map that shows it, in degrees. East can be past 180, or west below -180. |
+| `view.east` | number | yes |  |  |
+| `view.north` | number | yes |  |  |
+| `view.south` | number | yes |  |  |
+| `view.west` | number | yes |  |  |
+
+### PlaceProvider
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `chosen` | boolean | yes |  | You search with this one. Always false in the admin and owner lists. |
+| `daily` | integer | yes |  | The most of those in one UTC day. 0 for no limit of ours. |
+| `daily_suggest` | integer | yes |  |  |
+| `daily_tiles` | integer | yes |  |  |
+| `enabled` | boolean | yes |  | False when the server's owner switched it off for everyone. |
+| `key_from` | string | yes | one of `you`, `instance`, `server`, `none` | Whose key is used: yours, else your instance's, else the server's. |
+| `key_set` | boolean | yes |  | The key this list is about is saved: yours, your instance's in the admin list, or the server's in the owner's. |
+| `label` | string | yes |  |  |
+| `name` | string | yes |  |  |
+| `needs_key` | boolean | yes |  |  |
+| `suggests` | boolean | yes |  | It suggests places while you type. The others answer only a finished search. |
+| `used` | integer | yes |  | Searches with the key this UTC day. |
+| `used_suggest` | integer | yes |  | Suggestions asked for while typing, when they are counted on their own. |
+| `used_tiles` | integer | yes |  | Pieces of the provider's own map, counted 50 at a time. |
+| `website` | string | yes |  |  |
+
+### PlaceSuggestion
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `center` | object or null | no |  |  |
+| `center.lat` | number | yes |  |  |
+| `center.lon` | number | yes |  |  |
+| `id` | string | no |  | Send it to POST /api/places/resolve to learn where this is. Empty when center says it. |
+| `label` | string | yes |  |  |
+| `name` | string | yes |  |  |
+| `view` | object or null | no |  |  |
 | `view.east` | number | yes |  |  |
 | `view.north` | number | yes |  |  |
 | `view.south` | number | yes |  |  |
@@ -6339,6 +6796,7 @@ One of these:
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `address` | string | yes |  | Where it opens: /maps/ and this. For you alone, until it is shared. |
 | `alerts` | boolean | yes |  |  |
 | `center` | object | yes |  |  |
 | `center.lat` | number | yes |  |  |
@@ -6350,6 +6808,7 @@ One of these:
 | `push` | boolean | yes |  |  |
 | `quiet_from` | string | yes |  |  |
 | `quiet_to` | string | yes |  |  |
+| `shared` | boolean | yes |  | Anyone signed in on this server who has the address can open it. See POST /api/maps/{map_id}/share. |
 | `time_zone` | string | yes |  |  |
 | `zoom` | number | yes |  |  |
 
@@ -6408,6 +6867,25 @@ One of these:
 | `stale` | boolean | yes |  |  |
 | `version` | string | yes |  | Send it back when saving: a changed file is refused with a 409. |
 | `writable` | boolean | yes |  |  |
+
+### SharedZone
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `center` | object or null | no |  |  |
+| `center.lat` | number | yes |  |  |
+| `center.lon` | number | yes |  |  |
+| `elevation_ft` | number | yes |  |  |
+| `lead_minutes` | integer | yes |  |  |
+| `max_altitude_ft` | number | yes |  |  |
+| `mode` | string | yes | one of `hearing`, `overhead`, `military` |  |
+| `name` | string | yes |  |  |
+| `points` | array of object | yes |  |  |
+| `points[].lat` | number | yes |  |  |
+| `points[].lon` | number | yes |  |  |
+| `radius_m` | number | yes |  |  |
+| `sensitivity` | integer | yes |  |  |
+| `shape` | string | yes | one of `circle`, `polygon`, `follow` | follow is a zone around whoever has it. Where that is for the map's owner is not said. |
 
 ### SignIn
 

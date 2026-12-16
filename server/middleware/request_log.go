@@ -80,6 +80,9 @@ func skipRequestLog( method string , raw_path string , settings config.LogsConfi
 	// followed sends the second.
 	case request_path == "/api/aircraft" , request_path == "/api/location":
 		skip = true
+	// Their numbers say where someone is looking.
+	case strings.HasPrefix( request_path , tilesPath ):
+		skip = true
 	case strings.HasPrefix( request_path , "/api/owner/logs" ):
 		skip = true
 	case settings.StaticAssets == false && staticAsset( method , request_path ):

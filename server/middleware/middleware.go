@@ -107,6 +107,7 @@ const (
 	budgetGeneral rateBudget = iota
 	budgetSignIn
 	budgetUpload
+	budgetTiles
 	budgetNone
 )
 
@@ -132,12 +133,19 @@ func uploadChunk( method string , normalised string ) ( result bool ) {
 	return
 }
 
+// tilesPath begins the pieces of a map that pass through this server
+// (routes/map_tiles.go). A screen is about thirty, so they have a budget of
+// their own, tilesPerGeneral times the general one.
+const tilesPath = "/api/map-tiles/"
+
+const tilesPerGeneral = 10
+
 // staticAsset is a file the page loads (/js/app.js, /vendor/...), as opposed
 // to the page itself, an API call, or a login or invite link -- whose
 // credential can contain a dot, which is why those are ruled out first.
 func staticAsset( method string , request_path string ) ( result bool ) {
 	if method != fiber.MethodGet && method != fiber.MethodHead { return }
-	for _ , prefix := range []string{ "/api/" , "/login/" , "/join/" , "/view/" , "/mcp" } {
+	for _ , prefix := range []string{ "/api/" , "/login/" , "/join/" , "/view/" , "/maps/" , "/mcp" } {
 		if strings.HasPrefix( request_path , prefix ) { return }
 	}
 	result = path.Ext( request_path ) != ""
@@ -162,6 +170,8 @@ func budgetFor( method string , request_path string ) ( budget rateBudget ) {
 		budget = budgetSignIn
 	case uploadChunk( method , normalised ):
 		budget = budgetUpload
+	case method == fiber.MethodGet && strings.HasPrefix( normalised , tilesPath ):
+		budget = budgetTiles
 	case staticAsset( method , normalised ):
 		budget = budgetNone
 	}
@@ -186,8 +196,9 @@ func normalisedPath( request_path string ) ( normalised string ) {
 // move to a shared store (limiter.Config.Storage) at that point rather than
 // assuming the limit still holds.
 //
-// Each address has three budgets over the same window: one for signing in, one
-// for the chunks of an upload, and one for everything else. Keeping them apart
+// Each address has four budgets over the same window: one for signing in, one
+// for the chunks of an upload, one for pieces of a map, and one for everything
+// else. Keeping them apart
 // means a page full of API calls cannot lock someone out of signing in, and
 // guessing at sign-in does not get the budget the rest of the app has.
 //
@@ -234,6 +245,8 @@ func RateLimit( settings *config.Holder , logger *logs.Logger ) ( handler fiber.
 	sign_in := limited( "sign-in:" , func( cfg *config.Config ) int { return cfg.RateLimitSignInMax } )
 	upload := limited( "upload:" , func( cfg *config.Config ) int { return cfg.RateLimitUploadMax } )
 
+	tiles := limited( "tiles:" , func( cfg *config.Config ) int { return cfg.RateLimitMax * tilesPerGeneral } )
+
 	var warned atomic.Bool
 	handler = func( c fiber.Ctx ) ( err error ) {
 		if warned.Load() == false { warnProxyHeaders( c , settings.Get() , logger , &warned ) }
@@ -244,6 +257,8 @@ func RateLimit( settings *config.Holder , logger *logs.Logger ) ( handler fiber.
 			err = sign_in( c )
 		case budgetUpload:
 			err = upload( c )
+		case budgetTiles:
+			err = tiles( c )
 		default:
 			err = general( c )
 		}
@@ -313,9 +328,10 @@ func ( notices *limitNotices ) note( c fiber.Ctx , logger *logs.Logger , budget 
 	}
 	notices.last[ bucket ] = now
 	notices.lock.Unlock()
-	log.Printf( "[rate-limit] %s budget used up for %s (%s %s); more 429s for it this window are not logged" , budget , key , c.Method() , c.Path() )
+	request_path := logs.Redact( c.Path() , "" )
+	log.Printf( "[rate-limit] %s budget used up for %s (%s %s); more 429s for it this window are not logged" , budget , key , c.Method() , request_path )
 	if logger != nil {
-		logger.System( logs.LevelWarn , "rate limit reached" , map[string]any{ "budget": budget , "key": key , "method": c.Method() , "path": c.Path() , "window_seconds": int( window.Seconds() ) } )
+		logger.System( logs.LevelWarn , "rate limit reached" , map[string]any{ "budget": budget , "key": key , "method": c.Method() , "path": request_path , "window_seconds": int( window.Seconds() ) } )
 	}
 }
 
