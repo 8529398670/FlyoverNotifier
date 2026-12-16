@@ -3465,6 +3465,34 @@
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Find a place by name"
+      },
+      "description": "Where a country, city or address is, for a map's center or a zone. Asks the service in flyover.places_url, at most once a second.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "description": "A country, city, address or landmark.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "places_search",
+      "route": "POST /api/places/search",
+      "title": "Find a place by name"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
         "readOnlyHint": false,
         "title": "Rename your account"
       },

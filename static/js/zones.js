@@ -42,6 +42,7 @@ const Zones = {
     this.rows = payload.zones;
     this.position = payload.position;
     this.elevationLookup = payload.elevation_lookup;
+    Places.take( payload );
     this.paint();
     FlyoverMap.poll();
   },

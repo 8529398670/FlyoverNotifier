@@ -75,6 +75,13 @@ and the line above it says so.
   an aircraft above the zone's height limit.
 - A blue ring marks where an aircraft comes nearest to you, within 5 km.
 
+### Finding a place
+
+Type a country, city or address in the box above the map and press Enter, then
+pick a match to go there. From there, **Save as a map** starts a map of it, with
+the name filled in. A chosen map that does not cover the place is let go, so a
+new zone does not end up in it.
+
 ### Saved maps
 
 **Save as a map** keeps the place and zoom under a name, with zones and
@@ -138,8 +145,10 @@ the map shows. Map data is from
 What leaves the server: the middle of each area, rounded to about 5 km, goes to
 the sources: around your zones, around you while your location is followed, and
 of the part of the map you are looking at. A zone's middle, rounded to about 1 km, goes to Open-Meteo for the
-ground height (`flyover.elevation_url`, empty to switch it off). Opening an
-aircraft asks OpenSky for its track by its address, and GitHub for its
+ground height (`flyover.elevation_url`, empty to switch it off). What is typed
+in the map's search box goes to OpenStreetMap's Nominatim
+(`flyover.places_url`, empty to switch it off). Opening an aircraft asks
+OpenSky for its track by its address, and GitHub for its
 airline's list of routes and the airports on it, from the
 [Virtual Radar Server standing data](https://github.com/vradarserver/standing-data)
 (`flyover.routes_url`, empty to switch it off). The map's

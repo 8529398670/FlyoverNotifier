@@ -92,6 +92,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`notifications_set_ipb_key`](#notifications_set_ipb_key) | [`POST /api/notifications/ipb-key`](api.md#post-apinotificationsipb-key) | any key | Set your iPB key |
 | [`notifications_set_units`](#notifications_set_units) | [`POST /api/notifications/units`](api.md#post-apinotificationsunits) | any key | Choose miles or kilometers |
 | [`notifications_test`](#notifications_test) | [`POST /api/notifications/test`](api.md#post-apinotificationstest) | any key | Send yourself a test |
+| [`places_search`](#places_search) | [`POST /api/places/search`](api.md#post-apiplacessearch) | any key | Find a place by name |
 | [`rename_account`](#rename_account) | [`POST /api/account/rename`](api.md#post-apiaccountrename) | any key | Rename your account |
 | [`revoke_my_other_sessions`](#revoke_my_other_sessions) | [`POST /api/account/sessions/revoke-others`](api.md#post-apiaccountsessionsrevoke-others) | any key | Sign out all your devices |
 | [`revoke_my_session`](#revoke_my_session) | [`POST /api/account/sessions/{session_id}/revoke`](api.md#post-apiaccountsessionssession_idrevoke) | any key | Sign out one of your devices |
@@ -1566,6 +1567,22 @@ Sends to every device you added and to iPB, and says how each one went.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+
+## places_search
+
+Where a country, city or address is, for a map's center or a zone. Asks the service in flyover.places_url, at most once a second.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/places/search`](api.md#post-apiplacessearch) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `query` | string | yes | 1 to 200 characters | A country, city, address or landmark. |
 
 ## rename_account
 

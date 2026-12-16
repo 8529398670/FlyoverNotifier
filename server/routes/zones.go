@@ -120,6 +120,8 @@ type zonesReply struct {
 	Position *livePosition `json:"position" jsonschema_description:"Where you last said you were, or null once that is over 10 minutes old."`
 	// ElevationLookup is whether POST /api/elevation is switched on.
 	ElevationLookup bool `json:"elevation_lookup"`
+	// PlaceSearch is whether POST /api/places/search is.
+	PlaceSearch     bool `json:"place_search" jsonschema_description:"Whether POST /api/places/search is switched on."`
 	Max             int  `json:"max" jsonschema_description:"The most zones one person may have."`
 	Paged
 }
@@ -143,7 +145,7 @@ func ( handlers *Handlers ) listZones( c fiber.Ctx , in *Page ) ( reply *zonesRe
 	spot , located := handlers.mySpot( c )
 	rows := []zoneRow{}
 	for _ , zone := range zones { rows = append( rows , newZoneRow( zone , located ) ) }
-	reply = &zonesReply{ ElevationLookup: handlers.cfg().Flyover.ElevationURL != "" , Max: models.MaxZonesPerUser }
+	reply = &zonesReply{ ElevationLookup: handlers.cfg().Flyover.ElevationURL != "" , PlaceSearch: handlers.cfg().Flyover.PlacesURL != "" , Max: models.MaxZonesPerUser }
 	reply.Zones , reply.Paged = cutPage( rows , *in )
 	if located { reply.Position = &livePosition{ Point: spot.Point , At: spot.At } }
 	return

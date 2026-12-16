@@ -1440,6 +1440,12 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Status: 202,
 		Errors: []int{ 400 , 403 , 404 },
 	} , handlers.testWebhook , handlers.featureGuards()[ "webhooks" ] , handlers.Guard.RequireOwner )
+	apidoc.Mount( app , "POST" , "/api/places/search" , apidoc.Op{
+		Summary: "Find a place by name",
+		Description: "Where a country, city or address is, for a map's center or a zone. Asks the service in flyover.places_url, at most once a second.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.searchPlaces , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/portal/owner-login-link" , apidoc.Op{
 		Summary: "A login link for the owner, for ProjectPortal",
 		Description: "Only a service account's key, and only once the owner switched on \"Sign me in from ProjectPortal\" for that account (403 otherwise). Answers a login link for the owner that works once, for 15 minutes, and user_id, the owner's id here. Two-factor sign-in still asks for a code.",
@@ -2095,6 +2101,12 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Name: "notifications_test",
 		Title: "Send yourself a test",
 		Description: "Sends to every device you added and to iPB, and says how each one went.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/places/search" , handlers.searchPlaces , mcp.Tool{
+		Name: "places_search",
+		Title: "Find a place by name",
+		Description: "Where a country, city or address is, for a map's center or a zone. Asks the service in flyover.places_url, at most once a second.",
+		ReadOnly: true,
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/account/rename" , handlers.renameAccount , mcp.Tool{
 		Name: "rename_account",

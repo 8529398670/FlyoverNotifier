@@ -59,6 +59,15 @@ const Maps = {
     FlyoverMap.poll();
   },
 
+  // Whether a place is in the view the map was saved with, however far the map
+  // has been scrolled since.
+  covers( row , center ) {
+    const map = FlyoverMap.map;
+    const middle = map.project( [ row.center.lat , row.center.lon ] , row.zoom );
+    const half = map.getSize().divideBy( 2 );
+    return L.latLngBounds( map.unproject( middle.subtract( half ) , row.zoom ) , map.unproject( middle.add( half ) , row.zoom ) ).contains( [ center.lat , center.lon ] );
+  },
+
   show( row ) {
     FlyoverMap.map.setView( [ row.center.lat , row.center.lon ] , row.zoom );
   },
@@ -108,7 +117,7 @@ const Maps = {
   open( row ) {
     Zones.close();
     this.editing = row ? row.id : "";
-    const start = row || { name: "" , alerts: true , push: true , ipb: Notifications.ipbKeySet , quiet_from: "" , quiet_to: "" };
+    const start = row || { name: Places.nameInSight() , alerts: true , push: true , ipb: Notifications.ipbKeySet , quiet_from: "" , quiet_to: "" };
     Dom.text( Dom.get( "maps-form-title" ) , I18n.get( row ? "maps.edit_title" : "maps.new_title" ) );
     Dom.get( "maps-name" ).value = start.name;
     Dom.get( "maps-alerts" ).checked = start.alerts;

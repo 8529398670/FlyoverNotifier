@@ -1913,6 +1913,63 @@
         ],
         "type": "object"
       },
+      "Place": {
+        "properties": {
+          "center": {
+            "properties": {
+              "lat": {
+                "type": "number"
+              },
+              "lon": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "description": "The full name, with the region and country it is in.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "view": {
+            "description": "The part of the map that shows it, in degrees. East can be past 180, or west below -180.",
+            "properties": {
+              "east": {
+                "type": "number"
+              },
+              "north": {
+                "type": "number"
+              },
+              "south": {
+                "type": "number"
+              },
+              "west": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "east",
+              "north",
+              "south",
+              "west"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "center",
+          "label",
+          "name",
+          "view"
+        ],
+        "type": "object"
+      },
       "PortalAccount": {
         "properties": {
           "display_name": {
@@ -19668,6 +19725,92 @@
       },
       "x-feature": "webhooks"
     },
+    "/api/places/search": {
+      "post": {
+        "description": "Where a country, city or address is, for a map's center or a zone. Asks the service in flyover.places_url, at most once a second.",
+        "operationId": "post_api_places_search",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "query": {
+                    "description": "A country, city, address or landmark.",
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "places": {
+                      "description": "Up to 5, best match first.",
+                      "items": {
+                        "$ref": "#/components/schemas/Place"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "places"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Find a place by name",
+        "tags": [
+          "Flyovers"
+        ]
+      }
+    },
     "/api/portal/owner-login-link": {
       "post": {
         "description": "Only a service account's key, and only once the owner switched on \"Sign me in from ProjectPortal\" for that account (403 otherwise). Answers a login link for the owner that works once, for 15 minutes, and user_id, the owner's id here. Two-factor sign-in still asks for a code.",
@@ -20535,6 +20678,10 @@
                         "null"
                       ]
                     },
+                    "place_search": {
+                      "description": "Whether POST /api/places/search is switched on.",
+                      "type": "boolean"
+                    },
                     "position": {
                       "description": "Where you last said you were, or null once that is over 10 minutes old.",
                       "oneOf": [
@@ -20560,6 +20707,7 @@
                     "elevation_lookup",
                     "max",
                     "next",
+                    "place_search",
                     "position",
                     "total",
                     "zones"

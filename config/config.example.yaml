@@ -353,6 +353,9 @@ flyover:
   # Where the ground height of a zone is looked up when someone presses the
   # button. Empty hides the button.
   elevation_url: "https://api.open-meteo.com/v1/elevation"   # [live]
+  # Where the map's search box looks places up: a Nominatim service. What
+  # people type there is sent to it. Empty hides the box.
+  places_url: "https://nominatim.openstreetmap.org"          # [live]
   # Where the airports an airline flight goes between are looked up, when
   # someone opens an aircraft on the map: a copy of
   # https://github.com/vradarserver/standing-data. Empty switches it off.

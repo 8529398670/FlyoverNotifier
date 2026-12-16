@@ -1,6 +1,6 @@
 // The Map screen: the map itself, the aircraft on it and the On the way list.
-// The zones beside it are zones.js, the maps people save maps.js, and following
-// a phone follow.js.
+// The zones beside it are zones.js, the maps people save maps.js, the place
+// search places.js, and following a phone follow.js.
 //
 // Aircraft are asked for by what the map shows, wherever it is scrolled: again
 // each time it moves, and every few seconds, only while this screen is showing
@@ -91,6 +91,7 @@ const FlyoverMap = {
     } );
     document.addEventListener( "visibilitychange" , () => this.poll() );
     Maps.init();
+    Places.init();
     await Zones.init( me );
     Follow.init( me );
   },

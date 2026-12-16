@@ -1097,6 +1097,15 @@ aircraft_icons:
   vehicle: "Ground vehicle"
   unknown: "Unknown"
 
+# The place search over the map (static/js/places.js).
+places:
+  label: "Find a place"
+  placeholder: "Find a country, city or address"
+  button: "Search"
+  # Over the list of matches.
+  choose: "Go to:"
+  none: "Nothing found. Check the spelling, or add the country."
+
 # Saved maps: the picker over the map and its form (static/js/maps.js).
 maps:
   select_label: "Map"

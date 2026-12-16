@@ -703,13 +703,24 @@
         </section>
 
         <!-- The map, the zones and what is on its way: js/flyover_map.js, js/maps.js,
-             js/zones.js and js/follow.js. data-no-track: it shows where people live. -->
+             js/places.js, js/zones.js and js/follow.js. data-no-track: it shows where people live. -->
         <section class="view view-full" data-view="map" data-path="/map" id="map-panel" data-no-track hidden>
           <h2 class="view-title" data-i18n="map.heading"></h2>
           <div class="row g-3">
             <div class="col-lg-8">
               <section class="card">
                 <div class="card-body d-flex flex-column gap-2">
+                  <div id="places" class="places" hidden>
+                    <form id="places-form" class="input-group input-group-sm" role="search">
+                      <label for="places-query" class="visually-hidden" data-i18n="places.label"></label>
+                      <input id="places-query" class="form-control" type="search" maxlength="200" required autocomplete="off" enterkeyhint="search" data-i18n-attr="placeholder:places.placeholder" />
+                      <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-search me-1" aria-hidden="true"></i><span data-i18n="places.button"></span></button>
+                    </form>
+                    <div id="places-found" class="places-found" hidden>
+                      <p id="places-status" class="small text-body-secondary mb-0" role="status"></p>
+                      <ul id="places-list" class="list-unstyled mb-0"></ul>
+                    </div>
+                  </div>
                   <div class="d-flex flex-wrap align-items-center gap-2">
                     <label for="maps-select" class="visually-hidden" data-i18n="maps.select_label"></label>
                     <select id="maps-select" class="form-select form-select-sm map-select me-auto"></select>
@@ -1933,6 +1944,7 @@
   <script src="/js/aircraft_icons.js"></script>
   <script src="/js/flyover_map.js"></script>
   <script src="/js/maps.js"></script>
+  <script src="/js/places.js"></script>
   <script src="/js/zones.js"></script>
   <script src="/js/follow.js"></script>
   <script src="/js/alerts.js"></script>

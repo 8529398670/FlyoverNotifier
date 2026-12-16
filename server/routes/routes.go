@@ -33,6 +33,7 @@ import (
 	metrics "flyovernotifier/server/metrics"
 	mcp "flyovernotifier/server/mcp"
 	models "flyovernotifier/server/models"
+	places "flyovernotifier/server/places"
 	push "flyovernotifier/server/push"
 	security "flyovernotifier/server/security"
 	static "flyovernotifier/server/static"
@@ -98,6 +99,8 @@ type Handlers struct {
 	Notifier *push.Notifier
 	// Routes is the airports flights go between (server/flights).
 	Routes   *flights.Routes
+	// Places finds a place by its name (server/places).
+	Places   *places.Finder
 	// Metrics counts requests for /metrics, set by main.go.
 	Metrics *metrics.Recorder
 	// LogStreams is who has the Logs screen open with Live on, one hub per
@@ -138,6 +141,7 @@ func New( manager *instances.Manager , settings *config.Holder , guard *security
 		Live:     flyover.NewLive(),
 		Views:    flyover.NewViews(),
 		Routes:   flights.NewRoutes(),
+		Places:   places.NewFinder(),
 		Notifier: push.NewNotifier( manager , settings ),
 	}
 	return

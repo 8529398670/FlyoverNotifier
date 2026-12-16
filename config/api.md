@@ -4449,6 +4449,7 @@ Text, as `text/plain`.
 | POST | [`/api/maps/{map_id}`](#post-apimapsmap_id) | Change a saved map | browser session or API key, anyone signed in |
 | POST | [`/api/maps/{map_id}/delete`](#post-apimapsmap_iddelete) | Delete a saved map | browser session or API key, anyone signed in |
 | POST | [`/api/maps/{map_id}/restore`](#post-apimapsmap_idrestore) | Put a deleted map back | browser session or API key, anyone signed in |
+| POST | [`/api/places/search`](#post-apiplacessearch) | Find a place by name | browser session or API key, anyone signed in |
 | GET | [`/api/zones`](#get-apizones) | List your zones | browser session or API key, anyone signed in |
 | POST | [`/api/zones`](#post-apizones) | Create a zone | browser session or API key, anyone signed in |
 | POST | [`/api/zones/{zone_id}`](#post-apizoneszone_id) | Change a zone | browser session or API key, anyone signed in |
@@ -4786,6 +4787,31 @@ Undoes a delete from the last 10 minutes, with the zones that were deleted along
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
 
+### POST /api/places/search
+
+Find a place by name
+
+Where a country, city or address is, for a map's center or a zone. Asks the service in flyover.places_url, at most once a second.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`places_search`](mcp.md#places_search) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `query` | string | yes | 1 to 200 characters | A country, city, address or landmark. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `places` | array of [`Place`](#place) | yes |  | Up to 5, best match first. |
+
 ### GET /api/zones
 
 List your zones
@@ -4812,6 +4838,7 @@ The places you watch, by name, and where you last said you were. Nobody else can
 | `elevation_lookup` | boolean | yes |  |  |
 | `max` | integer | yes |  | The most zones one person may have. |
 | `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
+| `place_search` | boolean | yes |  | Whether POST /api/places/search is switched on. |
 | `position` | [`LivePosition`](#liveposition) or null | yes |  | Where you last said you were, or null once that is over 10 minutes old. |
 | `total` | integer | yes |  |  |
 | `zones` | array of [`Zone`](#zone) | yes |  |  |
@@ -6251,6 +6278,21 @@ One of these:
 | `in_seconds` | integer | yes |  |  |
 | `lat` | number | yes |  |  |
 | `lon` | number | yes |  |  |
+
+### Place
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `center` | object | yes |  |  |
+| `center.lat` | number | yes |  |  |
+| `center.lon` | number | yes |  |  |
+| `label` | string | yes |  | The full name, with the region and country it is in. |
+| `name` | string | yes |  |  |
+| `view` | object | yes |  | The part of the map that shows it, in degrees. East can be past 180, or west below -180. |
+| `view.east` | number | yes |  |  |
+| `view.north` | number | yes |  |  |
+| `view.south` | number | yes |  |  |
+| `view.west` | number | yes |  |  |
 
 ### PortalAccount
 
