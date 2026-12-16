@@ -146,21 +146,21 @@ func ( engine *Engine ) look( now time.Time ) {
 		return
 	}
 	aircraft := engine.feed.Aircraft()
-	areas := []adsb.Area{}
+	askers := []adsb.Asker{}
 	failures := engine.manager.EachScope( func( scope string , store *db.Store ) ( err error ) {
 		// The control database holds no zones.
 		if scope == instances.ControlScope { return }
 		found , err := engine.lookAt( scope , store , aircraft , now )
-		areas = append( areas , found... )
+		askers = append( askers , found... )
 		return
 	} )
 	for scope , failure := range failures { log.Printf( "[flyover] %s: %v" , scope , failure ) }
-	engine.feed.Watch( areas )
+	engine.feed.Watch( askers )
 	engine.forget( now )
 }
 
-// lookAt checks one instance's zones and answers the areas they need.
-func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft []adsb.Aircraft , now time.Time ) ( areas []adsb.Area , err error ) {
+// lookAt checks one instance's zones and answers what its people need asked.
+func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft []adsb.Aircraft , now time.Time ) ( askers []adsb.Asker , err error ) {
 	zones , err := models.ListZones( store , 0 )
 	if err != nil || len( zones ) == 0 { return }
 	users , err := models.ListUsers( store )
@@ -168,13 +168,16 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft []adsb
 	active := map[ uint64 ]bool{}
 	for _ , user := range users { active[ user.ID ] = user.Disabled() == false }
 	if err = engine.seed( scope , store , now ); err != nil { return }
+	records , err := models.SourcesWithKeys( store )
+	if err != nil { return }
+	areas := map[ uint64 ][]adsb.Area{}
 	told := false
 	for _ , zone := range zones {
 		if zone.Enabled == false || active[ zone.UserID ] == false { continue }
 		spot , has_spot := engine.live.Get( scope , zone.UserID )
 		wanted , ok := WantedFor( zone , spot , has_spot )
 		if ok == false { continue }
-		areas = append( areas , AreaFor( wanted ) )
+		areas[ zone.UserID ] = append( areas[ zone.UserID ] , AreaFor( wanted ) )
 		for index := range aircraft {
 			each := &aircraft[ index ]
 			if zone.Mode == models.ModeMilitary && each.Military == false { continue }
@@ -194,7 +197,40 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft []adsb
 			if alert.Quiet == false { engine.alert( scope , zone , alert ) }
 		}
 	}
+	for user_id , wanted := range areas {
+		askers = append( askers , adsb.Asker{ Areas: wanted , Keys: engine.keysFor( scope , store , records , user_id ) } )
+	}
 	if told && engine.Tell != nil { engine.Tell( scope , "flyover_alerts" ) }
+	return
+}
+
+// keysFor is the keys a person's questions go out with: their own, else their
+// instance's. A source with neither is left out, and is asked with the
+// server's.
+func ( engine *Engine ) keysFor( scope string , store *db.Store , records map[ uint64 ]map[ string ]*models.SourceRecord , user_id uint64 ) ( keys map[ string ]adsb.Key ) {
+	keys = map[ string ]adsb.Key{}
+	add := func( holder string , holder_id uint64 ) {
+		for name , record := range records[ holder_id ] {
+			// One that cannot be read goes in empty, and shows as failing.
+			secret , _ := record.OpenKey( store )
+			keys[ name ] = adsb.Key{ Holder: holder , Secret: secret , Spend: engine.spender( scope , holder_id ) }
+		}
+	}
+	add( adsb.InstanceHolder( scope ) , 0 )
+	add( adsb.PersonHolder( scope , user_id ) , user_id )
+	return
+}
+
+// spender counts requests in the database the key is in, which is borrowed
+// each time: the feed asks long after this look is over.
+func ( engine *Engine ) spender( scope string , holder_id uint64 ) ( spend func( string , int , time.Time ) ( bool , error ) ) {
+	spend = func( name string , daily int , now time.Time ) ( ok bool , err error ) {
+		store , release , err := engine.manager.Acquire( scope )
+		if err != nil { return }
+		defer release()
+		ok , err = models.SpendSource( store , holder_id , name , daily , now )
+		return
+	}
 	return
 }
 

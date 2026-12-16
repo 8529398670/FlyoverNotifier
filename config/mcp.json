@@ -2129,6 +2129,56 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "The instance's keys for aircraft sources (admin)"
+      },
+      "description": "The aircraft sources that take a key, and whether this instance has one for everyone in it. A key itself is never shown.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "admin_sources_list",
+      "route": "GET /api/admin/sources",
+      "title": "The instance's keys for aircraft sources (admin)"
+    },
+    {
+      "adminOnly": true,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Set the instance's key for a source (admin)"
+      },
+      "description": "Used for everyone in this instance who has no key of their own, in place of the server's. It is stored encrypted and never shown again. An empty key removes it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "Stored encrypted and never shown again. Empty removes it.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "name": {
+            "description": "The source's name, as the list of sources gives it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "admin_sources_set_key",
+      "route": "POST /api/admin/sources/{name}/key",
+      "title": "Set the instance's key for a source (admin)"
+    },
+    {
+      "adminOnly": true,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Storage for everyone (admin)"
       },
       "description": "How many bytes everyone's files use together, and this instance's storage limit (0 for none).",
@@ -3473,6 +3523,56 @@
       "name": "set_themes",
       "route": "POST /api/account/themes",
       "title": "Replace your own themes"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Your keys for aircraft sources"
+      },
+      "description": "The aircraft sources that take a key, and whose is used for you: yours, else your instance's, else the server's. A key itself is never shown.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "sources_list",
+      "route": "GET /api/sources",
+      "title": "Your keys for aircraft sources"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Set your own key for a source"
+      },
+      "description": "Your zones are then asked about with your key instead of a shared one. It is stored encrypted and never shown again. An empty key removes it, and the shared one is used again if there is one.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "Stored encrypted and never shown again. Empty removes it.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "name": {
+            "description": "The source's name, as the list of sources gives it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "sources_set_key",
+      "route": "POST /api/sources/{name}/key",
+      "title": "Set your own key for a source"
     },
     {
       "adminOnly": false,

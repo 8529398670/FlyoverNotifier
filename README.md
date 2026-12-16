@@ -62,6 +62,17 @@ An aircraft alerts once per zone, and again only after 15 minutes away.
 | [adsb.lol](https://adsb.lol) | None | Reserve: 500 requests a day |
 | [ADS-B Exchange](https://www.adsbexchange.com) | Paid, RapidAPI | Reserve: 10,000 requests a month. Not tested |
 
+Keys can be set at three levels, and the nearest one is used:
+
+1. **Your own**, under **Source keys**. Used only for your zones.
+2. **Your instance's**, set there by its admin for everyone in it.
+3. **The server's**, set by the owner under **Aircraft sources**.
+
+Each key has its own daily limit and its own errors. A key that fails is shown
+as failing; the next level is used only once it is removed. Positions are shared
+between everyone on the server, whichever key they came from. Switching a
+source off under Aircraft sources stops it for every key.
+
 Reserve sources are asked only when no main source has answered for 30 seconds.
 These services are for personal, non-commercial use and ask for credit, which
 the map shows. Map data is from

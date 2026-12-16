@@ -53,6 +53,14 @@ func Plan( wanted []Area ) ( areas []Area ) {
 	return
 }
 
+// covers is whether the whole of one circle is inside another. The tolerance
+// is for rounding in the arithmetic, not a real distance.
+func covers( outer Area , inner Area ) ( result bool ) {
+	apart := geo.Distance( geo.Point{ Lat: outer.Lat , Lon: outer.Lon } , geo.Point{ Lat: inner.Lat , Lon: inner.Lon } ) / geo.MetersPerNm
+	result = apart + float64( inner.RadiusNm ) <= float64( outer.RadiusNm ) + 0.1
+	return
+}
+
 func coarse( area Area ) ( result Area ) {
 	result = Area{
 		Lat:      math.Round( area.Lat / centerGrid ) * centerGrid,

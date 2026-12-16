@@ -2170,6 +2170,77 @@
           }
         ]
       },
+      "SourceKey": {
+        "properties": {
+          "daily": {
+            "description": "The most requests in one UTC day with one key, 0 for no limit of ours.",
+            "type": "integer"
+          },
+          "enabled": {
+            "description": "False when the server's owner switched the source off for everyone. No key is used then.",
+            "type": "boolean"
+          },
+          "key_from": {
+            "description": "Whose key is used: yours, else your instance's, else the server's.",
+            "enum": [
+              "you",
+              "instance",
+              "server",
+              "none"
+            ],
+            "type": "string"
+          },
+          "key_set": {
+            "description": "The key this list is about is saved: yours, or your instance's in the admin list.",
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "last_count": {
+            "description": "Aircraft in the last answer.",
+            "type": "integer"
+          },
+          "last_error": {
+            "type": "string"
+          },
+          "last_ok": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reserve": {
+            "description": "Asked only when no other source has answered about a place for 30 seconds.",
+            "type": "boolean"
+          },
+          "retry_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "used_today": {
+            "description": "Counted for sources with a daily limit.",
+            "type": "integer"
+          },
+          "website": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "daily",
+          "enabled",
+          "key_from",
+          "key_set",
+          "label",
+          "last_count",
+          "name",
+          "reserve",
+          "used_today",
+          "website"
+        ],
+        "type": "object"
+      },
       "Theme": {
         "description": "A color scheme on the Appearance screen. Colors are #rrggbb. Anything not given is worked out by static/js/theme.js at readable contrast.",
         "properties": {
@@ -6795,6 +6866,156 @@
         "summary": "Bring a mirror up to date now",
         "tags": [
           "Admin"
+        ],
+        "x-required-role": "admin"
+      }
+    },
+    "/api/admin/sources": {
+      "get": {
+        "description": "The aircraft sources that take a key, and whether this instance has one for everyone in it. A key itself is never shown.",
+        "operationId": "get_api_admin_sources",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "sources": {
+                      "items": {
+                        "$ref": "#/components/schemas/SourceKey"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "sources"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "The instance's keys for aircraft sources",
+        "tags": [
+          "Sources"
+        ],
+        "x-required-role": "admin"
+      }
+    },
+    "/api/admin/sources/{name}/key": {
+      "post": {
+        "description": "Used for everyone in this instance who has no key of their own, in place of the server's. It is stored encrypted and never shown again. An empty key removes it.",
+        "operationId": "post_api_admin_sources_name_key",
+        "parameters": [
+          {
+            "description": "The source's name, as the list of sources gives it.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "key": {
+                    "description": "Stored encrypted and never shown again. Empty removes it.",
+                    "maxLength": 512,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Set the instance's key for a source",
+        "tags": [
+          "Sources"
         ],
         "x-required-role": "admin"
       }
@@ -17064,7 +17285,7 @@
         "operationId": "post_api_owner_sources_name_enabled",
         "parameters": [
           {
-            "description": "The source's name, from GET /api/owner/sources.",
+            "description": "The source's name, as the list of sources gives it.",
             "in": "path",
             "name": "name",
             "required": true,
@@ -17148,7 +17369,7 @@
         "operationId": "post_api_owner_sources_name_key",
         "parameters": [
           {
-            "description": "The source's name, from GET /api/owner/sources.",
+            "description": "The source's name, as the list of sources gives it.",
             "in": "path",
             "name": "name",
             "required": true,
@@ -18829,6 +19050,151 @@
         ]
       }
     },
+    "/api/sources": {
+      "get": {
+        "description": "The aircraft sources that take a key, and whose is used for you: yours, else your instance's, else the server's. A key itself is never shown.",
+        "operationId": "get_api_sources",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "sources": {
+                      "items": {
+                        "$ref": "#/components/schemas/SourceKey"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "sources"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Your keys for aircraft sources",
+        "tags": [
+          "Sources"
+        ]
+      }
+    },
+    "/api/sources/{name}/key": {
+      "post": {
+        "description": "Your zones are then asked about with your key instead of a shared one. It is stored encrypted and never shown again. An empty key removes it, and the shared one is used again if there is one.",
+        "operationId": "post_api_sources_name_key",
+        "parameters": [
+          {
+            "description": "The source's name, as the list of sources gives it.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "key": {
+                    "description": "Stored encrypted and never shown again. Empty removes it.",
+                    "maxLength": 512,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Set your own key for a source",
+        "tags": [
+          "Sources"
+        ]
+      }
+    },
     "/api/team": {
       "get": {
         "description": "People with an active account, a page at a time: id and display name.",
@@ -19842,6 +20208,9 @@
     },
     {
       "name": "Notifications"
+    },
+    {
+      "name": "Sources"
     }
   ]
 }

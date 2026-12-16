@@ -44,6 +44,7 @@ nav:
   map: "Map"
   alerts: "Past alerts"
   notifications: "Notifications"
+  source_keys: "Source keys"
   files: "Files"
   about: "About"
   admin_heading: "Admin"
@@ -1161,10 +1162,31 @@ notifications:
   units_us: "Miles and feet"
   units_metric: "Kilometers and meters"
 
+# Everyone's Source keys screen (static/js/source_keys.js). The buttons and
+# badges are the ones under sources, below.
+source_keys:
+  heading: "Source keys"
+  description: "Some aircraft sources need a key. Your own is used for your zones if you add one. Otherwise you share the one set here by an admin, or by the server's owner."
+  my_heading: "Your keys"
+  my_intro: "Optional. Only your zones are asked about with them."
+  shared_heading: "Keys for everyone here"
+  shared_intro: "Used for anyone here without their own key, in place of the server's."
+  table_name: "Source"
+  table_used: "Key in use"
+  table_status: "Status"
+  table_actions: "Actions"
+  from_you: "Yours"
+  from_instance: "Shared here"
+  from_server: "The server's"
+  from_none: "None"
+  off_by_owner: "Switched off by the server's owner."
+  use: "{used} of {daily} requests today"
+  remove_confirm: "Remove this key for {name}? The next shared key is used instead, if there is one."
+
 # The owner's Aircraft sources screen (static/js/sources.js).
 sources:
   heading: "Aircraft sources"
-  description: "Where aircraft positions come from, for everyone on this server. The more that work, the fewer gaps."
+  description: "Where aircraft positions come from, for everyone on this server. The more that work, the fewer gaps. A key here is used for anyone without their own, or one from their instance's admin."
   table_name: "Source"
   table_status: "Status"
   table_last: "Last answer"

@@ -20,6 +20,7 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Flyovers](#flyovers)
 - [Instances](#instances)
 - [Notifications](#notifications)
+- [Sources](#sources)
 - [Schemas](#schemas)
 
 ## Calling the API
@@ -3837,7 +3838,7 @@ Switch a source on or off
 
 | Name | In | Type | Required | Limits | Description |
 |---|---|---|---|---|---|
-| `name` | path | string | yes |  | The source's name, from GET /api/owner/sources. |
+| `name` | path | string | yes |  | The source's name, as the list of sources gives it. |
 
 **Request body**
 
@@ -3865,7 +3866,7 @@ Set a source's key
 
 | Name | In | Type | Required | Limits | Description |
 |---|---|---|---|---|---|
-| `name` | path | string | yes |  | The source's name, from GET /api/owner/sources. |
+| `name` | path | string | yes |  | The source's name, as the list of sources gives it. |
 
 **Request body**
 
@@ -5389,6 +5390,113 @@ Remove this browser
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
 
+## Sources
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/admin/sources`](#get-apiadminsources) | The instance's keys for aircraft sources | browser session or API key, admins |
+| POST | [`/api/admin/sources/{name}/key`](#post-apiadminsourcesnamekey) | Set the instance's key for a source | browser session or API key, admins |
+| GET | [`/api/sources`](#get-apisources) | Your keys for aircraft sources | browser session or API key, anyone signed in |
+| POST | [`/api/sources/{name}/key`](#post-apisourcesnamekey) | Set your own key for a source | browser session or API key, anyone signed in |
+
+### GET /api/admin/sources
+
+The instance's keys for aircraft sources
+
+The aircraft sources that take a key, and whether this instance has one for everyone in it. A key itself is never shown.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, admins |
+| MCP tool | [`admin_sources_list`](mcp.md#admin_sources_list) |
+| Errors | 401, 403, 404, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `sources` | array of [`SourceKey`](#sourcekey) | yes |  |  |
+
+### POST /api/admin/sources/{name}/key
+
+Set the instance's key for a source
+
+Used for everyone in this instance who has no key of their own, in place of the server's. It is stored encrypted and never shown again. An empty key removes it.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, admins |
+| MCP tool | [`admin_sources_set_key`](mcp.md#admin_sources_set_key) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes |  | The source's name, as the list of sources gives it. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `key` | string | yes | at most 512 characters | Stored encrypted and never shown again. Empty removes it. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### GET /api/sources
+
+Your keys for aircraft sources
+
+The aircraft sources that take a key, and whose is used for you: yours, else your instance's, else the server's. A key itself is never shown.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`sources_list`](mcp.md#sources_list) |
+| Errors | 401, 404, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `sources` | array of [`SourceKey`](#sourcekey) | yes |  |  |
+
+### POST /api/sources/{name}/key
+
+Set your own key for a source
+
+Your zones are then asked about with your key instead of a shared one. It is stored encrypted and never shown again. An empty key removes it, and the shared one is used again if there is one.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`sources_set_key`](mcp.md#sources_set_key) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes |  | The source's name, as the list of sources gives it. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `key` | string | yes | at most 512 characters | Stored encrypted and never shown again. Empty removes it. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
 ## Schemas
 
 The shapes the routes above refer to by name.
@@ -5944,6 +6052,24 @@ One of these:
 |---|---|---|---|---|
 | `challenge` | string | yes |  |  |
 | `two_factor` | boolean | yes |  |  |
+
+### SourceKey
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `daily` | integer | yes |  | The most requests in one UTC day with one key, 0 for no limit of ours. |
+| `enabled` | boolean | yes |  | False when the server's owner switched the source off for everyone. No key is used then. |
+| `key_from` | string | yes | one of `you`, `instance`, `server`, `none` | Whose key is used: yours, else your instance's, else the server's. |
+| `key_set` | boolean | yes |  | The key this list is about is saved: yours, or your instance's in the admin list. |
+| `label` | string | yes |  |  |
+| `last_count` | integer | yes |  | Aircraft in the last answer. |
+| `last_error` | string | no |  |  |
+| `last_ok` | string (date-time) | no |  |  |
+| `name` | string | yes |  |  |
+| `reserve` | boolean | yes |  | Asked only when no other source has answered about a place for 30 seconds. |
+| `retry_at` | string (date-time) | no |  |  |
+| `used_today` | integer | yes |  | Counted for sources with a daily limit. |
+| `website` | string | yes |  |  |
 
 ### Theme
 

@@ -29,6 +29,9 @@ const (
 	// reserveAfter is how long an area goes unanswered before a reserve
 	// source is asked about it.
 	reserveAfter = 30 * time.Second
+	// laneKept is how long a lane nobody needs is remembered, so a zone
+	// switched off and on again does not forget a refusal.
+	laneKept = time.Hour
 	// Backing off after a failure: doubling from the first to the last.
 	backoffFirst = 15 * time.Second
 	backoffMax   = 10 * time.Minute
@@ -45,7 +48,38 @@ const (
 	turnMaxDps = 6
 )
 
-// Status is how one source is doing, for the owner's Sources screen.
+// Key is one person's or one instance's own key for a source, used in place of
+// the server's.
+type Key struct {
+	// Holder says whose it is: PersonHolder or InstanceHolder.
+	Holder string
+	// Secret is empty when the saved key could not be read.
+	Secret string
+	// Spend counts a request against this key's day (see models.SpendSource).
+	Spend func( source string , daily int , now time.Time ) ( ok bool , err error )
+}
+
+// ServerHolder is who holds the owner's keys, and the sources that need none.
+const ServerHolder = ""
+
+func InstanceHolder( scope string ) ( holder string ) {
+	holder = "instance:" + scope
+	return
+}
+
+func PersonHolder( scope string , user_id uint64 ) ( holder string ) {
+	holder = fmt.Sprintf( "person:%s:%d" , scope , user_id )
+	return
+}
+
+// Asker is one person: the circles they need, and the keys to ask with, by
+// source name. A source without one here is asked with the server's key.
+type Asker struct {
+	Areas []Area
+	Keys  map[ string ]Key
+}
+
+// Status is how one source is doing with one key.
 type Status struct {
 	LastOK    time.Time
 	LastError string
@@ -53,8 +87,19 @@ type Status struct {
 	RetryAt   time.Time
 }
 
-type sourceState struct {
+type laneID struct {
+	source string
+	holder string
+}
+
+// lane is one source asked with one key, about the places of the people who
+// use that key. Each has its own turn, waits and failures, so a key that is
+// refused or used up holds back nobody else.
+type lane struct {
 	Status
+	key      Key
+	areas    []Area
+	wantedAt time.Time
 	busy     bool
 	nextAt   time.Time
 	turn     int
@@ -74,15 +119,16 @@ type Feed struct {
 	settings *config.Holder
 	client   *http.Client
 
-	lock     sync.Mutex
-	areas    []Area
+	lock sync.Mutex
+	// answered is when each wanted circle was last answered for, by any
+	// source with any key: what comes back is shared.
 	answered map[ Area ]time.Time
-	// reserved is when a reserve source was last asked about an area, so two
+	// reserved is when a reserve source was last asked about a circle, so two
 	// of them never spend a request on the same one at once.
 	reserved map[ Area ]time.Time
 	aircraft map[ string ]*Aircraft
 	fixes    map[ string ]fix
-	sources  map[ string ]*sourceState
+	lanes    map[ laneID ]*lane
 
 	stop    context.CancelFunc
 	context context.Context
@@ -102,9 +148,9 @@ func New( control *db.Store , settings *config.Holder ) ( feed *Feed ) {
 		reserved: map[ Area ]time.Time{},
 		aircraft: map[ string ]*Aircraft{},
 		fixes:    map[ string ]fix{},
-		sources:  map[ string ]*sourceState{},
+		lanes:    map[ laneID ]*lane{},
 	}
-	for _ , source := range Sources { feed.sources[ source.Name ] = &sourceState{} }
+	for _ , source := range Sources { feed.lanes[ laneID{ source.Name , ServerHolder } ] = &lane{} }
 	feed.context , feed.stop = context.WithCancel( context.Background() )
 	return
 }
@@ -134,24 +180,54 @@ func ( feed *Feed ) Close() {
 	feed.done.Wait()
 }
 
-// Watch replaces what is asked about. No areas, no requests.
-func ( feed *Feed ) Watch( wanted []Area ) {
-	planned := Plan( wanted )
+// Watch replaces who is asked for. No areas, no requests.
+func ( feed *Feed ) Watch( askers []Asker ) {
+	now := time.Now()
+	wanted := map[ laneID ][]Area{}
+	keys := map[ laneID ]Key{}
+	circles := map[ Area ]bool{}
+	for _ , asker := range askers {
+		for _ , area := range asker.Areas { circles[ coarse( area ) ] = true }
+		for _ , source := range Sources {
+			id := laneID{ source.Name , ServerHolder }
+			if key , own := asker.Keys[ source.Name ]; own && source.NeedsKey {
+				id.holder = key.Holder
+				keys[ id ] = key
+			}
+			wanted[ id ] = append( wanted[ id ] , asker.Areas... )
+		}
+	}
+
 	feed.lock.Lock()
 	defer feed.lock.Unlock()
+	for id , areas := range wanted {
+		state , known := feed.lanes[ id ]
+		// A changed key starts afresh. A request still out with the old one
+		// reports to the old lane, which nobody reads any more.
+		if known == false || state.key.Secret != keys[ id ].Secret {
+			state = &lane{}
+			feed.lanes[ id ] = state
+		}
+		state.key , state.areas , state.wantedAt = keys[ id ] , Plan( areas ) , now
+	}
+	for id , state := range feed.lanes {
+		if len( wanted[ id ] ) > 0 { continue }
+		state.areas = nil
+		if id.holder != ServerHolder && now.Sub( state.wantedAt ) > laneKept { delete( feed.lanes , id ) }
+	}
+
 	answered := map[ Area ]time.Time{}
-	now := time.Now()
-	for _ , area := range planned {
-		when , known := feed.answered[ area ]
-		// A new area gets its grace from now, so the main sources are tried
+	for circle := range circles {
+		when , known := feed.answered[ circle ]
+		// A new place gets its grace from now, so the main sources are tried
 		// before a reserve one is.
 		if known == false { when = now }
-		answered[ area ] = when
+		answered[ circle ] = when
 	}
-	for area := range feed.reserved {
-		if _ , wanted := answered[ area ]; wanted == false { delete( feed.reserved , area ) }
+	for circle := range feed.reserved {
+		if circles[ circle ] == false { delete( feed.reserved , circle ) }
 	}
-	feed.areas , feed.answered = planned , answered
+	feed.answered = answered
 }
 
 // Aircraft is everything known now. The values are copies.
@@ -171,25 +247,34 @@ func ( feed *Feed ) Aircraft() ( list []Aircraft ) {
 	return
 }
 
-// Statuses is how every source is doing, by name.
-func ( feed *Feed ) Statuses() ( result map[ string ]Status ) {
+// StatusOf is how a source is doing with one holder's key.
+func ( feed *Feed ) StatusOf( holder string , name string ) ( status Status ) {
 	feed.lock.Lock()
 	defer feed.lock.Unlock()
-	result = map[ string ]Status{}
-	for name , state := range feed.sources { result[ name ] = state.Status }
+	if state , known := feed.lanes[ laneID{ name , holder } ]; known { status = state.Status }
 	return
 }
 
-// Retry forgets a source's failures, for after its key or switch changed.
+// Retry forgets a source's failures with the server's key, for after that key
+// or the source's switch changed.
 func ( feed *Feed ) Retry( name string ) {
 	feed.lock.Lock()
 	defer feed.lock.Unlock()
-	state , known := feed.sources[ name ]
+	state , known := feed.lanes[ laneID{ name , ServerHolder } ]
 	if known == false { return }
 	state.failures , state.nextAt , state.RetryAt , state.LastError = 0 , time.Time{} , time.Time{} , ""
 }
 
-// Healthy is whether every area has been answered for lately.
+// Forget drops what is known about a person's or an instance's key after it
+// changed. The next Watch brings the new one.
+func ( feed *Feed ) Forget( holder string , name string ) {
+	if holder == ServerHolder { return }
+	feed.lock.Lock()
+	defer feed.lock.Unlock()
+	delete( feed.lanes , laneID{ name , holder } )
+}
+
+// Healthy is whether every place has been answered for lately.
 func ( feed *Feed ) Healthy() ( ok bool ) {
 	feed.lock.Lock()
 	defer feed.lock.Unlock()
@@ -200,76 +285,122 @@ func ( feed *Feed ) Healthy() ( ok bool ) {
 	return
 }
 
-// step asks every source that is due about its next area.
+// step asks every source that is due, with each key, about its next area.
 func ( feed *Feed ) step( now time.Time ) {
 	settings := feed.settings.Get().Flyover
 	if settings.Enabled == false { return }
 	for _ , source := range Sources {
-		area , due := feed.next( source , now )
-		if due == false { continue }
-		record , err := models.GetSource( feed.control , source.Name )
+		due := feed.due( source , now )
+		if len( due ) == 0 { continue }
+		record , err := models.GetSource( feed.control , 0 , source.Name )
 		if err != nil || record.Off { continue }
-		key , err := record.OpenKey( feed.control )
-		if err != nil {
-			log.Printf( "[adsb] %s: its key could not be read: %v" , source.Name , err )
-			feed.failed( source , now , "its key could not be read" , refusedWait )
-			continue
-		}
-		if source.NeedsKey && key == "" { continue }
-		if source.Daily > 0 {
-			allowed , spend_err := models.SpendSource( feed.control , source.Name , source.Daily , now )
-			if spend_err != nil { continue }
-			if allowed == false {
-				tomorrow := now.UTC().Truncate( 24 * time.Hour ).Add( 24 * time.Hour )
-				feed.failed( source , now , "today's requests are used up" , tomorrow.Sub( now ) )
+		for _ , each := range due {
+			state , key := each.state , each.key
+			if key.Holder == ServerHolder {
+				key , err = feed.serverKey( record )
+				if err == nil && key.Secret == "" && source.NeedsKey { continue }
+				if err != nil { log.Printf( "[adsb] %s: its key could not be read: %v" , source.Name , err ) }
+			}
+			if source.NeedsKey && key.Secret == "" {
+				feed.failed( source , state , now , "its key could not be read" , refusedWait )
 				continue
 			}
+			// Looked up only now: an earlier lane may have just asked a
+			// reserve source about the same place.
+			area , found := feed.next( source , state , now )
+			if found == false { continue }
+			if source.Daily > 0 {
+				allowed , spend_err := key.Spend( source.Name , source.Daily , now )
+				if spend_err != nil { continue }
+				if allowed == false {
+					tomorrow := now.UTC().Truncate( 24 * time.Hour ).Add( 24 * time.Hour )
+					feed.failed( source , state , now , "today's requests are used up" , tomorrow.Sub( now ) )
+					continue
+				}
+			}
+			feed.begin( source , state , area , now )
+			feed.done.Add( 1 )
+			go func() {
+				defer feed.done.Done()
+				feed.ask( source , state , settings , key.Secret , area )
+			}()
 		}
-		feed.begin( source , area , now )
-		feed.done.Add( 1 )
-		go func() {
-			defer feed.done.Done()
-			feed.ask( source , settings , key , area )
-		}()
 	}
 }
 
-// next is the area a source should be asked about, if it is due at all. A
-// main source goes round them in turn; a reserve source gets the one that has
-// waited longest, once it has waited too long.
-func ( feed *Feed ) next( source *Source , now time.Time ) ( area Area , due bool ) {
-	feed.lock.Lock()
-	defer feed.lock.Unlock()
-	state := feed.sources[ source.Name ]
-	if len( feed.areas ) == 0 || state.busy || now.Before( state.nextAt ) { return }
-	if source.Reserve == false {
-		area , due = feed.areas[ state.turn % len( feed.areas ) ] , true
+// serverKey is the owner's key for a source, with an empty Secret when there
+// is none.
+func ( feed *Feed ) serverKey( record *models.SourceRecord ) ( key Key , err error ) {
+	key.Spend = func( name string , daily int , now time.Time ) ( ok bool , err error ) {
+		ok , err = models.SpendSource( feed.control , 0 , name , daily , now )
 		return
 	}
-	waited := reserveAfter
-	for _ , each := range feed.areas {
-		if now.Sub( feed.reserved[ each ] ) < askTimeout + tick { continue }
-		if since := now.Sub( feed.answered[ each ] ); since >= waited { area , due , waited = each , true , since }
+	key.Secret , err = record.OpenKey( feed.control )
+	return
+}
+
+// dueLane carries a copy of the lane's key, which Watch may replace.
+type dueLane struct {
+	state *lane
+	key   Key
+}
+
+// due is a source's lanes that have an area to ask about now.
+func ( feed *Feed ) due( source *Source , now time.Time ) ( result []dueLane ) {
+	feed.lock.Lock()
+	defer feed.lock.Unlock()
+	for id , state := range feed.lanes {
+		if id.source != source.Name { continue }
+		if _ , found := feed.nextLocked( source , state , now ); found { result = append( result , dueLane{ state , state.key } ) }
 	}
 	return
 }
 
-func ( feed *Feed ) begin( source *Source , area Area , now time.Time ) {
+func ( feed *Feed ) next( source *Source , state *lane , now time.Time ) ( area Area , due bool ) {
 	feed.lock.Lock()
 	defer feed.lock.Unlock()
-	state := feed.sources[ source.Name ]
+	area , due = feed.nextLocked( source , state , now )
+	return
+}
+
+// nextLocked is the area a lane should ask about, if it is due at all. A main
+// source goes round them in turn; a reserve source gets the one that has
+// waited longest, once it has waited too long.
+func ( feed *Feed ) nextLocked( source *Source , state *lane , now time.Time ) ( area Area , due bool ) {
+	if len( state.areas ) == 0 || state.busy || now.Before( state.nextAt ) { return }
+	if source.Reserve == false {
+		area , due = state.areas[ state.turn % len( state.areas ) ] , true
+		return
+	}
+	waited := reserveAfter
+	for _ , each := range state.areas {
+		for circle , when := range feed.answered {
+			if covers( each , circle ) == false { continue }
+			if now.Sub( feed.reserved[ circle ] ) < askTimeout + tick { continue }
+			if since := now.Sub( when ); since >= waited { area , due , waited = each , true , since }
+		}
+	}
+	return
+}
+
+func ( feed *Feed ) begin( source *Source , state *lane , area Area , now time.Time ) {
+	feed.lock.Lock()
+	defer feed.lock.Unlock()
 	state.busy = true
 	state.turn++
-	if source.Reserve { feed.reserved[ area ] = now }
-	state.nextAt = now.Add( source.gap( len( feed.areas ) ) )
+	if source.Reserve {
+		for circle := range feed.answered {
+			if covers( area , circle ) { feed.reserved[ circle ] = now }
+		}
+	}
+	state.nextAt = now.Add( source.gap( len( state.areas ) ) )
 }
 
 // failed notes a failure. wait is how long to leave the source alone; 0 backs
 // off further with each failure in a row.
-func ( feed *Feed ) failed( source *Source , now time.Time , message string , wait time.Duration ) {
+func ( feed *Feed ) failed( source *Source , state *lane , now time.Time , message string , wait time.Duration ) {
 	feed.lock.Lock()
 	defer feed.lock.Unlock()
-	state := feed.sources[ source.Name ]
 	state.busy = false
 	state.failures++
 	if wait <= 0 {
@@ -282,10 +413,10 @@ func ( feed *Feed ) failed( source *Source , now time.Time , message string , wa
 }
 
 // ask makes one request and takes in the answer.
-func ( feed *Feed ) ask( source *Source , settings config.FlyoverSection , key string , area Area ) {
+func ( feed *Feed ) ask( source *Source , state *lane , settings config.FlyoverSection , key string , area Area ) {
 	request , err := source.request( settings , key , area )
 	if err != nil {
-		feed.failed( source , time.Now() , "its address could not be used" , refusedWait )
+		feed.failed( source , state , time.Now() , "its address could not be used" , refusedWait )
 		return
 	}
 	response , err := feed.client.Do( request.WithContext( feed.context ) )
@@ -294,7 +425,7 @@ func ( feed *Feed ) ask( source *Source , settings config.FlyoverSection , key s
 		// The http package quotes the whole URL, and with it the area.
 		var wrapped *url.Error
 		if errors.As( err , &wrapped ) { err = wrapped.Err }
-		feed.failed( source , time.Now() , err.Error() , 0 )
+		feed.failed( source , state , time.Now() , err.Error() , 0 )
 		return
 	}
 	defer response.Body.Close()
@@ -305,15 +436,15 @@ func ( feed *Feed ) ask( source *Source , settings config.FlyoverSection , key s
 		if response.StatusCode == http.StatusTooManyRequests { wait = max( wait , time.Minute ) }
 		message := fmt.Sprintf( "answered %d" , response.StatusCode )
 		if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden { message += ": the key was refused" }
-		feed.failed( source , now , message , wait )
+		feed.failed( source , state , now , message , wait )
 		return
 	}
 	list , err := Parse( response.Body , source.Name , now )
 	if err != nil {
-		feed.failed( source , now , err.Error() , 0 )
+		feed.failed( source , state , now , err.Error() , 0 )
 		return
 	}
-	feed.take( source , area , list , now , exhausted( response.Header ) )
+	feed.take( source , state , area , list , now , exhausted( response.Header ) )
 }
 
 // retryAfter reads a wait in seconds or as a date. 0 is none given.
@@ -337,10 +468,9 @@ func exhausted( header http.Header ) ( wait time.Duration ) {
 
 // take merges an answer in: the freshest position of each aircraft wins,
 // whichever source it came from, and what only one source knows is kept.
-func ( feed *Feed ) take( source *Source , area Area , list []*Aircraft , now time.Time , wait time.Duration ) {
+func ( feed *Feed ) take( source *Source , state *lane , area Area , list []*Aircraft , now time.Time , wait time.Duration ) {
 	feed.lock.Lock()
 	defer feed.lock.Unlock()
-	state := feed.sources[ source.Name ]
 	if state.LastError != "" { log.Printf( "[adsb] %s: answering again" , source.Name ) }
 	state.busy , state.failures = false , 0
 	state.LastOK , state.LastError , state.LastCount , state.RetryAt = now , "" , len( list ) , time.Time{}
@@ -348,7 +478,9 @@ func ( feed *Feed ) take( source *Source , area Area , list []*Aircraft , now ti
 		state.nextAt = now.Add( min( wait , waitMax ) )
 		state.RetryAt = state.nextAt
 	}
-	if _ , wanted := feed.answered[ area ]; wanted { feed.answered[ area ] = now }
+	for circle := range feed.answered {
+		if covers( area , circle ) { feed.answered[ circle ] = now }
+	}
 	for _ , fresh := range list {
 		known := feed.aircraft[ fresh.Hex ]
 		if known != nil && fresh.SeenAt.After( known.SeenAt ) == false {

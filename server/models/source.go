@@ -2,6 +2,7 @@ package models
 
 import (
 	errors "errors"
+	strconv "strconv"
 	strings "strings"
 	time "time"
 
@@ -9,9 +10,15 @@ import (
 	encryption "flyovernotifier/server/encryption"
 )
 
-// What the owner set for each ADS-B service, and the connection to iPB. They
-// belong to the whole server, so they live in control.db only: every function
-// here takes that store.
+// The keys for the ADS-B services, and the connection to iPB. A key is held at
+// one of three places, and the nearest one a person has is used:
+//
+//   - their own, in their instance's database, with their user id
+//   - their instance's, set by its admin, in the same database with id 0
+//   - the server's, set by the owner, in control.db with id 0
+//
+// Switching a service off and the iPB connection belong to the whole server,
+// so those functions take control.db.
 
 // SourceKeyMax is the longest key accepted.
 const SourceKeyMax = 512
@@ -22,7 +29,9 @@ var ErrSourceKey = errors.New( "a key is at most 512 characters, with no spaces 
 // key is sealed on its own, like a webhook's secret.
 type SourceRecord struct {
 	Name string `json:"name"`
-	Key  string `json:"key,omitempty"`
+	// UserID is whose key it is, 0 for the whole database's.
+	UserID uint64 `json:"user_id,omitempty"`
+	Key    string `json:"key,omitempty"`
 	// Off is the owner switching it off; a row that does not exist is on.
 	Off bool `json:"off,omitempty"`
 	// Day is the UTC day Used counts, as 2006-01-02.
@@ -44,48 +53,73 @@ func openFlyover( store *db.Store , sealed string ) ( plain string , err error )
 	return
 }
 
-// GetSource is a service's record, a blank one when nothing was ever set.
-func GetSource( control *db.Store , name string ) ( record *SourceRecord , err error ) {
-	record = &SourceRecord{ Name: name }
-	err = control.Get( db.BucketSources , []byte( name ) , record )
+// sourceID is where a record is kept: the service's name, followed by whose
+// it is when it is one person's.
+func sourceID( user_id uint64 , name string ) ( id []byte ) {
+	id = []byte( name )
+	if user_id != 0 { id = []byte( name + "/" + strconv.FormatUint( user_id , 10 ) ) }
+	return
+}
+
+// GetSource is a service's record for one person, or for the whole database
+// with 0: a blank one when nothing was ever set.
+func GetSource( store *db.Store , user_id uint64 , name string ) ( record *SourceRecord , err error ) {
+	record = &SourceRecord{ Name: name , UserID: user_id }
+	err = store.Get( db.BucketSources , sourceID( user_id , name ) , record )
 	if errors.Is( err , db.ErrNotFound ) { err = nil }
 	return
 }
 
-// OpenKey is the record's key, or "" when it has none.
-func ( record *SourceRecord ) OpenKey( control *db.Store ) ( key string , err error ) {
-	key , err = openFlyover( control , record.Key )
+// SourcesWithKeys is every record in the database that has a key, by whose it
+// is and then by service.
+func SourcesWithKeys( store *db.Store ) ( records map[ uint64 ]map[ string ]*SourceRecord , err error ) {
+	records = map[ uint64 ]map[ string ]*SourceRecord{}
+	err = store.ForEach( db.BucketSources , func() any { return &SourceRecord{} } , func( _ []byte , item any ) bool {
+		record := item.( *SourceRecord )
+		if record.Key == "" || record.Name == ipbRow { return true }
+		if records[ record.UserID ] == nil { records[ record.UserID ] = map[ string ]*SourceRecord{} }
+		records[ record.UserID ][ record.Name ] = record
+		return true
+	} )
 	return
 }
 
-func changeSource( control *db.Store , name string , mutate func( record *SourceRecord ) ) ( err error ) {
-	err = control.Write( func( tx *db.Tx ) ( tx_err error ) {
-		record := &SourceRecord{ Name: name }
-		tx_err = tx.Get( db.BucketSources , []byte( name ) , record )
+// OpenKey is the record's key, or "" when it has none.
+func ( record *SourceRecord ) OpenKey( store *db.Store ) ( key string , err error ) {
+	key , err = openFlyover( store , record.Key )
+	return
+}
+
+func changeSource( store *db.Store , user_id uint64 , name string , mutate func( record *SourceRecord ) ) ( err error ) {
+	id := sourceID( user_id , name )
+	err = store.Write( func( tx *db.Tx ) ( tx_err error ) {
+		record := &SourceRecord{ Name: name , UserID: user_id }
+		tx_err = tx.Get( db.BucketSources , id , record )
 		if tx_err != nil && errors.Is( tx_err , db.ErrNotFound ) == false { return }
 		mutate( record )
-		tx_err = tx.Put( db.BucketSources , []byte( name ) , record )
+		tx_err = tx.Put( db.BucketSources , id , record )
 		return
 	} )
 	return
 }
 
-// SetSourceKey stores a service's key; "" removes it.
-func SetSourceKey( control *db.Store , name string , key string ) ( err error ) {
+// SetSourceKey stores a service's key for one person, or for the whole
+// database with 0; "" removes it.
+func SetSourceKey( store *db.Store , user_id uint64 , name string , key string ) ( err error ) {
 	key = strings.TrimSpace( key )
 	if len( key ) > SourceKeyMax || strings.ContainsAny( key , " \t\r\n" ) {
 		err = ErrSourceKey
 		return
 	}
-	sealed , err := sealFlyover( control , key )
+	sealed , err := sealFlyover( store , key )
 	if err != nil { return }
-	err = changeSource( control , name , func( record *SourceRecord ) { record.Key = sealed } )
+	err = changeSource( store , user_id , name , func( record *SourceRecord ) { record.Key = sealed } )
 	return
 }
 
-// SetSourceEnabled switches a service on or off.
+// SetSourceEnabled switches a service on or off, for everyone on the server.
 func SetSourceEnabled( control *db.Store , name string , enabled bool ) ( err error ) {
-	err = changeSource( control , name , func( record *SourceRecord ) { record.Off = enabled == false } )
+	err = changeSource( control , 0 , name , func( record *SourceRecord ) { record.Off = enabled == false } )
 	return
 }
 
@@ -95,10 +129,11 @@ func ( record *SourceRecord ) UsedToday( now time.Time ) ( used int ) {
 	return
 }
 
-// SpendSource counts one request against today's limit before it is sent, so
-// a restart never forgets one. ok is false when the day's are used up.
-func SpendSource( control *db.Store , name string , daily int , now time.Time ) ( ok bool , err error ) {
-	err = changeSource( control , name , func( record *SourceRecord ) {
+// SpendSource counts one request against today's limit of the key it uses,
+// before it is sent, so a restart never forgets one. ok is false when the
+// day's are used up.
+func SpendSource( store *db.Store , user_id uint64 , name string , daily int , now time.Time ) ( ok bool , err error ) {
+	err = changeSource( store , user_id , name , func( record *SourceRecord ) {
 		used := record.UsedToday( now )
 		if used >= daily { return }
 		record.Day , record.Used = now.UTC().Format( time.DateOnly ) , used + 1

@@ -333,7 +333,8 @@ webhooks:
 
 # Flyover alerts: where aircraft positions come from and how alerts go out.
 # Keys for the sources are not here: the owner enters them on the Sources
-# screen, and they are stored encrypted.
+# screen, and people and instance admins their own on the Source keys screen.
+# They are stored encrypted.
 flyover:
   # false stops asking every source for aircraft and sends no alerts. Zones
   # stay, so switching it back on picks up where it stopped.

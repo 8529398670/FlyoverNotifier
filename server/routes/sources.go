@@ -46,15 +46,14 @@ type sourcesReply struct {
 // @route("GET /api/owner/sources", summary="Where aircraft come from", tag="Owner", role=OWNER)
 func ( handlers *Handlers ) listSources( c fiber.Ctx , in *apidoc.None ) ( reply *sourcesReply , err error ) {
 	control := handlers.Instances.Control()
-	statuses := handlers.Feed.Statuses()
 	reply = &sourcesReply{ Sources: []sourceRow{} }
 	for _ , source := range adsb.Sources {
-		record , get_err := models.GetSource( control , source.Name )
+		record , get_err := models.GetSource( control , 0 , source.Name )
 		if get_err != nil {
 			err = get_err
 			return
 		}
-		status := statuses[ source.Name ]
+		status := handlers.Feed.StatusOf( adsb.ServerHolder , source.Name )
 		reply.Sources = append( reply.Sources , sourceRow{
 			Name: source.Name , Label: source.Label , Website: source.Website , License: source.License,
 			Reserve: source.Reserve , NeedsKey: source.NeedsKey , KeySet: record.Key != "" , Enabled: record.Off == false,
@@ -69,7 +68,7 @@ func ( handlers *Handlers ) listSources( c fiber.Ctx , in *apidoc.None ) ( reply
 }
 
 type sourceNamePath struct {
-	Name string `json:"name" path:"name" jsonschema_description:"The source's name, from GET /api/owner/sources."`
+	Name string `json:"name" path:"name" jsonschema_description:"The source's name, as the list of sources gives it."`
 }
 
 type sourceKeyRequest struct {
@@ -86,7 +85,7 @@ func ( handlers *Handlers ) setSourceKey( c fiber.Ctx , in *sourceKeyRequest ) (
 		err = refuse( fiber.StatusNotFound , "no such source" )
 		return
 	}
-	set_err := models.SetSourceKey( handlers.Instances.Control() , source.Name , in.Key )
+	set_err := models.SetSourceKey( handlers.Instances.Control() , 0 , source.Name , in.Key )
 	if errors.Is( set_err , models.ErrSourceKey ) {
 		err = refuse( fiber.StatusBadRequest , set_err.Error() )
 		return

@@ -334,6 +334,20 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Role: apidoc.Admin,
 		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
 	} , handlers.syncMirror , handlers.Guard.RequireAdmin )
+	apidoc.Mount( app , "GET" , "/api/admin/sources" , apidoc.Op{
+		Summary: "The instance's keys for aircraft sources",
+		Description: "The aircraft sources that take a key, and whether this instance has one for everyone in it. A key itself is never shown.",
+		Tag: "Sources",
+		Role: apidoc.Admin,
+		Errors: []int{ 401 , 403 , 404 },
+	} , handlers.listInstanceSources , handlers.Guard.RequireAdmin )
+	apidoc.Mount( app , "POST" , "/api/admin/sources/{name}/key" , apidoc.Op{
+		Summary: "Set the instance's key for a source",
+		Description: "Used for everyone in this instance who has no key of their own, in place of the server's. It is stored encrypted and never shown again. An empty key removes it.",
+		Tag: "Sources",
+		Role: apidoc.Admin,
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.setInstanceSourceKey , handlers.Guard.RequireAdmin )
 	apidoc.Mount( app , "GET" , "/api/admin/storage" , apidoc.Op{
 		Summary: "Storage for everyone",
 		Description: "How many bytes everyone's files use together, and this instance's storage limit (0 for none).",
@@ -1422,6 +1436,18 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Tag: "Monitoring",
 		Access: apidoc.Public,
 	} , handlers.getReady )
+	apidoc.Mount( app , "GET" , "/api/sources" , apidoc.Op{
+		Summary: "Your keys for aircraft sources",
+		Description: "The aircraft sources that take a key, and whose is used for you: yours, else your instance's, else the server's. A key itself is never shown.",
+		Tag: "Sources",
+		Errors: []int{ 401 , 404 },
+	} , handlers.listMySources , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/sources/{name}/key" , apidoc.Op{
+		Summary: "Set your own key for a source",
+		Description: "Your zones are then asked about with your key instead of a shared one. It is stored encrypted and never shown again. An empty key removes it, and the shared one is used again if there is one.",
+		Tag: "Sources",
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.setMySourceKey , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "GET" , "/api/team" , apidoc.Op{
 		Summary: "List team",
 		Description: "People with an active account, a page at a time: id and display name.",
@@ -1787,6 +1813,19 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Description: "Put one theme (the Theme schema) on another account and make it the one it uses. It starts from the list the account sees now (its own, else the defaults, else the built-in ones), replaces the theme with the same id or adds it at the end (at most 40), and saves that as the account's own list. Only the owner does this to an admin, and nobody to the owner.",
 		AdminOnly: true,
 	} , nil ) )
+	server.Register( mcp.ForRoute( "GET /api/admin/sources" , handlers.listInstanceSources , mcp.Tool{
+		Name: "admin_sources_list",
+		Title: "The instance's keys for aircraft sources (admin)",
+		Description: "The aircraft sources that take a key, and whether this instance has one for everyone in it. A key itself is never shown.",
+		ReadOnly: true,
+		AdminOnly: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/admin/sources/{name}/key" , handlers.setInstanceSourceKey , mcp.Tool{
+		Name: "admin_sources_set_key",
+		Title: "Set the instance's key for a source (admin)",
+		Description: "Used for everyone in this instance who has no key of their own, in place of the server's. It is stored encrypted and never shown again. An empty key removes it.",
+		AdminOnly: true,
+	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/admin/storage" , handlers.allStorage , mcp.Tool{
 		Name: "admin_storage",
 		Title: "Storage for everyone (admin)",
@@ -2012,6 +2051,17 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Name: "set_themes",
 		Title: "Replace your own themes",
 		Description: "Replace your whole list of color themes (1 to 40) and pick the one you use. themes: null goes back to following the app's defaults. A theme is the Theme schema in the API reference (config/api.json): id, name, mode light|dark, accent, second, and optional colors as #rrggbb. whoami shows the current list.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "GET /api/sources" , handlers.listMySources , mcp.Tool{
+		Name: "sources_list",
+		Title: "Your keys for aircraft sources",
+		Description: "The aircraft sources that take a key, and whose is used for you: yours, else your instance's, else the server's. A key itself is never shown.",
+		ReadOnly: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/sources/{name}/key" , handlers.setMySourceKey , mcp.Tool{
+		Name: "sources_set_key",
+		Title: "Set your own key for a source",
+		Description: "Your zones are then asked about with your key instead of a shared one. It is stored encrypted and never shown again. An empty key removes it, and the shared one is used again if there is one.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/me" , handlers.getMe , mcp.Tool{
 		Name: "whoami",

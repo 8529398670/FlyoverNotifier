@@ -53,6 +53,8 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`admin_set_user_role`](#admin_set_user_role) | [`POST /api/admin/users/{user_id}/role`](api.md#post-apiadminusersuser_idrole) | admin keys | Change an account's role (admin) |
 | [`admin_set_user_role_bulk`](#admin_set_user_role_bulk) | [`POST /api/bulk/admin/users/role`](api.md#post-apibulkadminusersrole) | admin keys | Change an account's role, for many at once (admin) |
 | [`admin_set_user_theme`](#admin_set_user_theme) | [`POST /api/admin/users/{user_id}/theme`](api.md#post-apiadminusersuser_idtheme) | admin keys | Give an account a theme (admin) |
+| [`admin_sources_list`](#admin_sources_list) | [`GET /api/admin/sources`](api.md#get-apiadminsources) | admin keys | The instance's keys for aircraft sources (admin) |
+| [`admin_sources_set_key`](#admin_sources_set_key) | [`POST /api/admin/sources/{name}/key`](api.md#post-apiadminsourcesnamekey) | admin keys | Set the instance's key for a source (admin) |
 | [`admin_storage`](#admin_storage) | [`GET /api/admin/storage`](api.md#get-apiadminstorage) | admin keys | Storage for everyone (admin) |
 | [`admin_switch_on_invite_link`](#admin_switch_on_invite_link) | [`POST /api/admin/invite-links/{link_id}/switch-on`](api.md#post-apiadmininvite-linkslink_idswitch-on) | admin keys | Switch an invite link back on (admin) |
 | [`admin_switch_on_invite_link_bulk`](#admin_switch_on_invite_link_bulk) | [`POST /api/bulk/admin/invite-links/switch-on`](api.md#post-apibulkadmininvite-linksswitch-on) | admin keys | Switch an invite link back on, for many at once (admin) |
@@ -91,6 +93,8 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`set_shortcuts`](#set_shortcuts) | [`POST /api/account/shortcuts`](api.md#post-apiaccountshortcuts) | any key | Change your keyboard shortcuts |
 | [`set_theme`](#set_theme) | [`POST /api/account/theme`](api.md#post-apiaccounttheme) | any key | Pick your theme |
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
+| [`sources_list`](#sources_list) | [`GET /api/sources`](api.md#get-apisources) | any key | Your keys for aircraft sources |
+| [`sources_set_key`](#sources_set_key) | [`POST /api/sources/{name}/key`](api.md#post-apisourcesnamekey) | any key | Set your own key for a source |
 | [`whoami`](#whoami) | [`GET /api/me`](api.md#get-apime) | any key | Who am I |
 | [`zones_create`](#zones_create) | [`POST /api/zones`](api.md#post-apizones) | any key | Create a zone |
 | [`zones_delete`](#zones_delete) | [`POST /api/zones/{zone_id}/delete`](api.md#post-apizoneszone_iddelete) | any key | Delete a zone |
@@ -880,6 +884,38 @@ Put one theme (the Theme schema) on another account and make it the one it uses.
 | `theme.surface` | string | no |  | Cards. Left out: the mode's own. |
 | `user_id` | integer | yes | at least 1 | The account's id, from GET /api/admin/users (admin_list_users over MCP). |
 
+## admin_sources_list
+
+The aircraft sources that take a key, and whether this instance has one for everyone in it. A key itself is never shown.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/admin/sources`](api.md#get-apiadminsources) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
+## admin_sources_set_key
+
+Used for everyone in this instance who has no key of their own, in place of the server's. It is stored encrypted and never shown again. An empty key removes it.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/admin/sources/{name}/key`](api.md#post-apiadminsourcesnamekey) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `key` | string | yes | at most 512 characters | Stored encrypted and never shown again. Empty removes it. |
+| `name` | string | yes |  | The source's name, as the list of sources gives it. |
+
 ## admin_storage
 
 How many bytes everyone's files use together, and this instance's storage limit (0 for none).
@@ -1537,6 +1573,38 @@ Replace your whole list of color themes (1 to 40) and pick the one you use. them
 | `themes[].overrides` | map of string | no |  | Worked-out colors replaced by name: text, accent, accentFg, accentText, second, secondFg, secondText, link, navLink, background, surface, nested, chrome, bar (the bar across the top), barText, info, infoBorder, border, rowOdd and rowEven (alternating table rows), and for each button variant V (Secondary, Success, Danger, Warning, Info, Light, Dark) btnV, btnVFg and btnVText. Leaving one out puts the readable color back. |
 | `themes[].second` | string | yes |  | Says where you are: active nav item, headings, info. |
 | `themes[].surface` | string | no |  | Cards. Left out: the mode's own. |
+
+## sources_list
+
+The aircraft sources that take a key, and whose is used for you: yours, else your instance's, else the server's. A key itself is never shown.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/sources`](api.md#get-apisources) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
+## sources_set_key
+
+Your zones are then asked about with your key instead of a shared one. It is stored encrypted and never shown again. An empty key removes it, and the shared one is used again if there is one.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/sources/{name}/key`](api.md#post-apisourcesnamekey) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `key` | string | yes | at most 512 characters | Stored encrypted and never shown again. Empty removes it. |
+| `name` | string | yes |  | The source's name, as the list of sources gives it. |
 
 ## whoami
 

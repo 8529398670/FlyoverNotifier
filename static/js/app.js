@@ -329,6 +329,7 @@ const App = {
       // Units and the map's zones come from one request each, in that order.
       loading.push( Notifications.init( me ).then( () => FlyoverMap.init( me ) ) );
       Alerts.init( me );
+      loading.push( SourceKeys.init( me , this.isAdmin( me ) ) );
     }
 
     if ( this.isAdmin( me ) && !inControl ) {

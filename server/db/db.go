@@ -56,8 +56,9 @@ const (
 	BucketFlyoverAlerts = "flyover_alerts"
 	// BucketFlyoverPrefs is each person's units and iPB key. See models/flyover_prefs.go.
 	BucketFlyoverPrefs  = "flyover_prefs"
-	// BucketSources is the owner's ADS-B source keys, used budgets and the
-	// iPB connection. Only control.db writes it. See models/source.go.
+	// BucketSources is the ADS-B source keys and their used budgets: the
+	// owner's and the iPB connection in control.db, and each instance's own
+	// and its people's in theirs. See models/source.go.
 	BucketSources       = "sources"
 	// BucketPushSubscriptions is the devices Web Push sends to, and
 	// BucketPushKeys the key pair it signs with (server/push).

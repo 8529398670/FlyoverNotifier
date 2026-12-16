@@ -142,6 +142,10 @@ func PurgeFlyover( store *db.Store , keep time.Duration ) ( removed int , err er
 				return here[ alert.UserID ] == false || alert.CreatedAt.Before( oldest )
 			} },
 			{ db.BucketFlyoverPrefs , func() any { return &FlyoverPrefs{} } , func( item any ) bool { return here[ item.( *FlyoverPrefs ).UserID ] == false } },
+			{ db.BucketSources , func() any { return &SourceRecord{} } , func( item any ) bool {
+				record := item.( *SourceRecord )
+				return record.UserID != 0 && here[ record.UserID ] == false
+			} },
 			{ db.BucketPushSubscriptions , func() any { return &PushSubscription{} } , func( item any ) bool { return here[ item.( *PushSubscription ).UserID ] == false } },
 		} {
 			count , delete_err := tx.DeleteWhere( each.bucket , each.fresh , func( _ []byte , item any ) bool { return each.gone( item ) } )

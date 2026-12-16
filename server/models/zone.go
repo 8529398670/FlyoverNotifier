@@ -87,6 +87,7 @@ func init() {
 	RegisterUserDataRecords( UserDataRecords{ Name: "zones" , Bucket: db.BucketZones , NameMax: ZoneNameMax } )
 	RegisterUserDataNotCopied( "flyover_alerts" , "a history of what one person was told" )
 	RegisterUserDataNotCopied( "push_devices" , "a subscription belongs to one person's own phone or browser" )
+	RegisterUserDataNotCopied( "source_keys" , "a key belongs to the person who was given it" )
 }
 
 // Check cleans the settings and says what is wrong with them. What one shape

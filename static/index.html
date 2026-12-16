@@ -72,6 +72,7 @@
           <a class="nav-link" href="/map" data-nav="map"><i class="bi bi-map" aria-hidden="true"></i><span data-i18n="nav.map"></span></a>
           <a class="nav-link" href="/alerts" data-nav="alerts"><i class="bi bi-airplane" aria-hidden="true"></i><span data-i18n="nav.alerts"></span></a>
           <a class="nav-link" href="/notifications" data-nav="notifications"><i class="bi bi-bell" aria-hidden="true"></i><span data-i18n="nav.notifications"></span></a>
+          <a class="nav-link" href="/source-keys" data-nav="source-keys"><i class="bi bi-key" aria-hidden="true"></i><span data-i18n="nav.source_keys"></span></a>
           <a class="nav-link" href="/appearance" data-nav="appearance" data-write><i class="bi bi-palette" aria-hidden="true"></i><span data-i18n="nav.appearance"></span></a>
           <a class="nav-link" href="/shortcuts" data-nav="shortcuts" data-write><i class="bi bi-keyboard" aria-hidden="true"></i><span data-i18n="nav.shortcuts"></span></a>
           <a class="nav-link" href="/files" data-nav="files"><i class="bi bi-folder" aria-hidden="true"></i><span data-i18n="nav.files"></span></a>
@@ -935,6 +936,69 @@
           </section>
         </section>
 
+        <!-- Everyone's own keys for aircraft sources, and the instance's for its
+             admins; see js/source_keys.js. -->
+        <section class="view view-wide" data-view="source-keys" data-path="/source-keys" id="source-keys-panel" hidden>
+          <h2 class="view-title" data-i18n="source_keys.heading"></h2>
+          <p class="view-description" data-i18n="source_keys.description"></p>
+          <section class="card" id="my-source-keys-panel">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="source_keys.my_heading"></h3>
+              <p class="card-text" data-i18n="source_keys.my_intro"></p>
+              <div class="table-responsive">
+                <table id="my-source-keys-table" class="table table-hover align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="source_keys.table_name"></th>
+                      <th scope="col" data-i18n="source_keys.table_used"></th>
+                      <th scope="col" data-i18n="source_keys.table_status"></th>
+                      <th scope="col" data-i18n="source_keys.table_actions"></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <form id="my-source-keys-form" class="pt-3" data-write hidden>
+                <label for="my-source-keys-input" class="form-label" id="my-source-keys-label"></label>
+                <input id="my-source-keys-input" class="form-control" type="password" maxlength="512" autocomplete="off" required />
+                <div class="form-text" data-i18n="sources.key_help"></div>
+                <div class="d-flex flex-wrap gap-2 pt-3">
+                  <button type="submit" class="btn btn-primary" data-i18n="sources.key_save"></button>
+                  <button id="my-source-keys-cancel" type="button" class="btn btn-outline-secondary" data-i18n="ui.cancel"></button>
+                </div>
+              </form>
+            </div>
+          </section>
+          <section class="card" id="shared-source-keys-panel" hidden>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="source_keys.shared_heading"></h3>
+              <p class="card-text" data-i18n="source_keys.shared_intro"></p>
+              <div class="table-responsive">
+                <table id="shared-source-keys-table" class="table table-hover align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="source_keys.table_name"></th>
+                      <th scope="col" data-i18n="source_keys.table_used"></th>
+                      <th scope="col" data-i18n="source_keys.table_status"></th>
+                      <th scope="col" data-i18n="source_keys.table_actions"></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <form id="shared-source-keys-form" class="pt-3" data-write hidden>
+                <label for="shared-source-keys-input" class="form-label" id="shared-source-keys-label"></label>
+                <input id="shared-source-keys-input" class="form-control" type="password" maxlength="512" autocomplete="off" required />
+                <div class="form-text" data-i18n="sources.key_help"></div>
+                <div class="d-flex flex-wrap gap-2 pt-3">
+                  <button type="submit" class="btn btn-primary" data-i18n="sources.key_save"></button>
+                  <button id="shared-source-keys-cancel" type="button" class="btn btn-outline-secondary" data-i18n="ui.cancel"></button>
+                </div>
+              </form>
+            </div>
+          </section>
+        </section>
+
         <!-- Owner only: the ADS-B services and the iPB connection; see js/sources.js. -->
         <section class="view view-wide" data-view="sources" data-path="/owner/sources" id="sources-panel" hidden>
           <h2 class="view-title" data-i18n="sources.heading"></h2>
@@ -1780,6 +1844,7 @@
   <script src="/js/alerts.js"></script>
   <script src="/js/notifications.js"></script>
   <script src="/js/sources.js"></script>
+  <script src="/js/source_keys.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>
