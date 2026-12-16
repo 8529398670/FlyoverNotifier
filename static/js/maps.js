@@ -33,7 +33,14 @@ const Maps = {
     Dom.onPress( Dom.get( "maps-share-stop" ) , () => this.share( this.current() , false ) );
     Dom.onPress( Dom.get( "maps-share-copy" ) , () => Dom.copy( Dom.get( "maps-share-link" ) ) );
     SharedMap.init();
-    [ "maps-alerts" , "maps-quiet" ].forEach( ( id ) => Dom.get( id ).addEventListener( "change" , () => this.paintForm() ) );
+    Dom.onPress( Dom.get( "maps-watch-go" ) , () => this.watch( Number( Dom.get( "maps-watch-length" ).value ) ) );
+    Dom.onPress( Dom.get( "maps-watch-stop" ) , () => this.watch( 0 ) );
+    Dom.get( "maps-watch-length" ).addEventListener( "change" , ( event ) => window.localStorage.setItem( this.lengthKey , event.target.value ) );
+    Dom.get( "maps-windows-add" ).addEventListener( "click" , () => {
+      this.windows.push( this.newWindow() );
+      this.paintWindows();
+    } );
+    [ "maps-when" , "maps-quiet" ].forEach( ( id ) => Dom.get( id ).addEventListener( "change" , () => this.paintForm() ) );
   },
 
   // Zones.refresh loads and paints both.
@@ -126,6 +133,78 @@ const Maps = {
     } catch ( error ) { App.showError( error.message ); }
   },
 
+  // ---- watching for a while
+
+  lengthKey: "map-watch-minutes",
+  lengths: [ 15 , 30 , 45 , 60 , 90 , 120 , 180 , 240 , 360 , 480 , 720 , 1440 ],
+  watchTimer: 0,
+
+  watched( row ) {
+    return Boolean( row.watch_until ) && new Date( row.watch_until ) > new Date();
+  },
+
+  lengthText( minutes ) {
+    if ( minutes < 60 ) return I18n.get( "maps.watch_minutes" ).replace( "{count}" , String( minutes ) );
+    if ( minutes === 60 ) return I18n.get( "maps.watch_hour" );
+    return I18n.get( "maps.watch_hours" ).replace( "{count}" , ( minutes / 60 ).toLocaleString() );
+  },
+
+  // 0 is Sunday. 2026-01-04 was one.
+  dayName( day , length = "short" ) {
+    return new Date( Date.UTC( 2026 , 0 , 4 + day ) ).toLocaleDateString( undefined , { weekday: length , timeZone: "UTC" } );
+  },
+
+  untilText( value ) {
+    const until = new Date( value );
+    const options = { hour: "numeric" , minute: "2-digit" };
+    if ( until.toDateString() !== new Date().toDateString() ) options.weekday = "short";
+    return until.toLocaleTimeString( [] , options );
+  },
+
+  watchText( row , zones ) {
+    if ( zones.length === 0 ) return I18n.get( "maps.watch_no_zones" );
+    if ( this.watched( row ) ) return I18n.get( "maps.watch_on" ).replace( "{time}" , () => this.untilText( row.watch_until ) );
+    if ( !row.alerts ) return I18n.get( "maps.watch_off" );
+    if ( row.windows.length === 0 ) return I18n.get( "maps.watch_any" );
+    const times = row.windows.map( ( each ) => I18n.get( "maps.watch_time" )
+      .replace( "{days}" , () => each.days.length === 7 ? I18n.get( "maps.watch_every_day" ) : each.days.map( ( day ) => this.dayName( day ) ).join( ", " ) )
+      .replace( "{from}" , each.from ).replace( "{to}" , each.to ) );
+    return I18n.get( "maps.watch_times" ).replace( "{times}" , () => times.join( "; " ) );
+  },
+
+  paintWatch() {
+    window.clearTimeout( this.watchTimer );
+    const row = this.current();
+    Dom.show( Dom.get( "maps-watch" ) , Boolean( row ) );
+    if ( !row ) return;
+    const zones = Zones.rows.filter( ( zone ) => zone.map_id === row.id && zone.enabled );
+    const on = this.watched( row );
+    Dom.get( "maps-watch" ).classList.toggle( "alert-success" , on && zones.length > 0 );
+    Dom.get( "maps-watch" ).classList.toggle( "alert-secondary" , !on || zones.length === 0 );
+    Dom.text( Dom.get( "maps-watch-text" ) , this.watchText( row , zones ) );
+    // A map that always alerts has nothing to start.
+    Dom.show( Dom.get( "maps-watch-start" ) , !on && zones.length > 0 && ( !row.alerts || row.windows.length > 0 ) );
+    Dom.show( Dom.get( "maps-watch-stop" ) , on );
+    const select = Dom.get( "maps-watch-length" );
+    if ( select.options.length === 0 ) {
+      select.replaceChildren( ...this.lengths.map( ( minutes ) => Dom.el( "option" , { text: this.lengthText( minutes ) , attrs: { value: String( minutes ) } } ) ) );
+      const last = Number( window.localStorage.getItem( this.lengthKey ) );
+      select.value = String( this.lengths.includes( last ) ? last : 60 );
+    }
+    // It ends by itself, so the page says so then.
+    if ( on ) this.watchTimer = window.setTimeout( () => Zones.paint() , new Date( row.watch_until ) - new Date() + 500 );
+  },
+
+  // Watches the chosen map for that many minutes from now; 0 stops.
+  async watch( minutes ) {
+    const row = this.current();
+    if ( !row ) return;
+    try {
+      await Api.post( "/api/maps/" + row.id + "/watch" , { minutes } );
+      await Zones.refresh();
+    } catch ( error ) { App.showError( error.message ); }
+  },
+
   // Whether a zone belongs on the map as it is now.
   holds( zone ) {
     return !this.current() || zone.map_id === this.chosen;
@@ -164,13 +243,13 @@ const Maps = {
     Dom.text( Dom.get( "zones-heading" ) , row ? I18n.get( "maps.zones_heading" ).replace( "{map}" , () => row.name ) : I18n.get( "zones.heading" ) );
     Dom.text( Dom.get( "maps-summary" ) , row ? this.summary( row ) : "" );
     Dom.show( Dom.get( "maps-summary" ) , Boolean( row ) );
+    this.paintWatch();
     this.paintShare();
     this.paintAddress();
   },
 
   // How a map's zones alert, in a line.
   summary( row ) {
-    if ( !row.alerts ) return I18n.get( "maps.summary_off" );
     const ways = [];
     if ( row.push ) ways.push( I18n.get( "maps.summary_push" ) );
     if ( row.ipb ) ways.push( I18n.get( "maps.summary_ipb" ) );
@@ -200,10 +279,13 @@ const Maps = {
   open( row ) {
     Zones.close();
     this.editing = row ? row.id : "";
-    const start = row || { name: Places.nameInSight() , alerts: true , push: true , ipb: Notifications.ipbKeySet , quiet_from: "" , quiet_to: "" };
+    const start = row || { name: Places.nameInSight() , alerts: true , windows: [] , push: true , ipb: Notifications.ipbKeySet , quiet_from: "" , quiet_to: "" };
     Dom.text( Dom.get( "maps-form-title" ) , I18n.get( row ? "maps.edit_title" : "maps.new_title" ) );
     Dom.get( "maps-name" ).value = start.name;
-    Dom.get( "maps-alerts" ).checked = start.alerts;
+    Dom.get( "maps-when" ).value = !start.alerts ? "started" : start.windows.length > 0 ? "times" : "any";
+    // A copy: the saved row must not change under the form.
+    this.windows = start.alerts && start.windows.length > 0 ? JSON.parse( JSON.stringify( start.windows ) ) : [ this.newWindow() ];
+    this.paintWindows();
     Dom.get( "maps-push" ).checked = start.push;
     Dom.get( "maps-ipb" ).checked = start.ipb;
     Dom.get( "maps-quiet" ).checked = start.quiet_from !== "";
@@ -227,13 +309,61 @@ const Maps = {
   },
 
   paintForm() {
-    Dom.show( Dom.get( "maps-ways" ) , Dom.get( "maps-alerts" ).checked );
+    const when = Dom.get( "maps-when" ).value;
+    Dom.text( Dom.get( "maps-when-help" ) , I18n.get( "maps.when_" + when + "_help" ) );
+    Dom.show( Dom.get( "maps-windows" ) , when === "times" );
     Dom.show( Dom.get( "maps-quiet-times" ) , Dom.get( "maps-quiet" ).checked );
+  },
+
+  // The set times in the form, as the API takes them.
+  windows: [],
+  windowsMost: 10,
+
+  newWindow() {
+    return { days: [ 1 , 2 , 3 , 4 , 5 ] , from: "07:00" , to: "09:00" };
+  },
+
+  paintWindows() {
+    const part = ( index , name ) => "maps-window-" + index + "-" + name;
+    Dom.get( "maps-windows-list" ).replaceChildren( ...this.windows.map( ( each , index ) => {
+      const days = [ 0 , 1 , 2 , 3 , 4 , 5 , 6 ].flatMap( ( day ) => {
+        const box = Dom.el( "input" , { class: "btn-check" , attrs: { type: "checkbox" , id: part( index , "day-" + day ) , autocomplete: "off" } , on: { change: () => {
+          each.days = box.checked ? [ ...each.days , day ].sort() : each.days.filter( ( other ) => other !== day );
+        } } } );
+        box.checked = each.days.includes( day );
+        return [ box , Dom.el( "label" , { class: "btn btn-sm btn-outline-primary" , text: this.dayName( day ) , attrs: { for: box.id } } ) ];
+      } );
+      const note = Dom.el( "div" , { class: "form-text mt-0" , text: I18n.get( "maps.window_next_day" ) } );
+      const paintNote = () => Dom.show( note , each.from !== "" && each.to !== "" && each.to <= each.from );
+      const time = ( field , label ) => {
+        const input = Dom.el( "input" , { class: "form-control form-control-sm" , attrs: { type: "time" , id: part( index , field ) } , on: { input: () => {
+          each[ field ] = input.value;
+          paintNote();
+        } } } );
+        input.value = each[ field ];
+        return Dom.el( "div" , { class: "col-6" , children: [ Dom.el( "label" , { class: "form-label small mb-1" , text: I18n.get( label ) , attrs: { for: input.id } } ) , input ] } );
+      };
+      paintNote();
+      const name = I18n.get( "maps.window_label" ).replace( "{number}" , String( index + 1 ) );
+      const remove = Dom.el( "button" , { class: "btn btn-sm btn-link p-0" , text: I18n.get( "maps.window_remove" ) , attrs: { type: "button" , "aria-label": I18n.get( "maps.window_remove" ) + ": " + name } , on: { click: () => {
+        this.windows.splice( index , 1 );
+        this.paintWindows();
+      } } } );
+      const head = Dom.el( "div" , { class: "d-flex justify-content-between small" , children: [ Dom.el( "span" , { class: "fw-semibold" , text: name } ) ] } );
+      if ( this.windows.length > 1 ) head.appendChild( remove );
+      return Dom.el( "div" , { class: "border rounded p-2 d-flex flex-column gap-2" , attrs: { role: "group" , "aria-label": name } , children: [
+        head,
+        Dom.el( "div" , { class: "d-flex flex-wrap gap-1" , children: days } ),
+        Dom.el( "div" , { class: "row g-2" , children: [ time( "from" , "zones.quiet_from" ) , time( "to" , "zones.quiet_to" ) ] } ),
+        note,
+      ] } );
+    } ) );
+    Dom.show( Dom.get( "maps-windows-add" ) , this.windows.length < this.windowsMost );
   },
 
   settingsOf( row ) {
     const settings = {};
-    [ "name" , "center" , "zoom" , "alerts" , "push" , "ipb" , "quiet_from" , "quiet_to" , "time_zone" ].forEach( ( field ) => { settings[ field ] = row[ field ]; } );
+    [ "name" , "center" , "zoom" , "alerts" , "windows" , "push" , "ipb" , "quiet_from" , "quiet_to" , "time_zone" ].forEach( ( field ) => { settings[ field ] = row[ field ]; } );
     return settings;
   },
 
@@ -260,14 +390,21 @@ const Maps = {
     event.preventDefault();
     const old = this.find( this.editing );
     const quiet = Dom.get( "maps-quiet" ).checked;
+    const when = Dom.get( "maps-when" ).value;
+    const windows = when === "times" ? this.windows : [];
+    if ( windows.some( ( each ) => each.days.length === 0 ) ) {
+      App.showError( I18n.get( "maps.window_need_days" ) );
+      return;
+    }
     const settings = {
       name: Dom.get( "maps-name" ).value.trim(),
-      alerts: Dom.get( "maps-alerts" ).checked,
+      alerts: when !== "started",
+      windows: JSON.parse( JSON.stringify( windows ) ),
       push: Dom.get( "maps-push" ).checked,
       ipb: Dom.get( "maps-ipb" ).checked,
       quiet_from: quiet ? Dom.get( "maps-quiet-from" ).value : "",
       quiet_to: quiet ? Dom.get( "maps-quiet-to" ).value : "",
-      time_zone: quiet ? Intl.DateTimeFormat().resolvedOptions().timeZone : "",
+      time_zone: quiet || windows.length > 0 ? Intl.DateTimeFormat().resolvedOptions().timeZone : "",
     };
     if ( old && !Dom.get( "maps-view" ).checked ) Object.assign( settings , { center: old.center , zoom: old.zoom } );
     else Object.assign( settings , { center: Zones.point( FlyoverMap.map.getCenter() ) , zoom: FlyoverMap.map.getZoom() } );

@@ -35,10 +35,13 @@ type MapSettings struct {
 	Name   string    `json:"name"`
 	Center geo.Point `json:"center"`
 	Zoom   float64   `json:"zoom"`
-	// Alerts off pauses every zone of the map, whatever the zones say.
-	Alerts bool `json:"alerts"`
+	// Alerts off pauses every zone of the map, whatever the zones say, except
+	// while a watch is running. Windows narrow it to some times; none is any
+	// time. See map_watch.go.
+	Alerts  bool          `json:"alerts"`
+	Windows []AlertWindow `json:"windows,omitempty"`
 	// Push to TimeZone are for the zones that use the map's notifications,
-	// and mean what they do in ZoneSettings.
+	// and mean what they do in ZoneSettings. TimeZone is the windows' too.
 	Push      bool   `json:"push"`
 	IPB       bool   `json:"ipb"`
 	QuietFrom string `json:"quiet_from"`
@@ -50,7 +53,9 @@ type SavedMap struct {
 	ID     string `json:"id"`
 	UserID uint64 `json:"user_id"`
 	MapSettings
-	CreatedAt time.Time `json:"created_at"`
+	// WatchUntil is when the watch someone started ends, nil for none.
+	WatchUntil *time.Time `json:"watch_until,omitempty"`
+	CreatedAt  time.Time  `json:"created_at"`
 	SoftDelete
 }
 
@@ -64,24 +69,28 @@ func ( settings *MapSettings ) Check() ( err error ) {
 		err = ErrMapPlace
 	default:
 		settings.Zoom = math.Min( math.Max( settings.Zoom , MapZoomMin ) , MapZoomMax )
+		if settings.Windows , err = checkWindows( settings.Windows , settings.TimeZone ); err != nil { return }
 		err = checkQuiet( settings.QuietFrom , settings.QuietTo , settings.TimeZone )
 	}
 	return
 }
 
 // Under is the zone as its map has it: with the map's notifications when it
-// uses them, and switched off when the map's alerts are. in is nil for a zone
-// in no map, which keeps its own.
-func ( zone *Zone ) Under( in *SavedMap ) ( result *Zone ) {
+// uses them, and switched off when the map's alerts are. A running watch was
+// asked for, so it is neither off nor quiet. in is nil for a zone in no map,
+// which keeps its own. The map's windows are left to AlertsAt.
+func ( zone *Zone ) Under( in *SavedMap , now time.Time ) ( result *Zone ) {
 	result = zone
 	if in == nil { return }
 	copied := *zone
 	result = &copied
-	if in.Alerts == false { result.Enabled = false }
+	started := in.Started( now )
+	if in.Alerts == false && started == false { result.Enabled = false }
 	if zone.UseMapAlerts {
 		result.Push , result.IPB = in.Push , in.IPB
 		result.QuietFrom , result.QuietTo , result.TimeZone = in.QuietFrom , in.QuietTo , in.TimeZone
 	}
+	if started { result.QuietFrom , result.QuietTo = "" , "" }
 	return
 }
 
@@ -180,7 +189,8 @@ func UpdateMap( store *db.Store , user_id uint64 , map_id string , settings MapS
 
 // DeleteMap marks one of the person's own maps deleted, for RestoreWindow.
 // Its zones are deleted with it, or with keep_zones stay behind in no map,
-// alerting the way they did.
+// alerting the way they did, but at any time: a watch and the windows are the
+// map's alone.
 func DeleteMap( store *db.Store , user_id uint64 , map_id string , keep_zones bool ) ( err error ) {
 	err = store.Write( func( tx *db.Tx ) ( tx_err error ) {
 		found , tx_err := getMapTx( tx , user_id , map_id )
@@ -188,10 +198,12 @@ func DeleteMap( store *db.Store , user_id uint64 , map_id string , keep_zones bo
 		zones , tx_err := zonesOfMapTx( tx , user_id , map_id )
 		if tx_err != nil { return }
 		found.markDeleted( user_id )
+		unwatched := *found
+		unwatched.WatchUntil = nil
 		for _ , zone := range zones {
 			if zone.Deleted() { continue }
 			if keep_zones {
-				zone = zone.Under( found )
+				zone = zone.Under( &unwatched , time.Now() )
 				zone.MapID , zone.UseMapAlerts = "" , false
 			} else {
 				// The map's own mark: restoring the map looks for it.

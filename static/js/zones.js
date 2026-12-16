@@ -63,7 +63,7 @@ const Zones = {
   row( zone ) {
     const name = Dom.el( "div" , { class: "d-flex flex-wrap align-items-center gap-2" , children: [ Dom.el( "span" , { class: "fw-semibold text-break" , text: zone.name } ) ] } );
     if ( !zone.enabled ) name.appendChild( Dom.badge( I18n.get( "zones.badge_off" ) , "secondary" ) );
-    else if ( Maps.find( zone.map_id ) && !Maps.find( zone.map_id ).alerts ) name.appendChild( Dom.badge( I18n.get( "zones.badge_map_off" ) , "secondary" ) );
+    else if ( Maps.find( zone.map_id ) && !Maps.find( zone.map_id ).alerts && !Maps.watched( Maps.find( zone.map_id ) ) ) name.appendChild( Dom.badge( I18n.get( "zones.badge_map_off" ) , "secondary" ) );
     else if ( zone.waiting ) name.appendChild( Dom.badge( I18n.get( "zones.badge_waiting" ) , "warning" ) );
     const details = [ I18n.get( "zones.summary" ).replace( "{mode}" , I18n.get( "zones.summary_" + zone.mode ) ).replace( "{count}" , String( zone.lead_minutes ) ) ];
     if ( !Maps.current() && Maps.find( zone.map_id ) ) details.push( Maps.find( zone.map_id ).name );

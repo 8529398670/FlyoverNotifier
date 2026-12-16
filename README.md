@@ -113,11 +113,29 @@ zones** for everything.
 
 - Circles, shapes and **Around me** zones added while a map is open go in it. A
   zone can be moved to another map from its own form.
-- A map's notifications apply to its zones: alerts on or off, this device, iPB,
-  and quiet hours. A zone can keep its own instead.
-- Its zones alert whether or not the map is open.
+- A map's notifications apply to its zones: this device, iPB, and quiet hours. A
+  zone can keep its own instead.
+- Its zones alert whether or not the map is open, when the map says: see below.
 - Deleting a map deletes its zones too. Undo brings both back, for 10 minutes.
 - Each map has its own address, which the address bar shows while it is open.
+
+### When a map alerts
+
+**When to alert**, in a map's form, applies to every zone in it:
+
+| Choice | Meaning |
+|---|---|
+| Any time | Always watched |
+| At set times | Only aircraft that reach a zone in those times, on the days you tick. Up to 10, and one can run past midnight |
+| Only when I press Go | Off until you start it |
+
+For the last two, **Go** over the map watches it for as long as you choose, from
+15 minutes to 24 hours, starting now, and then it goes back to its settings. The
+server does the watching, so you can press Go, close the page and drive. Go also
+overrides the map's and its zones' quiet hours. **Around me** zones still need the
+page open, to know where you are.
+
+Over the API: `POST /api/maps/{map_id}/watch` with `minutes`, 0 to stop.
 
 ### Sharing a map
 

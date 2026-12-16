@@ -229,8 +229,9 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 	told := false
 	for _ , zone := range zones {
 		in := maps[ zone.MapID ]
-		zone = zone.Under( in )
+		zone = zone.Under( in , now )
 		if zone.Enabled == false || active[ zone.UserID ] == false { continue }
+		if in != nil && in.AlertsWithin( now , time.Duration( zone.LeadMinutes ) * time.Minute ) == false { continue }
 		spot , has_spot := engine.live.Get( scope , zone.UserID )
 		wanted , ok := WantedFor( zone , spot , has_spot )
 		if ok == false { continue }
@@ -249,6 +250,7 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 				engine.missed( zone , each )
 				continue
 			}
+			if in != nil && in.AlertsAt( now.Add( pass.StartsIn ) ) == false { continue }
 			if engine.due( zone , each , &pass , now ) == false { continue }
 			alert := newAlert( zone , each , &pass , now )
 			if in != nil { alert.MapID , alert.MapName = in.ID , in.Name }

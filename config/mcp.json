@@ -3088,7 +3088,7 @@
         "additionalProperties": false,
         "properties": {
           "alerts": {
-            "description": "False pauses the alerts of every zone in the map.",
+            "description": "False pauses the alerts of every zone in the map, except while a watch from POST /api/maps/{map_id}/watch is running.",
             "type": "boolean"
           },
           "center": {
@@ -3129,8 +3129,38 @@
             "type": "string"
           },
           "time_zone": {
-            "description": "The quiet hours' time zone, such as America/New_York.",
+            "description": "The time zone of the quiet hours and windows, such as America/New_York.",
             "type": "string"
+          },
+          "windows": {
+            "description": "Alert only for aircraft that reach a zone in one of these times, at most 10. Empty is any time.",
+            "items": {
+              "properties": {
+                "days": {
+                  "description": "The days it starts on: 0 is Sunday, 6 Saturday.",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "maxItems": 7,
+                  "type": "array"
+                },
+                "from": {
+                  "description": "HH:MM.",
+                  "type": "string"
+                },
+                "to": {
+                  "description": "HH:MM. When it is not after from, it is the next day's.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "days",
+                "from",
+                "to"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           },
           "zone_ids": {
             "description": "Zones of yours to put in the map. They keep their own notification settings.",
@@ -3291,7 +3321,7 @@
         "additionalProperties": false,
         "properties": {
           "alerts": {
-            "description": "False pauses the alerts of every zone in the map.",
+            "description": "False pauses the alerts of every zone in the map, except while a watch from POST /api/maps/{map_id}/watch is running.",
             "type": "boolean"
           },
           "center": {
@@ -3336,8 +3366,38 @@
             "type": "string"
           },
           "time_zone": {
-            "description": "The quiet hours' time zone, such as America/New_York.",
+            "description": "The time zone of the quiet hours and windows, such as America/New_York.",
             "type": "string"
+          },
+          "windows": {
+            "description": "Alert only for aircraft that reach a zone in one of these times, at most 10. Empty is any time.",
+            "items": {
+              "properties": {
+                "days": {
+                  "description": "The days it starts on: 0 is Sunday, 6 Saturday.",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "maxItems": 7,
+                  "type": "array"
+                },
+                "from": {
+                  "description": "HH:MM.",
+                  "type": "string"
+                },
+                "to": {
+                  "description": "HH:MM. When it is not after from, it is the next day's.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "days",
+                "from",
+                "to"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           },
           "zoom": {
             "description": "How far in it opens: 3 is a continent, 18 a street.",
@@ -3360,6 +3420,39 @@
       "name": "maps_update",
       "route": "POST /api/maps/{map_id}",
       "title": "Change a saved map"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Watch a saved map for a while"
+      },
+      "description": "For that long, its switched-on zones alert about every aircraft that reaches them, even outside the map's windows, in quiet hours, or with its alerts off. Then it goes back to its settings by itself. The server does the watching: no page needs to stay open, except for zones that follow you. Starting again replaces the time that was left.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "map_id": {
+            "description": "The map's id, from GET /api/maps (maps_list over MCP).",
+            "type": "string"
+          },
+          "minutes": {
+            "description": "How long to watch from now, up to a day. 0 stops.",
+            "maximum": 1440,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "map_id",
+          "minutes"
+        ],
+        "type": "object"
+      },
+      "name": "maps_watch",
+      "route": "POST /api/maps/{map_id}/watch",
+      "title": "Watch a saved map for a while"
     },
     {
       "adminOnly": false,

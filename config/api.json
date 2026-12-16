@@ -354,7 +354,7 @@
             "type": "boolean"
           },
           "passes": {
-            "description": "Your zones it is predicted to pass, within their warning times.",
+            "description": "Your zones it is predicted to pass, within their warning times and when their map alerts.",
             "items": {
               "$ref": "#/components/schemas/FlyoverPass"
             },
@@ -2307,6 +2307,44 @@
           "time_zone": {
             "type": "string"
           },
+          "watch_until": {
+            "description": "When the watch that is running ends, or null for none.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "windows": {
+            "description": "The only times it alerts. Empty is any time.",
+            "items": {
+              "properties": {
+                "days": {
+                  "description": "The days it starts on: 0 is Sunday, 6 Saturday.",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "maxItems": 7,
+                  "type": "array"
+                },
+                "from": {
+                  "description": "HH:MM.",
+                  "type": "string"
+                },
+                "to": {
+                  "description": "HH:MM. When it is not after from, it is the next day's.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "days",
+                "from",
+                "to"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "zoom": {
             "type": "number"
           }
@@ -2324,6 +2362,8 @@
           "quiet_to",
           "shared",
           "time_zone",
+          "watch_until",
+          "windows",
           "zoom"
         ],
         "type": "object"
@@ -15395,7 +15435,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "alerts": {
-                    "description": "False pauses the alerts of every zone in the map.",
+                    "description": "False pauses the alerts of every zone in the map, except while a watch from POST /api/maps/{map_id}/watch is running.",
                     "type": "boolean"
                   },
                   "center": {
@@ -15440,8 +15480,38 @@
                     "type": "string"
                   },
                   "time_zone": {
-                    "description": "The quiet hours' time zone, such as America/New_York.",
+                    "description": "The time zone of the quiet hours and windows, such as America/New_York.",
                     "type": "string"
+                  },
+                  "windows": {
+                    "description": "Alert only for aircraft that reach a zone in one of these times, at most 10. Empty is any time.",
+                    "items": {
+                      "properties": {
+                        "days": {
+                          "description": "The days it starts on: 0 is Sunday, 6 Saturday.",
+                          "items": {
+                            "type": "integer"
+                          },
+                          "maxItems": 7,
+                          "type": "array"
+                        },
+                        "from": {
+                          "description": "HH:MM.",
+                          "type": "string"
+                        },
+                        "to": {
+                          "description": "HH:MM. When it is not after from, it is the next day's.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "days",
+                        "from",
+                        "to"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
                   },
                   "zone_ids": {
                     "description": "Zones of yours to put in the map. They keep their own notification settings.",
@@ -15541,7 +15611,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "alerts": {
-                    "description": "False pauses the alerts of every zone in the map.",
+                    "description": "False pauses the alerts of every zone in the map, except while a watch from POST /api/maps/{map_id}/watch is running.",
                     "type": "boolean"
                   },
                   "center": {
@@ -15586,8 +15656,38 @@
                     "type": "string"
                   },
                   "time_zone": {
-                    "description": "The quiet hours' time zone, such as America/New_York.",
+                    "description": "The time zone of the quiet hours and windows, such as America/New_York.",
                     "type": "string"
+                  },
+                  "windows": {
+                    "description": "Alert only for aircraft that reach a zone in one of these times, at most 10. Empty is any time.",
+                    "items": {
+                      "properties": {
+                        "days": {
+                          "description": "The days it starts on: 0 is Sunday, 6 Saturday.",
+                          "items": {
+                            "type": "integer"
+                          },
+                          "maxItems": 7,
+                          "type": "array"
+                        },
+                        "from": {
+                          "description": "HH:MM.",
+                          "type": "string"
+                        },
+                        "to": {
+                          "description": "HH:MM. When it is not after from, it is the next day's.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "days",
+                        "from",
+                        "to"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
                   },
                   "zoom": {
                     "description": "How far in it opens: 3 is a continent, 18 a street.",
@@ -15906,6 +16006,91 @@
           }
         ],
         "summary": "Share a saved map, or stop",
+        "tags": [
+          "Flyovers"
+        ]
+      }
+    },
+    "/api/maps/{map_id}/watch": {
+      "post": {
+        "description": "For that long, its switched-on zones alert about every aircraft that reaches them, even outside the map's windows, in quiet hours, or with its alerts off. Then it goes back to its settings by itself. The server does the watching: no page needs to stay open, except for zones that follow you. Starting again replaces the time that was left.",
+        "operationId": "post_api_maps_map_id_watch",
+        "parameters": [
+          {
+            "description": "The map's id, from GET /api/maps (maps_list over MCP).",
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "minutes": {
+                    "description": "How long to watch from now, up to a day. 0 stops.",
+                    "maximum": 1440,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "minutes"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedMap"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Watch a saved map for a while",
         "tags": [
           "Flyovers"
         ]

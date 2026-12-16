@@ -109,3 +109,19 @@ func TestTheMapsBoxIsChecked( t *testing.T ) {
 	}
 	if views := fixture.handlers.Views.Of( fixture.store.Scope() )[ fixture.alice.ID ]; len( views ) != 1 { t.Fatalf( "%v" , views ) }
 }
+
+func TestAMapIsWatchedForAWhile( t *testing.T ) {
+	fixture := newAuthFixture( t )
+	other , _ := models.CreateUser( fixture.store , "Bob" , models.RoleUser )
+	alice , bob := fixture.signIn( t , fixture.alice.ID ) , fixture.signIn( t , other.ID )
+	windows := []fiber.Map{ { "days": []int{ 1 , 2 } , "from": "07:00" , "to": "09:00" } }
+	map_id := make201( t , alice , "/api/maps" , mapBody( "Drive" , fiber.Map{ "alerts": false , "windows": windows , "time_zone": "America/New_York" } ) )
+	watch := "/api/maps/" + map_id + "/watch"
+	if status , reply := send( t , alice , watch , fiber.Map{ "minutes": 60 } ); status != 200 || reply[ "watch_until" ] == nil { t.Fatalf( "%d %v" , status , reply ) }
+	// Changing the map leaves the watch running.
+	if status , reply := send( t , alice , "/api/maps/" + map_id , mapBody( "Drive home" , nil ) ); status != 200 || reply[ "watch_until" ] == nil || len( reply[ "windows" ].( []any ) ) != 0 { t.Fatalf( "%d %v" , status , reply ) }
+	if status , reply := send( t , alice , watch , fiber.Map{ "minutes": 0 } ); status != 200 || reply[ "watch_until" ] != nil { t.Fatalf( "%d %v" , status , reply ) }
+	if status , _ := send( t , alice , watch , fiber.Map{ "minutes": 1441 } ); status != 400 { t.Fatal( status ) }
+	if status , _ := send( t , bob , watch , fiber.Map{ "minutes": 60 } ); status != 404 { t.Fatal( status ) }
+	if status , _ := send( t , alice , "/api/maps" , mapBody( "No zone" , fiber.Map{ "windows": windows } ) ); status != 400 { t.Fatal( status ) }
+}

@@ -737,6 +737,16 @@
                     <button id="maps-delete" type="button" class="btn btn-sm btn-outline-danger" data-write hidden><i class="bi bi-trash me-1" aria-hidden="true"></i><span data-i18n="maps.delete_button"></span></button>
                     <button id="maps-new" type="button" class="btn btn-sm btn-primary" data-write><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><span data-i18n="maps.new_button"></span></button>
                   </div>
+                  <!-- Whether the chosen map is being watched, and Go: js/maps.js. -->
+                  <div id="maps-watch" class="alert d-flex flex-wrap align-items-center gap-2 py-2 mb-0" data-own hidden>
+                    <span id="maps-watch-text" class="me-auto" role="status"></span>
+                    <div id="maps-watch-start" class="d-flex align-items-center gap-2" data-write hidden>
+                      <label for="maps-watch-length" class="text-nowrap" data-i18n="maps.watch_label"></label>
+                      <select id="maps-watch-length" class="form-select form-select-sm w-auto"></select>
+                      <button id="maps-watch-go" type="button" class="btn btn-sm btn-success text-nowrap"><i class="bi bi-play-fill me-1" aria-hidden="true"></i><span data-i18n="maps.watch_go"></span></button>
+                    </div>
+                    <button id="maps-watch-stop" type="button" class="btn btn-sm btn-outline-danger" data-write hidden><i class="bi bi-stop-fill me-1" aria-hidden="true"></i><span data-i18n="maps.watch_stop"></span></button>
+                  </div>
                   <div id="maps-share-box" class="alert alert-info mb-0" data-own data-write hidden>
                     <p id="maps-share-text" class="mb-2"></p>
                     <div id="maps-share-with-link" class="link-box mb-2">
@@ -795,11 +805,19 @@
                       <div id="maps-adopt-help" class="form-text mt-0" data-i18n="maps.adopt_help"></div>
                     </div>
                     <div>
-                      <div class="form-check form-switch">
-                        <input id="maps-alerts" class="form-check-input" type="checkbox" role="switch" aria-describedby="maps-alerts-help" />
-                        <label for="maps-alerts" class="form-check-label" data-i18n="maps.alerts_label"></label>
+                      <label for="maps-when" class="form-label" data-i18n="maps.when_label"></label>
+                      <select id="maps-when" class="form-select" aria-describedby="maps-when-help">
+                        <option value="any" data-i18n="maps.when_any"></option>
+                        <option value="times" data-i18n="maps.when_times"></option>
+                        <option value="started" data-i18n="maps.when_started"></option>
+                      </select>
+                      <div id="maps-when-help" class="form-text"></div>
+                    </div>
+                    <div id="maps-windows" class="d-flex flex-column gap-2" hidden>
+                      <div id="maps-windows-list" class="d-flex flex-column gap-2"></div>
+                      <div>
+                        <button id="maps-windows-add" type="button" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><span data-i18n="maps.window_add"></span></button>
                       </div>
-                      <div id="maps-alerts-help" class="form-text mt-0" data-i18n="maps.alerts_help"></div>
                     </div>
                     <div id="maps-ways" class="d-flex flex-column gap-3">
                       <div>

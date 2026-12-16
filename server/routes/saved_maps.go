@@ -25,18 +25,19 @@ type mapFields struct {
 	Name      string    `json:"name" jsonschema:"minLength=1,maxLength=80" error:"a map needs a name of 1-80 characters"`
 	Center    geo.Point `json:"center" jsonschema_description:"The middle of what it shows when opened."`
 	Zoom      float64   `json:"zoom" jsonschema:"minimum=3,maximum=18" jsonschema_description:"How far in it opens: 3 is a continent, 18 a street." error:"the zoom must be 3-18"`
-	Alerts    bool      `json:"alerts" jsonschema_description:"False pauses the alerts of every zone in the map."`
+	Alerts    bool      `json:"alerts" jsonschema_description:"False pauses the alerts of every zone in the map, except while a watch from POST /api/maps/{map_id}/watch is running."`
+	Windows   []models.AlertWindow `json:"windows,omitempty" jsonschema_description:"Alert only for aircraft that reach a zone in one of these times, at most 10. Empty is any time."`
 	Push      bool      `json:"push" jsonschema_description:"Send to your own devices. This, ipb and the quiet hours are for the zones with use_map_alerts."`
 	IPB       bool      `json:"ipb" jsonschema_description:"Send through iPB."`
 	QuietFrom string    `json:"quiet_from,omitempty" jsonschema_description:"HH:MM. Alerts from here to quiet_to are kept in the history and not sent."`
 	QuietTo   string    `json:"quiet_to,omitempty" jsonschema_description:"HH:MM, which may be the next morning."`
-	TimeZone  string    `json:"time_zone,omitempty" jsonschema_description:"The quiet hours' time zone, such as America/New_York."`
+	TimeZone  string    `json:"time_zone,omitempty" jsonschema_description:"The time zone of the quiet hours and windows, such as America/New_York."`
 }
 
 func ( fields *mapFields ) settings() ( settings models.MapSettings , refused *refusal ) {
 	settings = models.MapSettings{
 		Name: fields.Name , Center: fields.Center , Zoom: fields.Zoom,
-		Alerts: fields.Alerts , Push: fields.Push , IPB: fields.IPB,
+		Alerts: fields.Alerts , Windows: fields.Windows , Push: fields.Push , IPB: fields.IPB,
 		QuietFrom: fields.QuietFrom , QuietTo: fields.QuietTo , TimeZone: fields.TimeZone,
 	}
 	if check_err := settings.Check(); check_err != nil { refused = refuse( fiber.StatusBadRequest , check_err.Error() ) }
@@ -49,6 +50,8 @@ type mapRow struct {
 	Center    geo.Point `json:"center"`
 	Zoom      float64   `json:"zoom"`
 	Alerts    bool      `json:"alerts"`
+	Windows   []models.AlertWindow `json:"windows" jsonschema_description:"The only times it alerts. Empty is any time."`
+	WatchUntil *time.Time `json:"watch_until" jsonschema_description:"When the watch that is running ends, or null for none."`
 	Push      bool      `json:"push"`
 	IPB       bool      `json:"ipb"`
 	QuietFrom string    `json:"quiet_from"`
@@ -66,8 +69,10 @@ func newMapRow( saved *models.SavedMap , scope string , shared bool ) ( row mapR
 		ID: saved.ID , Name: saved.Name , Center: saved.Center , Zoom: saved.Zoom,
 		Alerts: saved.Alerts , Push: saved.Push , IPB: saved.IPB,
 		QuietFrom: saved.QuietFrom , QuietTo: saved.QuietTo , TimeZone: saved.TimeZone , CreatedAt: saved.CreatedAt,
-		Address: mapAddress( scope , saved.ID ) , Shared: shared,
+		Address: mapAddress( scope , saved.ID ) , Shared: shared , Windows: saved.Windows,
 	}
+	if row.Windows == nil { row.Windows = []models.AlertWindow{} }
+	if saved.Started( time.Now() ) { row.WatchUntil = saved.WatchUntil }
 	return
 }
 
@@ -157,6 +162,30 @@ func ( handlers *Handlers ) updateMap( c fiber.Ctx , in *updateMapRequest ) ( re
 	saved , update_err := models.UpdateMap( handlers.store( c ) , security.UserFrom( c ).ID , in.MapID , settings )
 	if update_err != nil {
 		err = mapRefusal( update_err )
+		return
+	}
+	shared , err := models.SharedMaps( handlers.store( c ) , security.UserFrom( c ).ID )
+	if err != nil { return }
+	handlers.zonesChanged( c )
+	row := newMapRow( saved , security.ScopeFrom( c ) , shared[ saved.ID ] )
+	reply = &row
+	return
+}
+
+type watchMapRequest struct {
+	mapIDPath
+	Minutes int `json:"minutes" jsonschema:"minimum=0,maximum=1440" jsonschema_description:"How long to watch from now, up to a day. 0 stops." error:"a watch lasts at most 24 hours"`
+}
+
+// @route("POST /api/maps/{map_id}/watch", summary="Watch a saved map for a while",
+//     tag="Flyovers", errors=(404,),
+//     description="For that long, its switched-on zones alert about every aircraft that reaches them, even outside the map's windows, in quiet hours, or with its alerts off. Then it goes back to its settings by itself. The server does the watching: no page needs to stay open, except for zones that follow you. Starting again replaces the time that was left.",
+//     mcp="maps_watch",
+// )
+func ( handlers *Handlers ) watchMap( c fiber.Ctx , in *watchMapRequest ) ( reply *mapRow , err error ) {
+	saved , watch_err := models.WatchMap( handlers.store( c ) , security.UserFrom( c ).ID , in.MapID , time.Duration( in.Minutes ) * time.Minute , time.Now() )
+	if watch_err != nil {
+		err = mapRefusal( watch_err )
 		return
 	}
 	shared , err := models.SharedMaps( handlers.store( c ) , security.UserFrom( c ).ID )

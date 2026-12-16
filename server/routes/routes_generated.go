@@ -1032,6 +1032,12 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 403 , 404 },
 	} , handlers.shareMap , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/maps/{map_id}/watch" , apidoc.Op{
+		Summary: "Watch a saved map for a while",
+		Description: "For that long, its switched-on zones alert about every aircraft that reaches them, even outside the map's windows, in quiet hours, or with its alerts off. Then it goes back to its settings by itself. The server does the watching: no page needs to stay open, except for zones that follow you. Starting again replaces the time that was left.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.watchMap , handlers.Guard.RequireLogin )
 	apidoc.MountStream( app , "GET" , "/api/mcp.json" , apidoc.Op{
 		Summary: "The MCP tools: every tool /mcp has, its arguments, and the route it stands for",
 		Tag: "Monitoring",
@@ -2185,6 +2191,11 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Name: "maps_update",
 		Title: "Change a saved map",
 		Description: "Replaces its name, view and notifications, so send them all. Its zones stay.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/maps/{map_id}/watch" , handlers.watchMap , mcp.Tool{
+		Name: "maps_watch",
+		Title: "Watch a saved map for a while",
+		Description: "For that long, its switched-on zones alert about every aircraft that reaches them, even outside the map's windows, in quiet hours, or with its alerts off. Then it goes back to its settings by itself. The server does the watching: no page needs to stay open, except for zones that follow you. Starting again replaces the time that was left.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/keys/self/mint" , handlers.mintAgentKey , mcp.Tool{
 		Name: "mint_api_key",

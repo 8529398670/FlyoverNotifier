@@ -88,6 +88,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`maps_restore`](#maps_restore) | [`POST /api/maps/{map_id}/restore`](api.md#post-apimapsmap_idrestore) | any key | Put a deleted map back |
 | [`maps_share`](#maps_share) | [`POST /api/maps/{map_id}/share`](api.md#post-apimapsmap_idshare) | any key | Share a saved map, or stop |
 | [`maps_update`](#maps_update) | [`POST /api/maps/{map_id}`](api.md#post-apimapsmap_id) | any key | Change a saved map |
+| [`maps_watch`](#maps_watch) | [`POST /api/maps/{map_id}/watch`](api.md#post-apimapsmap_idwatch) | any key | Watch a saved map for a while |
 | [`mint_api_key`](#mint_api_key) | [`POST /api/keys/self/mint`](api.md#post-apikeysselfmint) | any key | Make a short-lived key for an agent |
 | [`my_storage`](#my_storage) | [`GET /api/account/storage`](api.md#get-apiaccountstorage) | any key | Your storage |
 | [`notifications_get`](#notifications_get) | [`GET /api/notifications`](api.md#get-apinotifications) | any key | How alerts reach you |
@@ -1411,7 +1412,7 @@ A named view with its own zones and notifications. Add zones to it with map_id i
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `alerts` | boolean | yes |  | False pauses the alerts of every zone in the map. |
+| `alerts` | boolean | yes |  | False pauses the alerts of every zone in the map, except while a watch from POST /api/maps/{map_id}/watch is running. |
 | `center` | object | yes |  | The middle of what it shows when opened. |
 | `center.lat` | number | yes |  |  |
 | `center.lon` | number | yes |  |  |
@@ -1420,7 +1421,11 @@ A named view with its own zones and notifications. Add zones to it with map_id i
 | `push` | boolean | yes |  | Send to your own devices. This, ipb and the quiet hours are for the zones with use_map_alerts. |
 | `quiet_from` | string | no |  | HH:MM. Alerts from here to quiet_to are kept in the history and not sent. |
 | `quiet_to` | string | no |  | HH:MM, which may be the next morning. |
-| `time_zone` | string | no |  | The quiet hours' time zone, such as America/New_York. |
+| `time_zone` | string | no |  | The time zone of the quiet hours and windows, such as America/New_York. |
+| `windows` | array of object | no |  | Alert only for aircraft that reach a zone in one of these times, at most 10. Empty is any time. |
+| `windows[].days` | array of integer | yes |  | The days it starts on: 0 is Sunday, 6 Saturday. |
+| `windows[].from` | string | yes |  | HH:MM. |
+| `windows[].to` | string | yes |  | HH:MM. When it is not after from, it is the next day's. |
 | `zone_ids` | array of string | no |  | Zones of yours to put in the map. They keep their own notification settings. |
 | `zoom` | number | yes | 3 to 18 | How far in it opens: 3 is a continent, 18 a street. |
 
@@ -1505,7 +1510,7 @@ Replaces its name, view and notifications, so send them all. Its zones stay.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `alerts` | boolean | yes |  | False pauses the alerts of every zone in the map. |
+| `alerts` | boolean | yes |  | False pauses the alerts of every zone in the map, except while a watch from POST /api/maps/{map_id}/watch is running. |
 | `center` | object | yes |  | The middle of what it shows when opened. |
 | `center.lat` | number | yes |  |  |
 | `center.lon` | number | yes |  |  |
@@ -1515,8 +1520,29 @@ Replaces its name, view and notifications, so send them all. Its zones stay.
 | `push` | boolean | yes |  | Send to your own devices. This, ipb and the quiet hours are for the zones with use_map_alerts. |
 | `quiet_from` | string | no |  | HH:MM. Alerts from here to quiet_to are kept in the history and not sent. |
 | `quiet_to` | string | no |  | HH:MM, which may be the next morning. |
-| `time_zone` | string | no |  | The quiet hours' time zone, such as America/New_York. |
+| `time_zone` | string | no |  | The time zone of the quiet hours and windows, such as America/New_York. |
+| `windows` | array of object | no |  | Alert only for aircraft that reach a zone in one of these times, at most 10. Empty is any time. |
+| `windows[].days` | array of integer | yes |  | The days it starts on: 0 is Sunday, 6 Saturday. |
+| `windows[].from` | string | yes |  | HH:MM. |
+| `windows[].to` | string | yes |  | HH:MM. When it is not after from, it is the next day's. |
 | `zoom` | number | yes | 3 to 18 | How far in it opens: 3 is a continent, 18 a street. |
+
+## maps_watch
+
+For that long, its switched-on zones alert about every aircraft that reaches them, even outside the map's windows, in quiet hours, or with its alerts off. Then it goes back to its settings by itself. The server does the watching: no page needs to stay open, except for zones that follow you. Starting again replaces the time that was left.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/maps/{map_id}/watch`](api.md#post-apimapsmap_idwatch) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `map_id` | string | yes |  | The map's id, from GET /api/maps (maps_list over MCP). |
+| `minutes` | integer | yes | 0 to 1440 | How long to watch from now, up to a day. 0 stops. |
 
 ## mint_api_key
 

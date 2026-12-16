@@ -4499,6 +4499,7 @@ Text, as `text/plain`.
 | POST | [`/api/maps/{map_id}/delete`](#post-apimapsmap_iddelete) | Delete a saved map | browser session or API key, anyone signed in |
 | POST | [`/api/maps/{map_id}/restore`](#post-apimapsmap_idrestore) | Put a deleted map back | browser session or API key, anyone signed in |
 | POST | [`/api/maps/{map_id}/share`](#post-apimapsmap_idshare) | Share a saved map, or stop | browser session or API key, anyone signed in |
+| POST | [`/api/maps/{map_id}/watch`](#post-apimapsmap_idwatch) | Watch a saved map for a while | browser session or API key, anyone signed in |
 | GET | [`/api/places/history`](#get-apiplaceshistory) | Your past searches | browser session or API key, anyone signed in |
 | POST | [`/api/places/history/clear`](#post-apiplaceshistoryclear) | Forget your past searches | browser session or API key, anyone signed in |
 | POST | [`/api/places/provider`](#post-apiplacesprovider) | Choose who finds places for you | browser session or API key, anyone signed in |
@@ -4827,7 +4828,7 @@ A named view with its own zones and notifications. Add zones to it with map_id i
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `alerts` | boolean | yes |  | False pauses the alerts of every zone in the map. |
+| `alerts` | boolean | yes |  | False pauses the alerts of every zone in the map, except while a watch from POST /api/maps/{map_id}/watch is running. |
 | `center` | object | yes |  | The middle of what it shows when opened. |
 | `center.lat` | number | yes |  |  |
 | `center.lon` | number | yes |  |  |
@@ -4837,7 +4838,11 @@ A named view with its own zones and notifications. Add zones to it with map_id i
 | `push` | boolean | yes |  | Send to your own devices. This, ipb and the quiet hours are for the zones with use_map_alerts. |
 | `quiet_from` | string | no |  | HH:MM. Alerts from here to quiet_to are kept in the history and not sent. |
 | `quiet_to` | string | no |  | HH:MM, which may be the next morning. |
-| `time_zone` | string | no |  | The quiet hours' time zone, such as America/New_York. |
+| `time_zone` | string | no |  | The time zone of the quiet hours and windows, such as America/New_York. |
+| `windows` | array of object | no |  | Alert only for aircraft that reach a zone in one of these times, at most 10. Empty is any time. |
+| `windows[].days` | array of integer | yes |  | The days it starts on: 0 is Sunday, 6 Saturday. |
+| `windows[].from` | string | yes |  | HH:MM. |
+| `windows[].to` | string | yes |  | HH:MM. When it is not after from, it is the next day's. |
 | `zone_ids` | array of string | no |  | Zones of yours to put in the map. They keep their own notification settings. |
 | `zoom` | number | yes | 3 to 18 | How far in it opens: 3 is a continent, 18 a street. |
 
@@ -4867,7 +4872,7 @@ Replaces its name, view and notifications, so send them all. Its zones stay.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `alerts` | boolean | yes |  | False pauses the alerts of every zone in the map. |
+| `alerts` | boolean | yes |  | False pauses the alerts of every zone in the map, except while a watch from POST /api/maps/{map_id}/watch is running. |
 | `center` | object | yes |  | The middle of what it shows when opened. |
 | `center.lat` | number | yes |  |  |
 | `center.lon` | number | yes |  |  |
@@ -4877,7 +4882,11 @@ Replaces its name, view and notifications, so send them all. Its zones stay.
 | `push` | boolean | yes |  | Send to your own devices. This, ipb and the quiet hours are for the zones with use_map_alerts. |
 | `quiet_from` | string | no |  | HH:MM. Alerts from here to quiet_to are kept in the history and not sent. |
 | `quiet_to` | string | no |  | HH:MM, which may be the next morning. |
-| `time_zone` | string | no |  | The quiet hours' time zone, such as America/New_York. |
+| `time_zone` | string | no |  | The time zone of the quiet hours and windows, such as America/New_York. |
+| `windows` | array of object | no |  | Alert only for aircraft that reach a zone in one of these times, at most 10. Empty is any time. |
+| `windows[].days` | array of integer | yes |  | The days it starts on: 0 is Sunday, 6 Saturday. |
+| `windows[].from` | string | yes |  | HH:MM. |
+| `windows[].to` | string | yes |  | HH:MM. When it is not after from, it is the next day's. |
 | `zoom` | number | yes | 3 to 18 | How far in it opens: 3 is a continent, 18 a street. |
 
 **Reply 200**: Success
@@ -4969,6 +4978,35 @@ Shared, anyone signed in on this server who has its address can see its name, vi
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `shared` | boolean | yes |  |  |
+
+**Reply 200**: Success
+
+[`SavedMap`](#savedmap).
+
+### POST /api/maps/{map_id}/watch
+
+Watch a saved map for a while
+
+For that long, its switched-on zones alert about every aircraft that reaches them, even outside the map's windows, in quiet hours, or with its alerts off. Then it goes back to its settings by itself. The server does the watching: no page needs to stay open, except for zones that follow you. Starting again replaces the time that was left.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`maps_watch`](mcp.md#maps_watch) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `map_id` | path | string | yes |  | The map's id, from GET /api/maps (maps_list over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `minutes` | integer | yes | 0 to 1440 | How long to watch from now, up to a day. 0 stops. |
 
 **Reply 200**: Success
 
@@ -6282,7 +6320,7 @@ The shapes the routes above refer to by name.
 | `name` | string | yes |  | The callsign, else the registration, else the 24-bit address. |
 | `nearest` | [`PathNearest`](#pathnearest) or null | yes |  | Where the path comes closest to where you last said you are, when that is ahead of it and within 5 km. Null otherwise. |
 | `on_ground` | boolean | yes |  |  |
-| `passes` | array of [`FlyoverPass`](#flyoverpass) | yes |  | Your zones it is predicted to pass, within their warning times. |
+| `passes` | array of [`FlyoverPass`](#flyoverpass) | yes |  | Your zones it is predicted to pass, within their warning times and when their map alerts. |
 | `path` | array of object | yes |  | Where it is expected to go in the next 4 minutes, as the corners of a line. Empty when it is on the ground, or does not report enough to tell. |
 | `path[].lat` | number | yes |  |  |
 | `path[].lon` | number | yes |  |  |
@@ -6810,6 +6848,11 @@ One of these:
 | `quiet_to` | string | yes |  |  |
 | `shared` | boolean | yes |  | Anyone signed in on this server who has the address can open it. See POST /api/maps/{map_id}/share. |
 | `time_zone` | string | yes |  |  |
+| `watch_until` | string (date-time) or null | yes |  | When the watch that is running ends, or null for none. |
+| `windows` | array of object | yes |  | The only times it alerts. Empty is any time. |
+| `windows[].days` | array of integer | yes |  | The days it starts on: 0 is Sunday, 6 Saturday. |
+| `windows[].from` | string | yes |  | HH:MM. |
+| `windows[].to` | string | yes |  | HH:MM. When it is not after from, it is the next day's. |
 | `zoom` | number | yes |  |  |
 
 ### Session
