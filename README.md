@@ -1,0 +1,87 @@
+# FlyoverNotifier
+
+A warning before an aircraft flies over, or close enough to hear. Watch a
+circle, a drawn shape, or wherever your phone is. Everyone has their own zones,
+and nobody else can see them.
+
+**This is a convenience, not a safety system.** See [Limits](#limits).
+
+## Run it
+
+```bash
+scripts/run.sh
+```
+
+```bash
+scripts/login.sh
+```
+
+The second command, in another terminal, prints the owner's login link. Over
+plain http on your own machine, first set `server.secure_cookies: false` in
+`config/config.yaml`.
+
+The owner signs in to the server itself, not to a place with zones:
+
+1. **Aircraft sources**: add keys, and connect iPB if you use it.
+2. **Instances**: open the instance, then **Users**: make an account for
+   yourself and for each person, and send them their login links.
+
+For a real deployment use `docker/run.sh`, with `server.public_url` set to a
+public **https** address. Browsers allow push notifications and location only
+over https.
+
+## Zones
+
+| Setting | Meaning |
+|---|---|
+| Anything I could hear | Probably loud enough to hear at the zone's nearest edge, judged by kind of aircraft and distance |
+| Only directly overhead | The predicted path crosses the zone |
+| Only military | Like the first, for military aircraft only |
+| Warn me | 1 to 10 minutes ahead, when it can be seen coming that early |
+
+**Around me** zones follow a phone while the page is open and **Follow my
+location** is on. The position is kept in memory only, and forgotten after 10
+minutes. An API key can send it too: `POST /api/location`.
+
+## Alerts
+
+- **This device**: turn it on under Notifications. On an iPhone or iPad, add
+  the site to the Home Screen first.
+- **iPB**: the owner sets its address and app token, and each person adds their
+  own iPB user key.
+
+An aircraft alerts once per zone, and again only after 15 minutes away.
+
+## Where aircraft come from
+
+| Source | Key | Use |
+|---|---|---|
+| [adsb.fi](https://adsb.fi) | None | Main |
+| [FlyItalyADSB](https://flyitalyadsb.com) | Free | Main, once a key is added |
+| [airplanes.live](https://airplanes.live) | Needed | Main, once a key is added. Not tested |
+| [adsb.lol](https://adsb.lol) | None | Reserve: 500 requests a day |
+| [ADS-B Exchange](https://www.adsbexchange.com) | Paid, RapidAPI | Reserve: 10,000 requests a month. Not tested |
+
+Reserve sources are asked only when no main source has answered for 30 seconds.
+These services are for personal, non-commercial use and ask for credit, which
+the map shows. Map data is from
+[OpenStreetMap](https://www.openstreetmap.org/copyright).
+
+What leaves the server: the middle of each area, rounded to about 5 km, goes to
+the sources. A zone's middle, rounded to about 1 km, goes to Open-Meteo for the
+ground height (`flyover.elevation_url`, empty to switch it off). The map's
+tiles are loaded by the browser from OpenStreetMap.
+
+## Limits
+
+- It is a prediction from the aircraft's last report. A turn, or a late report,
+  means a missed or a false alert.
+- Aircraft that send no position cannot be seen. That includes some military
+  flights.
+- Loudness is an estimate. Wind, terrain and buildings are not known.
+
+## More
+
+- `TODO.md`: what is next.
+- `config/api.md` and `config/mcp.md`: every API route and MCP tool.
+- `config/config.example.yaml`: every setting.

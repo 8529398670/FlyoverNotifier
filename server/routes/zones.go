@@ -1,0 +1,330 @@
+package routes
+
+import (
+	errors "errors"
+	time "time"
+
+	fiber "github.com/gofiber/fiber/v3"
+
+	apidoc "flyovernotifier/server/apidoc"
+	db "flyovernotifier/server/db"
+	flyover "flyovernotifier/server/flyover"
+	geo "flyovernotifier/server/geo"
+	models "flyovernotifier/server/models"
+	security "flyovernotifier/server/security"
+)
+
+// Zones: the places a person watches. Everyone has their own, and someone
+// else's answers 404. Not even an admin sees them: they say where people live.
+
+// zoneTopic tells the person's other open pages to read their zones again.
+// The nudge goes to the whole scope and carries nothing but this word.
+const zoneTopic = "zones"
+
+type zoneIDPath struct {
+	ZoneID string `json:"zone_id" path:"zone_id" jsonschema_description:"The zone's id, from GET /api/zones (zones_list over MCP)."`
+}
+
+// zoneFields is a zone's settings as a request gives them.
+type zoneFields struct {
+	Name          string      `json:"name" jsonschema:"minLength=1,maxLength=80" error:"a zone needs a name of 1-80 characters"`
+	Shape         string      `json:"shape" jsonschema:"enum=circle,enum=polygon,enum=follow" jsonschema_description:"circle needs center and radius_m, polygon needs points, follow needs radius_m and goes where POST /api/location says you are."`
+	Center        *geo.Point  `json:"center,omitempty" jsonschema_description:"The middle of a circle."`
+	RadiusM       float64     `json:"radius_m,omitempty" jsonschema:"minimum=0,maximum=80000" jsonschema_description:"Meters, 50 to 80000. How large the place is, not how far to look: aircraft are looked for as far out as the warning time needs." error:"the radius must be at most 80 km"`
+	Points        []geo.Point `json:"points,omitempty" jsonschema:"maxItems=100" jsonschema_description:"A polygon's 3-100 corners in order, the first not repeated." error:"a polygon needs 3-100 corners, no more than 120 km from its middle"`
+	Mode          string      `json:"mode" jsonschema:"enum=hearing,enum=overhead,enum=military" jsonschema_description:"hearing: probably loud enough to hear from the zone. overhead: the path crosses the zone. military: like hearing, for military aircraft only."`
+	Sensitivity   int         `json:"sensitivity" jsonschema:"minimum=1,maximum=5" jsonschema_description:"For hearing and military: 1 only what is loud, 3 normal, 5 anything that might be made out." error:"sensitivity must be 1-5"`
+	LeadMinutes   int         `json:"lead_minutes" jsonschema:"minimum=1,maximum=10" jsonschema_description:"How many minutes' warning to aim for." error:"the warning time must be 1-10 minutes"`
+	MaxAltitudeFt float64     `json:"max_altitude_ft,omitempty" jsonschema:"minimum=0,maximum=100000" jsonschema_description:"Leave out aircraft passing higher than this, in feet above sea level. 0 is no limit." error:"the highest altitude must be 0-100000 feet"`
+	ElevationFt   float64     `json:"elevation_ft,omitempty" jsonschema:"minimum=-1500,maximum=30000" jsonschema_description:"The ground's height above sea level, in feet. POST /api/elevation looks it up." error:"the ground height must be -1500 to 30000 feet"`
+	QuietFrom     string      `json:"quiet_from,omitempty" jsonschema_description:"HH:MM. Alerts from here to quiet_to are kept in the history and not sent."`
+	QuietTo       string      `json:"quiet_to,omitempty" jsonschema_description:"HH:MM, which may be the next morning."`
+	TimeZone      string      `json:"time_zone,omitempty" jsonschema_description:"The quiet hours' time zone, such as America/New_York."`
+	Enabled       bool        `json:"enabled"`
+	Push          bool        `json:"push" jsonschema_description:"Send to your own devices."`
+	IPB           bool        `json:"ipb" jsonschema_description:"Send through iPB."`
+}
+
+func ( fields *zoneFields ) settings() ( settings models.ZoneSettings , refused *refusal ) {
+	settings = models.ZoneSettings{
+		Name: fields.Name , Shape: fields.Shape , RadiusM: fields.RadiusM , Points: fields.Points,
+		Mode: fields.Mode , Sensitivity: fields.Sensitivity , LeadMinutes: fields.LeadMinutes,
+		MaxAltitudeFt: fields.MaxAltitudeFt , ElevationFt: fields.ElevationFt,
+		QuietFrom: fields.QuietFrom , QuietTo: fields.QuietTo , TimeZone: fields.TimeZone,
+		Enabled: fields.Enabled , Push: fields.Push , IPB: fields.IPB,
+	}
+	if fields.Shape == models.ShapeCircle {
+		if fields.Center == nil {
+			refused = refuse( fiber.StatusBadRequest , models.ErrZonePlace.Error() )
+			return
+		}
+		settings.Center = *fields.Center
+	}
+	if check_err := settings.Check(); check_err != nil { refused = refuse( fiber.StatusBadRequest , check_err.Error() ) }
+	return
+}
+
+type zoneRow struct {
+	ID            string      `json:"id"`
+	Name          string      `json:"name"`
+	Shape         string      `json:"shape" jsonschema:"enum=circle,enum=polygon,enum=follow"`
+	Center        geo.Point   `json:"center"`
+	RadiusM       float64     `json:"radius_m"`
+	Points        []geo.Point `json:"points"`
+	Mode          string      `json:"mode" jsonschema:"enum=hearing,enum=overhead,enum=military"`
+	Sensitivity   int         `json:"sensitivity"`
+	LeadMinutes   int         `json:"lead_minutes"`
+	MaxAltitudeFt float64     `json:"max_altitude_ft"`
+	ElevationFt   float64     `json:"elevation_ft"`
+	QuietFrom     string      `json:"quiet_from"`
+	QuietTo       string      `json:"quiet_to"`
+	TimeZone      string      `json:"time_zone"`
+	Enabled       bool        `json:"enabled"`
+	Push          bool        `json:"push"`
+	IPB           bool        `json:"ipb"`
+	CreatedAt     time.Time   `json:"created_at"`
+	// Waiting is a zone that follows and does not know where.
+	Waiting bool `json:"waiting" jsonschema_description:"True for a follow zone with no position from the last 10 minutes: it is watching nothing."`
+}
+
+func ( zoneRow ) APIName() ( name string ) { name = "Zone"; return }
+
+func newZoneRow( zone *models.Zone , located bool ) ( row zoneRow ) {
+	row = zoneRow{
+		ID: zone.ID , Name: zone.Name , Shape: zone.Shape , Center: zone.Center , RadiusM: zone.RadiusM , Points: zone.Points,
+		Mode: zone.Mode , Sensitivity: zone.Sensitivity , LeadMinutes: zone.LeadMinutes,
+		MaxAltitudeFt: zone.MaxAltitudeFt , ElevationFt: zone.ElevationFt,
+		QuietFrom: zone.QuietFrom , QuietTo: zone.QuietTo , TimeZone: zone.TimeZone,
+		Enabled: zone.Enabled , Push: zone.Push , IPB: zone.IPB , CreatedAt: zone.CreatedAt,
+		Waiting: zone.Shape == models.ShapeFollow && located == false,
+	}
+	if row.Points == nil { row.Points = []geo.Point{} }
+	return
+}
+
+// livePosition is where the person was last known to be.
+type livePosition struct {
+	geo.Point
+	At time.Time `json:"at"`
+}
+
+func ( livePosition ) APIName() ( name string ) { name = "LivePosition"; return }
+
+type zonesReply struct {
+	Zones    []zoneRow     `json:"zones"`
+	Position *livePosition `json:"position" jsonschema_description:"Where you last said you were, or null once that is over 10 minutes old."`
+	// ElevationLookup is whether POST /api/elevation is switched on.
+	ElevationLookup bool `json:"elevation_lookup"`
+	Max             int  `json:"max" jsonschema_description:"The most zones one person may have."`
+	Paged
+}
+
+// mySpot is the signed-in person's fresh position.
+func ( handlers *Handlers ) mySpot( c fiber.Ctx ) ( spot flyover.Spot , ok bool ) {
+	spot , ok = handlers.Live.Get( security.ScopeFrom( c ) , security.UserFrom( c ).ID )
+	return
+}
+
+// listZones is the signed-in person's own.
+//
+// @route("GET /api/zones", summary="List your zones",
+//     tag="Flyovers",
+//     description="The places you watch, by name, and where you last said you were. Nobody else can see them.",
+//     mcp="zones_list", read_only=True,
+// )
+func ( handlers *Handlers ) listZones( c fiber.Ctx , in *Page ) ( reply *zonesReply , err error ) {
+	zones , err := models.ListZones( handlers.store( c ) , security.UserFrom( c ).ID )
+	if err != nil { return }
+	spot , located := handlers.mySpot( c )
+	rows := []zoneRow{}
+	for _ , zone := range zones { rows = append( rows , newZoneRow( zone , located ) ) }
+	reply = &zonesReply{ ElevationLookup: handlers.cfg().Flyover.ElevationURL != "" , Max: models.MaxZonesPerUser }
+	reply.Zones , reply.Paged = cutPage( rows , *in )
+	if located { reply.Position = &livePosition{ Point: spot.Point , At: spot.At } }
+	return
+}
+
+// zoneRefusal answers the ways a change to a zone can be refused.
+func zoneRefusal( cause error ) ( err error ) {
+	switch {
+	case errors.Is( cause , db.ErrNotFound ):
+		err = refuse( fiber.StatusNotFound , "no such zone" )
+	case errors.Is( cause , models.ErrZoneLimit ):
+		err = refuse( fiber.StatusConflict , cause.Error() )
+	default:
+		err = cause
+	}
+	return
+}
+
+func ( handlers *Handlers ) zonesChanged( c fiber.Ctx ) {
+	handlers.Changes.Tell( security.ScopeFrom( c ) , zoneTopic )
+}
+
+type createZoneRequest struct {
+	zoneFields
+}
+
+// @route("POST /api/zones", summary="Create a zone",
+//     tag="Flyovers", status=201, errors=(409,),
+//     description="Watch a place: you are alerted before an aircraft passes over it, or close enough to hear.",
+//     mcp="zones_create",
+// )
+func ( handlers *Handlers ) createZone( c fiber.Ctx , in *createZoneRequest ) ( reply *zoneRow , err error ) {
+	settings , refused := in.settings()
+	if refused != nil {
+		err = refused
+		return
+	}
+	zone , create_err := models.CreateZone( handlers.store( c ) , security.UserFrom( c ).ID , settings )
+	if create_err != nil {
+		err = zoneRefusal( create_err )
+		return
+	}
+	handlers.zonesChanged( c )
+	_ , located := handlers.mySpot( c )
+	row := newZoneRow( zone , located )
+	reply = &row
+	return
+}
+
+type updateZoneRequest struct {
+	zoneIDPath
+	zoneFields
+}
+
+// @route("POST /api/zones/{zone_id}", summary="Change a zone",
+//     tag="Flyovers", errors=(404,),
+//     description="Replaces every setting of the zone, so send them all.",
+//     mcp="zones_update",
+// )
+func ( handlers *Handlers ) updateZone( c fiber.Ctx , in *updateZoneRequest ) ( reply *zoneRow , err error ) {
+	settings , refused := in.settings()
+	if refused != nil {
+		err = refused
+		return
+	}
+	zone , update_err := models.UpdateZone( handlers.store( c ) , security.UserFrom( c ).ID , in.ZoneID , settings )
+	if update_err != nil {
+		err = zoneRefusal( update_err )
+		return
+	}
+	handlers.zonesChanged( c )
+	_ , located := handlers.mySpot( c )
+	row := newZoneRow( zone , located )
+	reply = &row
+	return
+}
+
+type zoneIDRequest struct {
+	zoneIDPath
+}
+
+// @route("POST /api/zones/{zone_id}/delete", summary="Delete a zone",
+//     tag="Flyovers", errors=(404,),
+//     description="It can be put back for 10 minutes.",
+//     mcp="zones_delete", destructive=True,
+// )
+func ( handlers *Handlers ) deleteZone( c fiber.Ctx , in *zoneIDRequest ) ( reply *okReply , err error ) {
+	if delete_err := models.DeleteZone( handlers.store( c ) , security.UserFrom( c ).ID , in.ZoneID ); delete_err != nil {
+		err = zoneRefusal( delete_err )
+		return
+	}
+	handlers.zonesChanged( c )
+	reply = &okReply{ Ok: true }
+	return
+}
+
+// @route("POST /api/zones/{zone_id}/restore", summary="Put a deleted zone back",
+//     tag="Flyovers", errors=(403,404,409),
+//     description="Undoes a delete from the last 10 minutes.",
+//     mcp="zones_restore",
+// )
+func ( handlers *Handlers ) restoreZone( c fiber.Ctx , in *zoneIDRequest ) ( reply *okReply , err error ) {
+	restore_err := models.RestoreZone( handlers.store( c ) , security.UserFrom( c ).ID , in.ZoneID )
+	switch {
+	case restore_err == nil:
+		handlers.zonesChanged( c )
+		reply = &okReply{ Ok: true }
+	case errors.Is( restore_err , models.ErrZoneLimit ) , errors.Is( restore_err , db.ErrNotFound ):
+		err = zoneRefusal( restore_err )
+	default:
+		err = restoreRefusal( restore_err )
+	}
+	return
+}
+
+type locationRequest struct {
+	geo.Point
+	AltitudeM *float64 `json:"altitude_m,omitempty" jsonschema:"minimum=-500,maximum=10000" jsonschema_description:"Your height above sea level in meters, if known." error:"the altitude must be -500 to 10000 meters"`
+}
+
+// setLocation keeps the position in memory and nowhere else: not in the
+// database, and not in the log.
+//
+// @route("POST /api/location", summary="Say where you are",
+//     tag="Flyovers",
+//     description="Moves your follow zones here for the next 10 minutes. Only the latest position is kept, in memory. "
+//         "Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.",
+//     mcp="location_set",
+// )
+func ( handlers *Handlers ) setLocation( c fiber.Ctx , in *locationRequest ) ( reply *okReply , err error ) {
+	if in.Point.Valid() == false {
+		err = refuse( fiber.StatusBadRequest , "lat must be -90 to 90 and lon -180 to 180" )
+		return
+	}
+	spot := flyover.Spot{ Point: in.Point , At: time.Now() }
+	if in.AltitudeM != nil { spot.ElevationFt , spot.HasElevation = *in.AltitudeM / geo.MetersPerFt , true }
+	_ , located := handlers.mySpot( c )
+	handlers.Live.Set( security.ScopeFrom( c ) , security.UserFrom( c ).ID , spot )
+	if located == false { handlers.zonesChanged( c ) }
+	reply = &okReply{ Ok: true }
+	return
+}
+
+// @route("POST /api/location/forget", summary="Stop following you",
+//     tag="Flyovers",
+//     description="Forgets your position. Your follow zones wait until you send another.",
+//     mcp="location_forget",
+// )
+func ( handlers *Handlers ) forgetLocation( c fiber.Ctx , in *apidoc.None ) ( reply *okReply , err error ) {
+	handlers.Live.Forget( security.ScopeFrom( c ) , security.UserFrom( c ).ID )
+	handlers.zonesChanged( c )
+	reply = &okReply{ Ok: true }
+	return
+}
+
+type elevationRequest struct {
+	geo.Point
+}
+
+type elevationReply struct {
+	ElevationFt float64 `json:"elevation_ft"`
+}
+
+// lookUpElevation asks for a point rounded to about 1 km, so the service is
+// not told the place itself.
+//
+// @route("POST /api/elevation", summary="Look up the ground's height",
+//     tag="Flyovers", errors=(404,),
+//     description="Feet above sea level, for a zone's elevation_ft. Asks the service in flyover.elevation_url, for a point rounded to about 1 km.",
+//     mcp="elevation_lookup", read_only=True,
+// )
+func ( handlers *Handlers ) lookUpElevation( c fiber.Ctx , in *elevationRequest ) ( reply *elevationReply , err error ) {
+	address := handlers.cfg().Flyover.ElevationURL
+	if address == "" {
+		err = refuse( fiber.StatusNotFound , "looking up ground heights is switched off" )
+		return
+	}
+	if in.Point.Valid() == false {
+		err = refuse( fiber.StatusBadRequest , "lat must be -90 to 90 and lon -180 to 180" )
+		return
+	}
+	feet , look_err := flyover.Elevation( address , in.Point )
+	if look_err != nil {
+		err = refuse( fiber.StatusNotFound , "the ground height could not be looked up" )
+		return
+	}
+	reply = &elevationReply{ ElevationFt: feet }
+	return
+}

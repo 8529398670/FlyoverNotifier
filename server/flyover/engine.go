@@ -1,0 +1,266 @@
+package flyover
+
+import (
+	log "log"
+	math "math"
+	sync "sync"
+	time "time"
+
+	adsb "flyovernotifier/server/adsb"
+	config "flyovernotifier/server/config"
+	db "flyovernotifier/server/db"
+	geo "flyovernotifier/server/geo"
+	instances "flyovernotifier/server/instances"
+	models "flyovernotifier/server/models"
+)
+
+const (
+	// lookEvery is how often the zones are checked against the aircraft.
+	lookEvery = 5 * time.Second
+	// cooldown is how long an aircraft must have stopped counting for a zone
+	// before it can alert there again: a circling one alerts once.
+	cooldown = 15 * time.Minute
+	// agreeing is how many position reports in a row must predict the pass,
+	// unless it is closer than soon: one wild report should not wake anyone.
+	agreeing = 2
+	soon     = time.Minute
+	// fastestKt is what the questions to the sources allow for.
+	fastestKt = 600
+)
+
+// Alerter sends what the engine decided. It must not block: see server/push.
+type Alerter func( scope string , zone *models.Zone , alert *models.FlyoverAlert )
+
+// sighting is one aircraft at one zone.
+type sighting struct {
+	reports int
+	lastFix time.Time
+	// counted is when it last counted for the zone, alerted when it was told.
+	counted time.Time
+	alerted time.Time
+}
+
+type sightingKey struct {
+	zone string
+	hex  string
+}
+
+// Engine checks every zone against every aircraft, every few seconds.
+type Engine struct {
+	manager  *instances.Manager
+	settings *config.Holder
+	feed     *adsb.Feed
+	live     *Live
+	alert    Alerter
+	// Tell nudges open pages when there are new alerts (server/changes).
+	Tell func( scope string , topic string )
+
+	// Only look touches these, from one goroutine.
+	sightings map[ sightingKey ]*sighting
+	seeded    map[ string ]bool
+
+	stop chan struct{}
+	done sync.WaitGroup
+}
+
+func NewEngine( manager *instances.Manager , settings *config.Holder , feed *adsb.Feed , live *Live , alert Alerter ) ( engine *Engine ) {
+	engine = &Engine{
+		manager:   manager,
+		settings:  settings,
+		feed:      feed,
+		live:      live,
+		alert:     alert,
+		sightings: map[ sightingKey ]*sighting{},
+		seeded:    map[ string ]bool{},
+		stop:      make( chan struct{} ),
+	}
+	return
+}
+
+// Start begins looking, on its own goroutine for the same reason as the feed.
+func ( engine *Engine ) Start() {
+	engine.done.Add( 1 )
+	go func() {
+		defer engine.done.Done()
+		ticker := time.NewTicker( lookEvery )
+		defer ticker.Stop()
+		for {
+			engine.safely()
+			select {
+			case <-engine.stop:
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
+}
+
+func ( engine *Engine ) Close() {
+	close( engine.stop )
+	engine.done.Wait()
+}
+
+// safely keeps one bad look from ending all the ones after it.
+func ( engine *Engine ) safely() {
+	defer func() {
+		if failure := recover(); failure != nil { log.Printf( "[flyover] a look failed: %v" , failure ) }
+	}()
+	engine.look( time.Now() )
+}
+
+// WantedFor is what a zone asks for, and where it is. ok is false for a zone
+// that follows someone whose position is not known.
+func WantedFor( zone *models.Zone , spot Spot , has_spot bool ) ( wanted Wanted , ok bool ) {
+	wanted = Wanted{
+		ElevationFt:   zone.ElevationFt,
+		Overhead:      zone.Mode == models.ModeOverhead,
+		HeardAboveDb:  HeardAbove( zone.Sensitivity ),
+		MaxAltitudeFt: zone.MaxAltitudeFt,
+		Lead:          time.Duration( zone.LeadMinutes ) * time.Minute,
+	}
+	switch zone.Shape {
+	case models.ShapePolygon:
+		if len( zone.Points ) < 3 { return }
+		wanted.Shape = NewPolygon( zone.Points )
+	case models.ShapeFollow:
+		if has_spot == false { return }
+		if spot.HasElevation { wanted.ElevationFt = spot.ElevationFt }
+		wanted.Shape = NewCircle( spot.Point , zone.RadiusM )
+	default:
+		wanted.Shape = NewCircle( zone.Center , zone.RadiusM )
+	}
+	ok = true
+	return
+}
+
+// AreaFor is the circle of aircraft that could matter to a zone.
+func AreaFor( wanted Wanted ) ( area adsb.Area ) {
+	reach := ( wanted.Shape.ReachM + audibleMostM ) / geo.MetersPerNm + wanted.Lead.Hours() * fastestKt
+	area = adsb.Area{ Lat: wanted.Shape.Plane.Origin.Lat , Lon: wanted.Shape.Plane.Origin.Lon , RadiusNm: int( math.Min( math.Ceil( reach ) , adsb.MaxRadiusNm ) ) }
+	return
+}
+
+func ( engine *Engine ) look( now time.Time ) {
+	if engine.settings.Get().Flyover.Enabled == false {
+		engine.feed.Watch( nil )
+		return
+	}
+	aircraft := engine.feed.Aircraft()
+	areas := []adsb.Area{}
+	failures := engine.manager.EachScope( func( scope string , store *db.Store ) ( err error ) {
+		// The control database holds no zones.
+		if scope == instances.ControlScope { return }
+		found , err := engine.lookAt( scope , store , aircraft , now )
+		areas = append( areas , found... )
+		return
+	} )
+	for scope , failure := range failures { log.Printf( "[flyover] %s: %v" , scope , failure ) }
+	engine.feed.Watch( areas )
+	engine.forget( now )
+}
+
+// lookAt checks one instance's zones and answers the areas they need.
+func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft []adsb.Aircraft , now time.Time ) ( areas []adsb.Area , err error ) {
+	zones , err := models.ListZones( store , 0 )
+	if err != nil || len( zones ) == 0 { return }
+	users , err := models.ListUsers( store )
+	if err != nil { return }
+	active := map[ uint64 ]bool{}
+	for _ , user := range users { active[ user.ID ] = user.Disabled() == false }
+	if err = engine.seed( scope , store , now ); err != nil { return }
+	told := false
+	for _ , zone := range zones {
+		if zone.Enabled == false || active[ zone.UserID ] == false { continue }
+		spot , has_spot := engine.live.Get( scope , zone.UserID )
+		wanted , ok := WantedFor( zone , spot , has_spot )
+		if ok == false { continue }
+		areas = append( areas , AreaFor( wanted ) )
+		for index := range aircraft {
+			each := &aircraft[ index ]
+			if zone.Mode == models.ModeMilitary && each.Military == false { continue }
+			pass , found := Predict( each , wanted , now )
+			if found == false {
+				engine.missed( zone , each )
+				continue
+			}
+			if engine.due( zone , each , &pass , now ) == false { continue }
+			alert := newAlert( zone , each , &pass , now )
+			if save_err := models.SaveFlyoverAlert( store , alert ); save_err != nil {
+				err = save_err
+				return
+			}
+			engine.sightings[ sightingKey{ zone.ID , each.Hex } ].alerted = now
+			told = true
+			if alert.Quiet == false { engine.alert( scope , zone , alert ) }
+		}
+	}
+	if told && engine.Tell != nil { engine.Tell( scope , "flyover_alerts" ) }
+	return
+}
+
+// seed remembers the last few minutes' alerts once per scope, so a restart
+// does not repeat them.
+func ( engine *Engine ) seed( scope string , store *db.Store , now time.Time ) ( err error ) {
+	if engine.seeded[ scope ] { return }
+	alerts , err := models.ListFlyoverAlerts( store , 0 )
+	if err != nil { return }
+	for _ , alert := range alerts {
+		if now.Sub( alert.CreatedAt ) > cooldown { break }
+		key := sightingKey{ alert.ZoneID , alert.Hex }
+		if engine.sightings[ key ] == nil { engine.sightings[ key ] = &sighting{ counted: alert.CreatedAt , alerted: alert.CreatedAt } }
+	}
+	engine.seeded[ scope ] = true
+	return
+}
+
+// due is whether this is the moment to alert about a predicted pass.
+func ( engine *Engine ) due( zone *models.Zone , aircraft *adsb.Aircraft , pass *Pass , now time.Time ) ( result bool ) {
+	key := sightingKey{ zone.ID , aircraft.Hex }
+	seen := engine.sightings[ key ]
+	if seen == nil {
+		seen = &sighting{}
+		engine.sightings[ key ] = seen
+	}
+	if seen.alerted.IsZero() == false && now.Sub( seen.counted ) > cooldown { *seen = sighting{} }
+	if aircraft.SeenAt.After( seen.lastFix ) {
+		seen.lastFix = aircraft.SeenAt
+		seen.reports++
+	}
+	seen.counted = now
+	result = seen.alerted.IsZero() && ( seen.reports >= agreeing || pass.StartsIn < soon )
+	return
+}
+
+// missed starts the count of agreeing reports again.
+func ( engine *Engine ) missed( zone *models.Zone , aircraft *adsb.Aircraft ) {
+	if seen := engine.sightings[ sightingKey{ zone.ID , aircraft.Hex } ]; seen != nil { seen.reports = 0 }
+}
+
+func ( engine *Engine ) forget( now time.Time ) {
+	for key , seen := range engine.sightings {
+		if now.Sub( seen.counted ) > cooldown { delete( engine.sightings , key ) }
+	}
+}
+
+func newAlert( zone *models.Zone , aircraft *adsb.Aircraft , pass *Pass , now time.Time ) ( alert *models.FlyoverAlert ) {
+	alert = &models.FlyoverAlert{
+		UserID:       zone.UserID,
+		ZoneID:       zone.ID,
+		ZoneName:     zone.Name,
+		Hex:          aircraft.Hex,
+		Name:         aircraft.Name(),
+		Registration: aircraft.Registration,
+		Type:         aircraft.Type,
+		Description:  aircraft.Description,
+		Military:     aircraft.Military,
+		CreatedAt:    now.UTC(),
+		PassAt:       now.Add( pass.ClosestIn ).UTC(),
+		DistanceM:    math.Round( pass.DistanceM ),
+		AltitudeFt:   math.Round( pass.AltitudeFt ),
+		FromDeg:      math.Round( pass.FromDeg ),
+		LoudestDb:    math.Round( pass.LoudestDb ),
+		Overhead:     pass.Overhead(),
+		Quiet:        zone.Quiet( now ),
+	}
+	return
+}
