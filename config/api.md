@@ -4438,7 +4438,7 @@ Text, as `text/plain`.
 
 | Method | Path | Summary | Who may call |
 |---|---|---|---|
-| GET | [`/api/aircraft`](#get-apiaircraft) | Aircraft around your zones | browser session or API key, anyone signed in |
+| GET | [`/api/aircraft`](#get-apiaircraft) | Aircraft around you and your zones | browser session or API key, anyone signed in |
 | GET | [`/api/alerts`](#get-apialerts) | Your past alerts | browser session or API key, anyone signed in |
 | POST | [`/api/elevation`](#post-apielevation) | Look up the ground's height | browser session or API key, anyone signed in |
 | POST | [`/api/location`](#post-apilocation) | Say where you are | browser session or API key, anyone signed in |
@@ -4451,9 +4451,9 @@ Text, as `text/plain`.
 
 ### GET /api/aircraft
 
-Aircraft around your zones
+Aircraft around you and your zones
 
-Every aircraft near enough to reach one of your switched-on zones, nearest first, with the zones it is predicted to pass.
+Every aircraft near enough to reach one of your switched-on zones, or within 40 nautical miles of where you last said you are, nearest first. Each has its expected path, where that crosses your zones, and the zones it is predicted to pass. Only positions from your sources are used: see GET /api/sources.
 
 |  |  |
 |---|---|
@@ -5396,7 +5396,9 @@ Remove this browser
 |---|---|---|---|
 | GET | [`/api/admin/sources`](#get-apiadminsources) | The instance's keys for aircraft sources | browser session or API key, admins |
 | POST | [`/api/admin/sources/{name}/key`](#post-apiadminsourcesnamekey) | Set the instance's key for a source | browser session or API key, admins |
-| GET | [`/api/sources`](#get-apisources) | Your keys for aircraft sources | browser session or API key, anyone signed in |
+| GET | [`/api/sources`](#get-apisources) | Your aircraft sources | browser session or API key, anyone signed in |
+| POST | [`/api/sources/shared`](#post-apisourcesshared) | Choose whether you see shared positions | browser session or API key, anyone signed in |
+| POST | [`/api/sources/{name}/enabled`](#post-apisourcesnameenabled) | Choose whether a source is used for you | browser session or API key, anyone signed in |
 | POST | [`/api/sources/{name}/key`](#post-apisourcesnamekey) | Set your own key for a source | browser session or API key, anyone signed in |
 
 ### GET /api/admin/sources
@@ -5450,9 +5452,9 @@ Used for everyone in this instance who has no key of their own, in place of the 
 
 ### GET /api/sources
 
-Your keys for aircraft sources
+Your aircraft sources
 
-The aircraft sources that take a key, and whose is used for you: yours, else your instance's, else the server's. A key itself is never shown.
+Every aircraft source, whether you chose it, and whose key is used for you: yours, else your instance's, else the server's. A key itself is never shown.
 
 |  |  |
 |---|---|
@@ -5464,7 +5466,64 @@ The aircraft sources that take a key, and whose is used for you: yours, else you
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `shared` | boolean | yes |  | You also see positions from sources you did not choose, when they were asked for someone else on this server. |
 | `sources` | array of [`SourceKey`](#sourcekey) | yes |  |  |
+
+### POST /api/sources/shared
+
+Choose whether you see shared positions
+
+On, as it is at first, you also see positions from sources you did not choose, when they were asked for someone else on this server. Off, your map and your alerts use only the sources you chose.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`sources_set_shared`](mcp.md#sources_set_shared) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `enabled` | boolean | yes |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/sources/{name}/enabled
+
+Choose whether a source is used for you
+
+Any number can be chosen; the freshest position of each aircraft is used. This changes nothing for anyone else, and a source the server's owner switched off stays off. Refused when it would leave you with no source and no shared positions.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`sources_set_enabled`](mcp.md#sources_set_enabled) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `name` | path | string | yes |  | The source's name, as the list of sources gives it. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `enabled` | boolean | yes |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
 
 ### POST /api/sources/{name}/key
 
@@ -5558,6 +5617,7 @@ The shapes the routes above refer to by name.
 |---|---|---|---|---|
 | `age_seconds` | integer | yes |  |  |
 | `altitude_ft` | number or null | yes |  | Above sea level, or null when it reports none. |
+| `crossings` | array of [`PathCrossing`](#pathcrossing) | yes |  | Every place the path crosses the edge of one of your switched-on zones, whether or not it would alert. |
 | `description` | string | yes |  |  |
 | `hex` | string | yes |  |  |
 | `kind` | string | yes |  | What it probably sounds like, such as helicopter or airliner. |
@@ -5565,9 +5625,10 @@ The shapes the routes above refer to by name.
 | `lon` | number | yes |  |  |
 | `military` | boolean | yes |  |  |
 | `name` | string | yes |  | The callsign, else the registration, else the 24-bit address. |
+| `nearest` | [`PathNearest`](#pathnearest) or null | yes |  | Where the path comes closest to where you last said you are, when that is ahead of it and within 5 km. Null otherwise. |
 | `on_ground` | boolean | yes |  |  |
 | `passes` | array of [`FlyoverPass`](#flyoverpass) | yes |  | Your zones it is predicted to pass, within their warning times. |
-| `path` | array of object | yes |  | Where it is expected to go, every 10 seconds. Empty unless it has passes. |
+| `path` | array of object | yes |  | Where it is expected to go in the next 4 minutes, as the corners of a line. Empty when it is on the ground, or does not report enough to tell. |
 | `path[].lat` | number | yes |  |  |
 | `path[].lon` | number | yes |  |  |
 | `rate_fpm` | number | yes |  |  |
@@ -5941,6 +6002,28 @@ One of these:
 | `ok` | boolean | yes |  |  |
 | `reason` | string | no |  | Why it failed. |
 
+### PathCrossing
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `altitude_ft` | number | yes |  |  |
+| `entering` | boolean | yes |  | True going into the zone, false coming out. |
+| `in_seconds` | integer | yes |  |  |
+| `lat` | number | yes |  |  |
+| `lon` | number | yes |  |  |
+| `zone_id` | string | yes |  |  |
+| `zone_name` | string | yes |  |  |
+
+### PathNearest
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `altitude_ft` | number | yes |  |  |
+| `distance_m` | number | yes |  |  |
+| `in_seconds` | integer | yes |  |  |
+| `lat` | number | yes |  |  |
+| `lon` | number | yes |  |  |
+
 ### PortalAccount
 
 | Field | Type | Required | Limits | Description |
@@ -6059,6 +6142,7 @@ One of these:
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `chosen` | boolean | yes |  | You want this source asked about your places. Always true in the admin list. |
 | `daily` | integer | yes |  | The most requests in one UTC day with one key, or credits for a source that charges by size. 0 for no limit of ours. |
 | `enabled` | boolean | yes |  | False when the server's owner switched the source off for everyone. No key is used then. |
 | `key_from` | string | yes | one of `you`, `instance`, `server`, `none` | Whose key is used: yours, else your instance's, else the server's. |
@@ -6072,6 +6156,7 @@ One of these:
 | `needs_key` | boolean | yes |  | False when the source is asked without a key too, and a key only allows more. |
 | `reserve` | boolean | yes |  | Asked only when no other source has answered about a place for 30 seconds. |
 | `retry_at` | string (date-time) | no |  |  |
+| `takes_key` | boolean | yes |  | False when no key can be set for it. |
 | `used_today` | integer | yes |  | Counted for sources with a daily limit. |
 | `website` | string | yes |  |  |
 

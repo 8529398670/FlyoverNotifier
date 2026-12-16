@@ -78,6 +78,26 @@ func PersonHolder( scope string , user_id uint64 ) ( holder string ) {
 type Asker struct {
 	Areas []Area
 	Keys  map[ string ]Key
+	// Choice is the sources they want asked.
+	Choice Choice
+}
+
+// place is a wanted circle as someone with that Choice sees it: only the
+// sources they admit can answer for it.
+type place struct {
+	circle Area
+	seen   Choice
+}
+
+func placeOf( area Area , choice Choice ) ( result place ) {
+	result = place{ coarse( area ) , choice.Seen() }
+	return
+}
+
+// answeredBy is whether a source's answer about an area is one for the place.
+func ( wanted place ) answeredBy( source *Source , area Area ) ( result bool ) {
+	result = wanted.seen.Admits( source.Name ) && covers( area , wanted.circle )
+	return
 }
 
 // Status is how one source is doing with one key.
@@ -100,6 +120,7 @@ type lane struct {
 	Status
 	key      Key
 	areas    []Area
+	places   map[ place ]bool
 	wantedAt time.Time
 	busy     bool
 	nextAt   time.Time
@@ -110,6 +131,11 @@ type lane struct {
 	token      string
 	tokenFor   string
 	tokenUntil time.Time
+}
+
+type fixID struct {
+	hex    string
+	source string
 }
 
 // fix is an older report kept to measure the turn from.
@@ -126,14 +152,16 @@ type Feed struct {
 	client   *http.Client
 
 	lock sync.Mutex
-	// answered is when each wanted circle was last answered for, by any
-	// source with any key: what comes back is shared.
-	answered map[ Area ]time.Time
-	// reserved is when a reserve source was last asked about a circle, so two
+	// answered is when each wanted place was last answered for, by any source
+	// it admits, with any key.
+	answered map[ place ]time.Time
+	// reserved is when a reserve source was last asked about a place, so two
 	// of them never spend a request on the same one at once.
-	reserved map[ Area ]time.Time
-	aircraft map[ string ]*Aircraft
-	fixes    map[ string ]fix
+	reserved map[ place ]time.Time
+	// aircraft is by address and then by source, so that a person who wants
+	// only some of the sources is shown nothing from the others.
+	aircraft map[ string ]map[ string ]*Aircraft
+	fixes    map[ fixID ]fix
 	lanes    map[ laneID ]*lane
 
 	stop    context.CancelFunc
@@ -150,10 +178,10 @@ func New( control *db.Store , settings *config.Holder ) ( feed *Feed ) {
 			// A key goes out in a header: never follow it somewhere else.
 			CheckRedirect: func( *http.Request , []*http.Request ) error { return http.ErrUseLastResponse },
 		},
-		answered: map[ Area ]time.Time{},
-		reserved: map[ Area ]time.Time{},
-		aircraft: map[ string ]*Aircraft{},
-		fixes:    map[ string ]fix{},
+		answered: map[ place ]time.Time{},
+		reserved: map[ place ]time.Time{},
+		aircraft: map[ string ]map[ string ]*Aircraft{},
+		fixes:    map[ fixID ]fix{},
 		lanes:    map[ laneID ]*lane{},
 	}
 	for _ , source := range Sources { feed.lanes[ laneID{ source.Name , ServerHolder } ] = &lane{} }
@@ -191,16 +219,20 @@ func ( feed *Feed ) Watch( askers []Asker ) {
 	now := time.Now()
 	wanted := map[ laneID ][]Area{}
 	keys := map[ laneID ]Key{}
-	circles := map[ Area ]bool{}
+	places := map[ laneID ]map[ place ]bool{}
+	every := map[ place ]bool{}
 	for _ , asker := range askers {
-		for _ , area := range asker.Areas { circles[ coarse( area ) ] = true }
+		for _ , area := range asker.Areas { every[ placeOf( area , asker.Choice ) ] = true }
 		for _ , source := range Sources {
+			if asker.Choice.Wants( source.Name ) == false { continue }
 			id := laneID{ source.Name , ServerHolder }
 			if key , own := asker.Keys[ source.Name ]; own && source.TakesKey() {
 				id.holder = key.Holder
 				keys[ id ] = key
 			}
 			wanted[ id ] = append( wanted[ id ] , asker.Areas... )
+			if places[ id ] == nil { places[ id ] = map[ place ]bool{} }
+			for _ , area := range asker.Areas { places[ id ][ placeOf( area , asker.Choice ) ] = true }
 		}
 	}
 
@@ -217,41 +249,58 @@ func ( feed *Feed ) Watch( askers []Asker ) {
 			state = &lane{}
 			feed.lanes[ id ] = state
 		}
-		state.key , state.areas , state.wantedAt = keys[ id ] , plans[ id ] , now
+		state.key , state.areas , state.places , state.wantedAt = keys[ id ] , plans[ id ] , places[ id ] , now
 	}
 	for id , state := range feed.lanes {
 		if len( wanted[ id ] ) > 0 { continue }
-		state.areas = nil
+		state.areas , state.places = nil , nil
 		if id.holder != ServerHolder && now.Sub( state.wantedAt ) > laneKept { delete( feed.lanes , id ) }
 	}
 
-	answered := map[ Area ]time.Time{}
-	for circle := range circles {
-		when , known := feed.answered[ circle ]
+	answered := map[ place ]time.Time{}
+	for each := range every {
+		when , known := feed.answered[ each ]
 		// A new place gets its grace from now, so the main sources are tried
 		// before a reserve one is.
 		if known == false { when = now }
-		answered[ circle ] = when
+		answered[ each ] = when
 	}
-	for circle := range feed.reserved {
-		if circles[ circle ] == false { delete( feed.reserved , circle ) }
+	for each := range feed.reserved {
+		if every[ each ] == false { delete( feed.reserved , each ) }
 	}
 	feed.answered = answered
 }
 
-// Aircraft is everything known now. The values are copies.
-func ( feed *Feed ) Aircraft() ( list []Aircraft ) {
+// Aircraft is everything known now to someone with that Choice: the freshest
+// position of each aircraft from the sources they admit, with what only
+// another of those knows filled in. The values are copies.
+func ( feed *Feed ) Aircraft( choice Choice ) ( list []Aircraft ) {
 	feed.lock.Lock()
 	defer feed.lock.Unlock()
 	list = make( []Aircraft , 0 , len( feed.aircraft ) )
 	oldest := time.Now().Add( -keepFor )
-	for hex , aircraft := range feed.aircraft {
-		if aircraft.SeenAt.Before( oldest ) {
+	for hex , reports := range feed.aircraft {
+		for name , report := range reports {
+			if report.SeenAt.Before( oldest ) == false { continue }
+			delete( reports , name )
+			delete( feed.fixes , fixID{ hex , name } )
+		}
+		if len( reports ) == 0 {
 			delete( feed.aircraft , hex )
-			delete( feed.fixes , hex )
 			continue
 		}
-		list = append( list , *aircraft )
+		var freshest *Aircraft
+		for _ , source := range Sources {
+			report := reports[ source.Name ]
+			if report == nil || choice.Admits( source.Name ) == false { continue }
+			if freshest == nil || report.SeenAt.After( freshest.SeenAt ) { freshest = report }
+		}
+		if freshest == nil { continue }
+		merged := *freshest
+		for _ , source := range Sources {
+			if report := reports[ source.Name ]; report != nil && choice.Admits( source.Name ) { fill( &merged , report ) }
+		}
+		list = append( list , merged )
 	}
 	return
 }
@@ -283,13 +332,15 @@ func ( feed *Feed ) Forget( holder string , name string ) {
 	delete( feed.lanes , laneID{ name , holder } )
 }
 
-// Healthy is whether every place has been answered for lately.
-func ( feed *Feed ) Healthy() ( ok bool ) {
+// Healthy is whether all of one person's areas have been answered for lately,
+// by sources they admit.
+func ( feed *Feed ) Healthy( areas []Area , choice Choice ) ( ok bool ) {
 	feed.lock.Lock()
 	defer feed.lock.Unlock()
 	ok = true
-	for _ , when := range feed.answered {
-		if time.Since( when ) > 2 * reserveAfter { ok = false }
+	for _ , area := range areas {
+		when , known := feed.answered[ placeOf( area , choice ) ]
+		if known && time.Since( when ) > 2 * reserveAfter { ok = false }
 	}
 	return
 }
@@ -387,10 +438,10 @@ func ( feed *Feed ) nextLocked( source *Source , state *lane , now time.Time ) (
 	}
 	waited := reserveAfter
 	for _ , each := range state.areas {
-		for circle , when := range feed.answered {
-			if covers( each , circle ) == false { continue }
-			if now.Sub( feed.reserved[ circle ] ) < askTimeout + tick { continue }
-			if since := now.Sub( when ); since >= waited { area , due , waited = each , true , since }
+		for wanted := range state.places {
+			if wanted.answeredBy( source , each ) == false { continue }
+			if now.Sub( feed.reserved[ wanted ] ) < askTimeout + tick { continue }
+			if since := now.Sub( feed.answered[ wanted ] ); since >= waited { area , due , waited = each , true , since }
 		}
 	}
 	return
@@ -402,8 +453,8 @@ func ( feed *Feed ) begin( source *Source , state *lane , area Area , now time.T
 	state.busy = true
 	state.turn++
 	if source.Reserve {
-		for circle := range feed.answered {
-			if covers( area , circle ) { feed.reserved[ circle ] = now }
+		for wanted := range feed.answered {
+			if wanted.answeredBy( source , area ) { feed.reserved[ wanted ] = now }
 		}
 	}
 	state.nextAt = now.Add( source.gap( len( state.areas ) ) )
@@ -516,8 +567,8 @@ func exhausted( header http.Header ) ( wait time.Duration ) {
 	return
 }
 
-// take merges an answer in: the freshest position of each aircraft wins,
-// whichever source it came from, and what only one source knows is kept.
+// take merges an answer in with what the same source said before: the freshest
+// position of each aircraft wins, and what an answer leaves out is kept.
 func ( feed *Feed ) take( source *Source , state *lane , area Area , list []*Aircraft , now time.Time , wait time.Duration ) {
 	feed.lock.Lock()
 	defer feed.lock.Unlock()
@@ -528,18 +579,19 @@ func ( feed *Feed ) take( source *Source , state *lane , area Area , list []*Air
 		state.nextAt = now.Add( min( wait , waitMax ) )
 		state.RetryAt = state.nextAt
 	}
-	for circle := range feed.answered {
-		if covers( area , circle ) { feed.answered[ circle ] = now }
+	for wanted := range feed.answered {
+		if wanted.answeredBy( source , area ) { feed.answered[ wanted ] = now }
 	}
 	for _ , fresh := range list {
-		known := feed.aircraft[ fresh.Hex ]
+		if feed.aircraft[ fresh.Hex ] == nil { feed.aircraft[ fresh.Hex ] = map[ string ]*Aircraft{} }
+		known := feed.aircraft[ fresh.Hex ][ source.Name ]
 		if known != nil && fresh.SeenAt.After( known.SeenAt ) == false {
 			fill( known , fresh )
 			continue
 		}
 		if known != nil { fill( fresh , known ) }
 		feed.measureTurn( fresh , known )
-		feed.aircraft[ fresh.Hex ] = fresh
+		feed.aircraft[ fresh.Hex ][ source.Name ] = fresh
 	}
 }
 
@@ -553,14 +605,15 @@ func fill( to *Aircraft , from *Aircraft ) {
 	to.Military = to.Military || from.Military
 }
 
-// measureTurn works out how fast the track is changing. The older report is
-// kept until it is far enough back to measure from.
+// measureTurn works out how fast the track is changing, between reports from
+// one source. The older report is kept until it is far enough back to measure from.
 func ( feed *Feed ) measureTurn( fresh *Aircraft , known *Aircraft ) {
 	if fresh.HasVector == false { return }
-	old , has := feed.fixes[ fresh.Hex ]
+	id := fixID{ fresh.Hex , fresh.Source }
+	old , has := feed.fixes[ id ]
 	gap := fresh.SeenAt.Sub( old.at )
 	if has == false || gap > turnMaxGap {
-		feed.fixes[ fresh.Hex ] = fix{ track: fresh.TrackDeg , at: fresh.SeenAt }
+		feed.fixes[ id ] = fix{ track: fresh.TrackDeg , at: fresh.SeenAt }
 		return
 	}
 	if gap < turnMinGap {
@@ -569,5 +622,5 @@ func ( feed *Feed ) measureTurn( fresh *Aircraft , known *Aircraft ) {
 	}
 	rate := geo.Turn( old.track , fresh.TrackDeg ) / gap.Seconds()
 	if math.Abs( rate ) <= turnMaxDps { fresh.TurnDps = rate }
-	feed.fixes[ fresh.Hex ] = fix{ track: fresh.TrackDeg , at: fresh.SeenAt }
+	feed.fixes[ id ] = fix{ track: fresh.TrackDeg , at: fresh.SeenAt }
 }

@@ -72,7 +72,7 @@
           <a class="nav-link" href="/map" data-nav="map"><i class="bi bi-map" aria-hidden="true"></i><span data-i18n="nav.map"></span></a>
           <a class="nav-link" href="/alerts" data-nav="alerts"><i class="bi bi-airplane" aria-hidden="true"></i><span data-i18n="nav.alerts"></span></a>
           <a class="nav-link" href="/notifications" data-nav="notifications"><i class="bi bi-bell" aria-hidden="true"></i><span data-i18n="nav.notifications"></span></a>
-          <a class="nav-link" href="/source-keys" data-nav="source-keys"><i class="bi bi-key" aria-hidden="true"></i><span data-i18n="nav.source_keys"></span></a>
+          <a class="nav-link" href="/source-keys" data-nav="source-keys"><i class="bi bi-broadcast-pin" aria-hidden="true"></i><span data-i18n="nav.source_keys"></span></a>
           <a class="nav-link" href="/appearance" data-nav="appearance" data-write><i class="bi bi-palette" aria-hidden="true"></i><span data-i18n="nav.appearance"></span></a>
           <a class="nav-link" href="/shortcuts" data-nav="shortcuts" data-write><i class="bi bi-keyboard" aria-hidden="true"></i><span data-i18n="nav.shortcuts"></span></a>
           <a class="nav-link" href="/files" data-nav="files"><i class="bi bi-folder" aria-hidden="true"></i><span data-i18n="nav.files"></span></a>
@@ -712,6 +712,7 @@
                 <div class="card-body d-flex flex-column gap-2">
                   <div class="d-flex flex-wrap align-items-center gap-2">
                     <span id="map-status" class="small text-body-secondary me-auto" role="status"></span>
+                    <button id="map-paths" type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="true"><i class="bi bi-bezier2 me-1" aria-hidden="true"></i><span data-i18n="map.paths_button"></span></button>
                     <button id="map-fit" type="button" class="btn btn-sm btn-outline-secondary"><i class="bi bi-bounding-box me-1" aria-hidden="true"></i><span data-i18n="map.fit_button"></span></button>
                     <button id="follow-start" type="button" class="btn btn-sm btn-outline-primary" data-write><i class="bi bi-crosshair me-1" aria-hidden="true"></i><span data-i18n="map.follow_start"></span></button>
                     <button id="follow-stop" type="button" class="btn btn-sm btn-primary" data-write hidden><i class="bi bi-crosshair me-1" aria-hidden="true"></i><span data-i18n="map.follow_stop"></span></button>
@@ -936,8 +937,8 @@
           </section>
         </section>
 
-        <!-- Everyone's own keys for aircraft sources, and the instance's for its
-             admins; see js/source_keys.js. -->
+        <!-- Everyone's choice of aircraft sources and own keys for them, and the
+             instance's keys for its admins; see js/source_keys.js. -->
         <section class="view view-wide" data-view="source-keys" data-path="/source-keys" id="source-keys-panel" hidden>
           <h2 class="view-title" data-i18n="source_keys.heading"></h2>
           <p class="view-description" data-i18n="source_keys.description"></p>
@@ -945,10 +946,16 @@
             <div class="card-body">
               <h3 class="card-title" data-i18n="source_keys.my_heading"></h3>
               <p class="card-text" data-i18n="source_keys.my_intro"></p>
+              <div class="form-check form-switch">
+                <input id="my-sources-shared" class="form-check-input" type="checkbox" role="switch" aria-describedby="my-sources-shared-help" />
+                <label for="my-sources-shared" class="form-check-label" data-i18n="source_keys.shared_switch"></label>
+              </div>
+              <div id="my-sources-shared-help" class="form-text mb-3" data-i18n="source_keys.shared_switch_help"></div>
               <div class="table-responsive">
                 <table id="my-source-keys-table" class="table table-hover align-middle mb-0">
                   <thead>
                     <tr>
+                      <th scope="col" data-i18n="source_keys.table_chosen"></th>
                       <th scope="col" data-i18n="source_keys.table_name"></th>
                       <th scope="col" data-i18n="source_keys.table_used"></th>
                       <th scope="col" data-i18n="source_keys.table_status"></th>

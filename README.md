@@ -43,6 +43,19 @@ over https.
 location** is on. The position is kept in memory only, and forgotten after 10
 minutes. An API key can send it too: `POST /api/location`.
 
+## The map
+
+Aircraft show near your zones, and within 40 nautical miles of you while
+**Follow my location** is on, with or without a zone.
+
+- Each moving aircraft has a line for where it is expected to go in the next 4
+  minutes. **All paths** switches between every line and only those on their
+  way to a zone, which are red.
+- A dot marks each place a line crosses a zone's edge: filled going in, hollow
+  coming out. Every crossing is marked, even one that would not alert, such as
+  an aircraft above the zone's height limit.
+- A blue ring marks where an aircraft comes nearest to you, within 5 km.
+
 ## Alerts
 
 - **This device**: turn it on under Notifications. On an iPhone or iPad, add
@@ -67,16 +80,23 @@ An aircraft alerts once per zone, and again only after 15 minutes away.
 An OpenSky key is the client id and secret from its account page, entered as
 `id:secret`.
 
+**Aircraft sources** is also a screen of your own, where you tick the ones you
+want, as many as you like. The newest position of each aircraft is used. With
+**Use shared positions** on, as it is at first, you also see what other sources
+found for someone else on the server. With it off, your map and your alerts use
+only the sources you ticked. A reserve source on its own updates about every 30
+seconds, and can run out of its day's requests within hours.
+
 Keys can be set at three levels, and the nearest one is used:
 
-1. **Your own**, under **Source keys**. Used only for your zones.
+1. **Your own**, under **Aircraft sources**. Used only for your zones.
 2. **Your instance's**, set there by its admin for everyone in it.
 3. **The server's**, set by the owner under **Aircraft sources**.
 
 Each key has its own daily limit and its own errors. A key that fails is shown
 as failing; the next level is used only once it is removed. Positions are shared
-between everyone on the server, whichever key they came from. Switching a
-source off under Aircraft sources stops it for every key.
+between everyone on the server who has not turned that off, whichever key they
+came from. The owner switching a source off stops it for every key.
 
 Reserve sources are asked only when no main source has answered for 30 seconds.
 These services are for personal, non-commercial use and ask for credit, which
@@ -84,7 +104,8 @@ the map shows. Map data is from
 [OpenStreetMap](https://www.openstreetmap.org/copyright).
 
 What leaves the server: the middle of each area, rounded to about 5 km, goes to
-the sources. A zone's middle, rounded to about 1 km, goes to Open-Meteo for the
+the sources: around your zones, and around you while your location is followed. A
+zone's middle, rounded to about 1 km, goes to Open-Meteo for the
 ground height (`flyover.elevation_url`, empty to switch it off). The map's
 tiles are loaded by the browser from OpenStreetMap.
 

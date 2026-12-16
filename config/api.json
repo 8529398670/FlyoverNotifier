@@ -305,6 +305,13 @@
               "null"
             ]
           },
+          "crossings": {
+            "description": "Every place the path crosses the edge of one of your switched-on zones, whether or not it would alert.",
+            "items": {
+              "$ref": "#/components/schemas/PathCrossing"
+            },
+            "type": "array"
+          },
           "description": {
             "type": "string"
           },
@@ -328,6 +335,17 @@
             "description": "The callsign, else the registration, else the 24-bit address.",
             "type": "string"
           },
+          "nearest": {
+            "description": "Where the path comes closest to where you last said you are, when that is ahead of it and within 5 km. Null otherwise.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PathNearest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "on_ground": {
             "type": "boolean"
           },
@@ -339,7 +357,7 @@
             "type": "array"
           },
           "path": {
-            "description": "Where it is expected to go, every 10 seconds. Empty unless it has passes.",
+            "description": "Where it is expected to go in the next 4 minutes, as the corners of a line. Empty when it is on the ground, or does not report enough to tell.",
             "items": {
               "properties": {
                 "lat": {
@@ -379,6 +397,7 @@
         "required": [
           "age_seconds",
           "altitude_ft",
+          "crossings",
           "description",
           "hex",
           "kind",
@@ -386,6 +405,7 @@
           "lon",
           "military",
           "name",
+          "nearest",
           "on_ground",
           "passes",
           "path",
@@ -1783,6 +1803,69 @@
         ],
         "type": "object"
       },
+      "PathCrossing": {
+        "properties": {
+          "altitude_ft": {
+            "type": "number"
+          },
+          "entering": {
+            "description": "True going into the zone, false coming out.",
+            "type": "boolean"
+          },
+          "in_seconds": {
+            "type": "integer"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lon": {
+            "type": "number"
+          },
+          "zone_id": {
+            "type": "string"
+          },
+          "zone_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "altitude_ft",
+          "entering",
+          "in_seconds",
+          "lat",
+          "lon",
+          "zone_id",
+          "zone_name"
+        ],
+        "type": "object"
+      },
+      "PathNearest": {
+        "properties": {
+          "altitude_ft": {
+            "type": "number"
+          },
+          "distance_m": {
+            "type": "number"
+          },
+          "in_seconds": {
+            "type": "integer"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lon": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "altitude_ft",
+          "distance_m",
+          "in_seconds",
+          "lat",
+          "lon"
+        ],
+        "type": "object"
+      },
       "PortalAccount": {
         "properties": {
           "display_name": {
@@ -2182,6 +2265,10 @@
       },
       "SourceKey": {
         "properties": {
+          "chosen": {
+            "description": "You want this source asked about your places. Always true in the admin list.",
+            "type": "boolean"
+          },
           "daily": {
             "description": "The most requests in one UTC day with one key, or credits for a source that charges by size. 0 for no limit of ours.",
             "type": "integer"
@@ -2237,6 +2324,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "takes_key": {
+            "description": "False when no key can be set for it.",
+            "type": "boolean"
+          },
           "used_today": {
             "description": "Counted for sources with a daily limit.",
             "type": "integer"
@@ -2246,6 +2337,7 @@
           }
         },
         "required": [
+          "chosen",
           "daily",
           "enabled",
           "key_from",
@@ -2256,6 +2348,7 @@
           "name",
           "needs_key",
           "reserve",
+          "takes_key",
           "used_today",
           "website"
         ],
@@ -9570,7 +9663,7 @@
     },
     "/api/aircraft": {
       "get": {
-        "description": "Every aircraft near enough to reach one of your switched-on zones, nearest first, with the zones it is predicted to pass.",
+        "description": "Every aircraft near enough to reach one of your switched-on zones, or within 40 nautical miles of where you last said you are, nearest first. Each has its expected path, where that crosses your zones, and the zones it is predicted to pass. Only positions from your sources are used: see GET /api/sources.",
         "operationId": "get_api_aircraft",
         "responses": {
           "200": {
@@ -9625,7 +9718,7 @@
             "apiKey": []
           }
         ],
-        "summary": "Aircraft around your zones",
+        "summary": "Aircraft around you and your zones",
         "tags": [
           "Flyovers"
         ]
@@ -19072,7 +19165,7 @@
     },
     "/api/sources": {
       "get": {
-        "description": "The aircraft sources that take a key, and whose is used for you: yours, else your instance's, else the server's. A key itself is never shown.",
+        "description": "Every aircraft source, whether you chose it, and whose key is used for you: yours, else your instance's, else the server's. A key itself is never shown.",
         "operationId": "get_api_sources",
         "responses": {
           "200": {
@@ -19080,6 +19173,10 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "shared": {
+                      "description": "You also see positions from sources you did not choose, when they were asked for someone else on this server.",
+                      "type": "boolean"
+                    },
                     "sources": {
                       "items": {
                         "$ref": "#/components/schemas/SourceKey"
@@ -19088,6 +19185,7 @@
                     }
                   },
                   "required": [
+                    "shared",
                     "sources"
                   ],
                   "type": "object"
@@ -19117,7 +19215,176 @@
             "apiKey": []
           }
         ],
-        "summary": "Your keys for aircraft sources",
+        "summary": "Your aircraft sources",
+        "tags": [
+          "Sources"
+        ]
+      }
+    },
+    "/api/sources/shared": {
+      "post": {
+        "description": "On, as it is at first, you also see positions from sources you did not choose, when they were asked for someone else on this server. Off, your map and your alerts use only the sources you chose.",
+        "operationId": "post_api_sources_shared",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Choose whether you see shared positions",
+        "tags": [
+          "Sources"
+        ]
+      }
+    },
+    "/api/sources/{name}/enabled": {
+      "post": {
+        "description": "Any number can be chosen; the freshest position of each aircraft is used. This changes nothing for anyone else, and a source the server's owner switched off stays off. Refused when it would leave you with no source and no shared positions.",
+        "operationId": "post_api_sources_name_enabled",
+        "parameters": [
+          {
+            "description": "The source's name, as the list of sources gives it.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Choose whether a source is used for you",
         "tags": [
           "Sources"
         ]

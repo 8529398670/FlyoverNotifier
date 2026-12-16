@@ -593,6 +593,7 @@ html { scrollbar-gutter: stable; overflow-anchor: auto; }
 .aircraft-icon.is-military { color: #4a6b1f; }
 .aircraft-icon svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .aircraft-icon path { fill: currentColor; stroke: #ffffff; stroke-width: 1.5; }
+.flyover-map .leaflet-tooltip { background: var(--app-surface); color: var(--app-text); }
 .zone-corner { border: 2px solid #ffffff; border-radius: var(--app-radius-pill); background: #1f5fd6; box-shadow: var(--app-shadow-sm); cursor: grab; }
 .here-dot { border: 3px solid #ffffff; border-radius: var(--app-radius-pill); background: #1f5fd6; box-shadow: var(--app-shadow); }
 

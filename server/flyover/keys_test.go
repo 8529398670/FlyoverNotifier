@@ -41,7 +41,7 @@ func TestTheKeysAPersonsZonesAreAskedWith( t *testing.T ) {
 
 	settings := config.NewStaticHolder( cfg )
 	engine := NewEngine( manager , settings , adsb.New( manager.Control() , settings ) , NewLive() , nil )
-	askers , err := engine.lookAt( instance.IID , store , nil , time.Now() )
+	askers , err := engine.lookAt( instance.IID , store , func( adsb.Choice ) []adsb.Aircraft { return nil } , time.Now() )
 	if err != nil || len( askers ) != 2 { t.Fatalf( "%d askers, %v" , len( askers ) , err ) }
 	used := map[ string ]bool{}
 	for _ , asker := range askers {

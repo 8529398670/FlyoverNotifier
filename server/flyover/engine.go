@@ -26,6 +26,8 @@ const (
 	soon     = time.Minute
 	// fastestKt is what the questions to the sources allow for.
 	fastestKt = 600
+	// aroundNm is how far around a person aircraft are shown.
+	aroundNm = 40
 )
 
 // Alerter sends what the engine decided. It must not block: see server/push.
@@ -140,12 +142,33 @@ func AreaFor( wanted Wanted ) ( area adsb.Area ) {
 	return
 }
 
+// AroundArea is the circle of aircraft shown to a person around where they are.
+func AroundArea( spot Spot ) ( area adsb.Area ) {
+	area = adsb.Area{ Lat: spot.Lat , Lon: spot.Lon , RadiusNm: aroundNm }
+	return
+}
+
+// ChoiceOf is the aircraft sources a person wants.
+func ChoiceOf( prefs *models.FlyoverPrefs ) ( choice adsb.Choice ) {
+	choice = adsb.NewChoice( prefs.SourcesOff , prefs.OwnSourcesOnly )
+	return
+}
+
 func ( engine *Engine ) look( now time.Time ) {
 	if engine.settings.Get().Flyover.Enabled == false {
 		engine.feed.Watch( nil )
 		return
 	}
-	aircraft := engine.feed.Aircraft()
+	// Merged once for everyone who sees the same sources.
+	merged := map[ adsb.Choice ][]adsb.Aircraft{}
+	aircraft := func( choice adsb.Choice ) ( list []adsb.Aircraft ) {
+		list , known := merged[ choice.Seen() ]
+		if known == false {
+			list = engine.feed.Aircraft( choice )
+			merged[ choice.Seen() ] = list
+		}
+		return
+	}
 	askers := []adsb.Asker{}
 	failures := engine.manager.EachScope( func( scope string , store *db.Store ) ( err error ) {
 		// The control database holds no zones.
@@ -160,9 +183,11 @@ func ( engine *Engine ) look( now time.Time ) {
 }
 
 // lookAt checks one instance's zones and answers what its people need asked.
-func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft []adsb.Aircraft , now time.Time ) ( askers []adsb.Asker , err error ) {
+func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( adsb.Choice ) []adsb.Aircraft , now time.Time ) ( askers []adsb.Asker , err error ) {
 	zones , err := models.ListZones( store , 0 )
-	if err != nil || len( zones ) == 0 { return }
+	if err != nil { return }
+	located := engine.live.People( scope )
+	if len( zones ) == 0 && len( located ) == 0 { return }
 	users , err := models.ListUsers( store )
 	if err != nil { return }
 	active := map[ uint64 ]bool{}
@@ -171,6 +196,21 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft []adsb
 	records , err := models.SourcesWithKeys( store )
 	if err != nil { return }
 	areas := map[ uint64 ][]adsb.Area{}
+	choices := map[ uint64 ]adsb.Choice{}
+	choiceOf := func( user_id uint64 ) ( choice adsb.Choice , choice_err error ) {
+		choice , known := choices[ user_id ]
+		if known { return }
+		prefs , choice_err := models.GetFlyoverPrefs( store , user_id )
+		if choice_err != nil { return }
+		choice = ChoiceOf( prefs )
+		choices[ user_id ] = choice
+		return
+	}
+	for _ , user_id := range located {
+		spot , fresh := engine.live.Get( scope , user_id )
+		if fresh == false || active[ user_id ] == false { continue }
+		areas[ user_id ] = append( areas[ user_id ] , AroundArea( spot ) )
+	}
 	told := false
 	for _ , zone := range zones {
 		if zone.Enabled == false || active[ zone.UserID ] == false { continue }
@@ -178,8 +218,14 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft []adsb
 		wanted , ok := WantedFor( zone , spot , has_spot )
 		if ok == false { continue }
 		areas[ zone.UserID ] = append( areas[ zone.UserID ] , AreaFor( wanted ) )
-		for index := range aircraft {
-			each := &aircraft[ index ]
+		choice , choice_err := choiceOf( zone.UserID )
+		if choice_err != nil {
+			err = choice_err
+			return
+		}
+		seen := aircraft( choice )
+		for index := range seen {
+			each := &seen[ index ]
 			if zone.Mode == models.ModeMilitary && each.Military == false { continue }
 			pass , found := Predict( each , wanted , now )
 			if found == false {
@@ -198,7 +244,12 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft []adsb
 		}
 	}
 	for user_id , wanted := range areas {
-		askers = append( askers , adsb.Asker{ Areas: wanted , Keys: engine.keysFor( scope , store , records , user_id ) } )
+		choice , choice_err := choiceOf( user_id )
+		if choice_err != nil {
+			err = choice_err
+			return
+		}
+		askers = append( askers , adsb.Asker{ Areas: wanted , Choice: choice , Keys: engine.keysFor( scope , store , records , user_id ) } )
 	}
 	if told && engine.Tell != nil { engine.Tell( scope , "flyover_alerts" ) }
 	return

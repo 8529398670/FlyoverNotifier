@@ -1,6 +1,6 @@
-// The Source keys screen: a person's own keys for the aircraft sources that take
-// one, and, for an instance's admins, the keys everyone in it shares. Yours is
-// used first, then the instance's, then the server's (js/sources.js). A saved
+// A person's Aircraft sources screen: which sources they use, their own keys for
+// the ones that take one, and, for an instance's admins, the keys everyone in it
+// shares. Your key is used first, then the instance's, then the server's (js/sources.js). A saved
 // key is never shown again.
 const SourceKeys = {
   cards: [],
@@ -13,6 +13,9 @@ const SourceKeys = {
       Dom.show( Dom.get( "shared-source-keys-panel" ) , true );
       this.add( "shared-source-keys" , "/api/admin/sources" );
     }
+    const shared = Dom.get( "my-sources-shared" );
+    shared.disabled = !this.canWrite;
+    shared.addEventListener( "change" , () => this.choose( "/api/sources/shared" , shared.checked , I18n.get( "source_keys.shared_switch" ) , shared.id ) );
     window.addEventListener( "nav" , ( event ) => {
       if ( event.detail.screen === "source-keys" ) this.refresh().catch( ( error ) => App.showError( error.message ) );
     } );
@@ -27,6 +30,33 @@ const SourceKeys = {
       if ( await this.save( card , card.source , Dom.get( id + "-input" ).value.trim() ) ) this.close( card );
     } );
     Dom.get( id + "-cancel" ).addEventListener( "click" , () => this.close( card ) );
+  },
+
+  // Switches a source, or shared positions, on or off for this person.
+  async choose( path , enabled , label , id ) {
+    const set = async ( value ) => {
+      await Api.post( path , { enabled: value } );
+      await this.refresh();
+      FlyoverMap.poll();
+    };
+    try {
+      await Undo.run( { label , do: () => set( enabled ) , undo: () => set( !enabled ) } );
+    } catch ( error ) {
+      App.showError( error.message );
+      // Back to what is saved.
+      await this.refresh();
+    }
+    // The rows were made again, so the keyboard is put back where it was.
+    if ( Dom.get( id ) ) Dom.get( id ).focus();
+  },
+
+  tick( source ) {
+    const id = "my-source-" + source.name;
+    const box = Dom.el( "input" , { class: "form-check-input" , attrs: { id , type: "checkbox" , "aria-label": I18n.get( "source_keys.choose" ).replace( "{name}" , source.label ) } } );
+    box.checked = source.chosen;
+    box.disabled = !this.canWrite;
+    box.addEventListener( "change" , () => this.choose( "/api/sources/" + source.name + "/enabled" , box.checked , source.label , id ) );
+    return Dom.el( "td" , { children: [ box ] } );
   },
 
   open( card , source ) {
@@ -71,7 +101,14 @@ const SourceKeys = {
       line( I18n.get( "source_keys.off_by_owner" ) );
       return cell;
     }
-    if ( !source.key_set ) return cell;
+    if ( source.chosen && source.needs_key && source.key_from === "none" ) {
+      badge( "no_key" , "warning" );
+      return cell;
+    }
+    if ( !source.key_set ) {
+      if ( source.reserve ) badge( "reserve" , "info" );
+      return cell;
+    }
     if ( source.last_error ) {
       badge( "failed" , "danger" );
       line( source.last_error );
@@ -85,16 +122,17 @@ const SourceKeys = {
 
   row( card , source ) {
     const button = ( key , look , click ) => Dom.el( "button" , { class: "btn btn-sm " + look , text: I18n.get( "sources." + key ) , attrs: { type: "button" } , on: { click } } );
-    const actions = this.canWrite ? [ Dom.rowActions( source.label , [
+    const actions = this.canWrite && source.takes_key ? [ Dom.rowActions( source.label , [
       button( source.key_set ? "key_change" : "key_add" , "btn-outline-primary" , () => this.open( card , source ) ),
       source.key_set ? button( "key_remove" , "btn-outline-danger" , () => this.remove( card , source ) ) : null,
     ] , 2 ) ] : [];
     return Dom.el( "tr" , { attrs: { "data-key": card.id + "-" + source.name } , children: [
+      card.id === "my-source-keys" ? this.tick( source ) : null,
       Dom.el( "td" , { children: [ Dom.el( "a" , { text: source.label , attrs: { href: source.website , target: "_blank" , rel: "noopener" } } ) ] } ),
       Dom.el( "td" , { text: I18n.get( "source_keys.from_" + ( source.key_from === "none" && !source.needs_key ? "optional" : source.key_from ) ) } ),
       this.status( source ),
       Dom.el( "td" , { children: actions } ),
-    ] } );
+    ].filter( Boolean ) } );
   },
 
   async refresh() {
@@ -102,6 +140,7 @@ const SourceKeys = {
       const payload = await Api.request( card.path );
       Dom.swap( Dom.get( card.id + "-table" ).querySelector( "tbody" ) , ...payload.sources.map( ( source ) => this.row( card , source ) ) );
       Pager.label( card.id + "-table" );
+      if ( payload.shared !== undefined ) Dom.get( "my-sources-shared" ).checked = payload.shared;
     } ) );
   },
 };

@@ -13,6 +13,13 @@ const FlyoverMap = {
   timer: null,
   asking: false,
   hereMarker: null,
+  // Paths for every aircraft, or only for those on their way to a zone.
+  allPaths: true,
+  pathsKey: "map-all-paths",
+  // The last answer, to draw again when that changes.
+  payload: null,
+  // The mark whose tooltip is open: marks are made again with each answer.
+  openMark: "",
 
   async init( me ) {
     Dom.show( Dom.get( "map-panel" ) , true );
@@ -32,6 +39,14 @@ const FlyoverMap = {
     this.zoneLayer = L.layerGroup().addTo( this.map );
     this.pathLayer = L.layerGroup().addTo( this.map );
     Dom.get( "map-fit" ).addEventListener( "click" , () => this.fit() );
+    this.allPaths = window.localStorage.getItem( this.pathsKey ) !== "off";
+    this.paintPaths();
+    Dom.get( "map-paths" ).addEventListener( "click" , () => {
+      this.allPaths = !this.allPaths;
+      window.localStorage.setItem( this.pathsKey , this.allPaths ? "on" : "off" );
+      this.paintPaths();
+      if ( this.payload ) this.draw( this.payload );
+    } );
 
     // Leaflet measures its box once, and a hidden screen has no size.
     window.addEventListener( "nav" , ( event ) => {
@@ -40,6 +55,12 @@ const FlyoverMap = {
     document.addEventListener( "visibilitychange" , () => this.poll() );
     await Zones.init( me );
     Follow.init( me );
+  },
+
+  paintPaths() {
+    const button = Dom.get( "map-paths" );
+    button.setAttribute( "aria-pressed" , String( this.allPaths ) );
+    button.classList.toggle( "active" , this.allPaths );
   },
 
   showing() {
@@ -109,7 +130,11 @@ const FlyoverMap = {
 
   draw( payload ) {
     const seen = {};
+    this.payload = payload;
+    // Clearing closes the open tooltip, which would forget which it was.
+    const open = this.openMark;
     this.pathLayer.clearLayers();
+    this.openMark = open;
     payload.aircraft.forEach( ( aircraft ) => {
       seen[ aircraft.hex ] = true;
       this.drawAircraft( aircraft );
@@ -125,7 +150,9 @@ const FlyoverMap = {
 
   drawStatus( payload ) {
     let key = "map.status_count";
-    if ( Zones.rows.length === 0 ) key = "map.status_none";
+    // Following a person shows what is around them, whatever their zones.
+    if ( Zones.position ) key = payload.working ? key : "map.status_down";
+    else if ( Zones.rows.length === 0 ) key = "map.status_none";
     else if ( !Zones.rows.some( ( zone ) => zone.enabled ) ) key = "map.status_paused";
     else if ( !payload.working ) key = "map.status_down";
     Dom.text( Dom.get( "map-status" ) , I18n.get( key ).replace( "{count}" , String( payload.aircraft.length ) ) );
@@ -158,9 +185,41 @@ const FlyoverMap = {
     element.classList.toggle( "is-military" , aircraft.military && !coming );
     element.querySelector( "svg" ).style.transform = "rotate(" + aircraft.track_deg + "deg)";
     if ( marker.isPopupOpen() ) marker.getPopup().update();
-    if ( coming ) {
-      L.polyline( aircraft.path.map( ( point ) => [ point.lat , point.lon ] ) , { color: "#c62828" , weight: 2 , dashArray: "6 6" , interactive: false } ).addTo( this.pathLayer );
-    }
+    if ( coming || this.allPaths ) this.drawPath( aircraft , coming );
+  },
+
+  drawPath( aircraft , coming ) {
+    if ( aircraft.path.length === 0 ) return;
+    const style = coming ? { color: "#c62828" , weight: 2 , dashArray: "6 6" } : { color: "#37474f" , weight: 2 , opacity: 0.6 };
+    L.polyline( aircraft.path.map( ( point ) => [ point.lat , point.lon ] ) , Object.assign( { interactive: false } , style ) ).addTo( this.pathLayer );
+    const color = coming ? "#c62828" : "#37474f";
+    aircraft.crossings.forEach( ( crossing , index ) => {
+      this.drawMark( aircraft.hex + "-" + index , crossing , [ aircraft.name , this.crossingLine( crossing ) ] , { radius: 5 , color , weight: 2 , fillColor: crossing.entering ? color : "#ffffff" , fillOpacity: 1 } );
+    } );
+    if ( aircraft.nearest ) this.drawMark( aircraft.hex + "-nearest" , aircraft.nearest , [ aircraft.name , this.nearestLine( aircraft.nearest ) ] , { radius: 7 , color: "#1f5fd6" , weight: 2 , fillOpacity: 0 } );
+  },
+
+  drawMark( key , point , lines , style ) {
+    const mark = L.circleMarker( [ point.lat , point.lon ] , style );
+    mark.bindTooltip( Dom.el( "div" , { children: lines.map( ( line ) => Dom.el( "div" , { text: line } ) ) } ) );
+    mark.addTo( this.pathLayer );
+    if ( this.openMark === key ) mark.openTooltip();
+    mark.on( "tooltipopen" , () => { this.openMark = key; } );
+    mark.on( "tooltipclose" , () => { if ( this.openMark === key ) this.openMark = ""; } );
+  },
+
+  crossingLine( crossing ) {
+    return I18n.get( crossing.entering ? "map.crossing_in" : "map.crossing_out" )
+      .replace( "{zone}" , () => crossing.zone_name )
+      .replace( "{when}" , this.when( crossing.in_seconds ) )
+      .replace( "{altitude}" , Units.height( crossing.altitude_ft ) );
+  },
+
+  nearestLine( nearest ) {
+    return I18n.get( "map.nearest" )
+      .replace( "{when}" , this.when( nearest.in_seconds ) )
+      .replace( "{distance}" , Units.distance( nearest.distance_m ) )
+      .replace( "{altitude}" , Units.height( nearest.altitude_ft ) );
   },
 
   icon() {
@@ -183,7 +242,8 @@ const FlyoverMap = {
       aircraft.on_ground ? I18n.get( "map.on_ground" ) : aircraft.altitude_ft === null ? I18n.get( "map.altitude_unknown" ) : Units.height( aircraft.altitude_ft ),
       I18n.get( "map.popup_speed" ).replace( "{knots}" , String( Math.round( aircraft.speed_kt ) ) ),
       I18n.get( "map.popup_age" ).replace( "{count}" , String( aircraft.age_seconds ) ),
-    ].filter( Boolean );
+    ].filter( Boolean ).concat( aircraft.crossings.map( ( crossing ) => this.crossingLine( crossing ) ) );
+    if ( aircraft.nearest ) lines.push( this.nearestLine( aircraft.nearest ) );
     return Dom.el( "div" , { children: [ Dom.el( "strong" , { text: aircraft.name } ) ].concat( lines.map( ( line ) => Dom.el( "div" , { text: line } ) ) ) } );
   },
 

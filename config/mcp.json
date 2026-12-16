@@ -2297,9 +2297,9 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
-        "title": "Aircraft around your zones"
+        "title": "Aircraft around you and your zones"
       },
-      "description": "Every aircraft near enough to reach one of your switched-on zones, nearest first, with the zones it is predicted to pass.",
+      "description": "Every aircraft near enough to reach one of your switched-on zones, or within 40 nautical miles of where you last said you are, nearest first. Each has its expected path, where that crosses your zones, and the zones it is predicted to pass. Only positions from your sources are used: see GET /api/sources.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {},
@@ -2307,7 +2307,7 @@
       },
       "name": "aircraft_list",
       "route": "GET /api/aircraft",
-      "title": "Aircraft around your zones"
+      "title": "Aircraft around you and your zones"
     },
     {
       "adminOnly": false,
@@ -3530,9 +3530,9 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
-        "title": "Your keys for aircraft sources"
+        "title": "Your aircraft sources"
       },
-      "description": "The aircraft sources that take a key, and whose is used for you: yours, else your instance's, else the server's. A key itself is never shown.",
+      "description": "Every aircraft source, whether you chose it, and whose key is used for you: yours, else your instance's, else the server's. A key itself is never shown.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {},
@@ -3540,7 +3540,37 @@
       },
       "name": "sources_list",
       "route": "GET /api/sources",
-      "title": "Your keys for aircraft sources"
+      "title": "Your aircraft sources"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Choose whether a source is used for you"
+      },
+      "description": "Any number can be chosen; the freshest position of each aircraft is used. This changes nothing for anyone else, and a source the server's owner switched off stays off. Refused when it would leave you with no source and no shared positions.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The source's name, as the list of sources gives it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "sources_set_enabled",
+      "route": "POST /api/sources/{name}/enabled",
+      "title": "Choose whether a source is used for you"
     },
     {
       "adminOnly": false,
@@ -3573,6 +3603,31 @@
       "name": "sources_set_key",
       "route": "POST /api/sources/{name}/key",
       "title": "Set your own key for a source"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Choose whether you see shared positions"
+      },
+      "description": "On, as it is at first, you also see positions from sources you did not choose, when they were asked for someone else on this server. Off, your map and your alerts use only the sources you chose.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "name": "sources_set_shared",
+      "route": "POST /api/sources/shared",
+      "title": "Choose whether you see shared positions"
     },
     {
       "adminOnly": false,

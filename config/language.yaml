@@ -44,7 +44,7 @@ nav:
   map: "Map"
   alerts: "Past alerts"
   notifications: "Notifications"
-  source_keys: "Source keys"
+  source_keys: "Aircraft sources"
   files: "Files"
   about: "About"
   admin_heading: "Admin"
@@ -992,10 +992,12 @@ instances:
 map:
   heading: "Map"
   fit_button: "Show my zones"
+  # A switch: lines for every aircraft, or only for those on their way.
+  paths_button: "All paths"
   follow_start: "Follow my location"
   follow_stop: "Following you: stop"
   # {count} is a number.
-  status_none: "Add a zone to start watching the sky."
+  status_none: "Add a zone, or follow your location, to start watching the sky."
   status_count: "{count} aircraft nearby"
   status_down: "No aircraft source is answering right now, so some may be missing."
   status_paused: "All your zones are off."
@@ -1014,6 +1016,10 @@ map:
   # In an aircraft's popup. {knots} is its speed.
   popup_speed: "{knots} knots"
   popup_age: "Position {count} sec old"
+  # A mark where a path meets a zone's edge. {when} is one of the when_ lines.
+  crossing_in: "Enters {zone} {when}, {altitude}"
+  crossing_out: "Leaves {zone} {when}, {altitude}"
+  nearest: "Nearest to you {when}: {distance} away, {altitude}"
   credits: "Aircraft positions from"
   here: "You are here"
   follow_denied: "This browser would not share your location. Allow it in the browser's settings, then try again."
@@ -1162,13 +1168,18 @@ notifications:
   units_us: "Miles and feet"
   units_metric: "Kilometers and meters"
 
-# Everyone's Source keys screen (static/js/source_keys.js). The buttons and
+# Everyone's own Aircraft sources screen (static/js/source_keys.js). The buttons and
 # badges are the ones under sources, below.
 source_keys:
-  heading: "Source keys"
-  description: "Some aircraft sources need a key, and others allow more with one. Your own is used for your zones if you add one. Otherwise you share the one set here by an admin, or by the server's owner."
-  my_heading: "Your keys"
-  my_intro: "Optional. Only your zones are asked about with them."
+  heading: "Aircraft sources"
+  description: "Choose where your aircraft positions come from. Some sources need a key, and others allow more with one. Your own key is used if you add one. Otherwise you share the one set here by an admin, or by the server's owner."
+  my_heading: "Your sources"
+  my_intro: "Tick as many as you like: the newest position of each aircraft is shown. Sources in reserve have small daily limits, so they are asked only when the others do not answer. On their own they update about every 30 seconds, and can run out within hours."
+  shared_switch: "Use shared positions"
+  shared_switch_help: "Also see aircraft that other sources found for someone else on this server. Turn it off to use only the sources you tick, for your map and your alerts."
+  table_chosen: "Use"
+  # A tick box's name for screen readers.
+  choose: "Use {name}"
   shared_heading: "Keys for everyone here"
   shared_intro: "Used for anyone here without their own key, in place of the server's."
   table_name: "Source"

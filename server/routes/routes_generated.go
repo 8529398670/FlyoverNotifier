@@ -541,8 +541,8 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Errors: []int{ 400 , 401 , 403 , 404 },
 	} , handlers.revokeUserViewLink , handlers.Guard.RequireAdmin )
 	apidoc.Mount( app , "GET" , "/api/aircraft" , apidoc.Op{
-		Summary: "Aircraft around your zones",
-		Description: "Every aircraft near enough to reach one of your switched-on zones, nearest first, with the zones it is predicted to pass.",
+		Summary: "Aircraft around you and your zones",
+		Description: "Every aircraft near enough to reach one of your switched-on zones, or within 40 nautical miles of where you last said you are, nearest first. Each has its expected path, where that crosses your zones, and the zones it is predicted to pass. Only positions from your sources are used: see GET /api/sources.",
 		Tag: "Flyovers",
 		Errors: []int{ 401 },
 	} , handlers.listAircraft , handlers.Guard.RequireLogin )
@@ -1437,11 +1437,23 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Access: apidoc.Public,
 	} , handlers.getReady )
 	apidoc.Mount( app , "GET" , "/api/sources" , apidoc.Op{
-		Summary: "Your keys for aircraft sources",
-		Description: "The aircraft sources that take a key, and whose is used for you: yours, else your instance's, else the server's. A key itself is never shown.",
+		Summary: "Your aircraft sources",
+		Description: "Every aircraft source, whether you chose it, and whose key is used for you: yours, else your instance's, else the server's. A key itself is never shown.",
 		Tag: "Sources",
 		Errors: []int{ 401 , 404 },
 	} , handlers.listMySources , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/sources/shared" , apidoc.Op{
+		Summary: "Choose whether you see shared positions",
+		Description: "On, as it is at first, you also see positions from sources you did not choose, when they were asked for someone else on this server. Off, your map and your alerts use only the sources you chose.",
+		Tag: "Sources",
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.setMySourcesShared , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/sources/{name}/enabled" , apidoc.Op{
+		Summary: "Choose whether a source is used for you",
+		Description: "Any number can be chosen; the freshest position of each aircraft is used. This changes nothing for anyone else, and a source the server's owner switched off stays off. Refused when it would leave you with no source and no shared positions.",
+		Tag: "Sources",
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.setMySourceEnabled , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/sources/{name}/key" , apidoc.Op{
 		Summary: "Set your own key for a source",
 		Description: "Your zones are then asked about with your key instead of a shared one. It is stored encrypted and never shown again. An empty key removes it, and the shared one is used again if there is one.",
@@ -1856,8 +1868,8 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/aircraft" , handlers.listAircraft , mcp.Tool{
 		Name: "aircraft_list",
-		Title: "Aircraft around your zones",
-		Description: "Every aircraft near enough to reach one of your switched-on zones, nearest first, with the zones it is predicted to pass.",
+		Title: "Aircraft around you and your zones",
+		Description: "Every aircraft near enough to reach one of your switched-on zones, or within 40 nautical miles of where you last said you are, nearest first. Each has its expected path, where that crosses your zones, and the zones it is predicted to pass. Only positions from your sources are used: see GET /api/sources.",
 		ReadOnly: true,
 	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/alerts" , handlers.listAlerts , mcp.Tool{
@@ -2054,14 +2066,24 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/sources" , handlers.listMySources , mcp.Tool{
 		Name: "sources_list",
-		Title: "Your keys for aircraft sources",
-		Description: "The aircraft sources that take a key, and whose is used for you: yours, else your instance's, else the server's. A key itself is never shown.",
+		Title: "Your aircraft sources",
+		Description: "Every aircraft source, whether you chose it, and whose key is used for you: yours, else your instance's, else the server's. A key itself is never shown.",
 		ReadOnly: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/sources/{name}/enabled" , handlers.setMySourceEnabled , mcp.Tool{
+		Name: "sources_set_enabled",
+		Title: "Choose whether a source is used for you",
+		Description: "Any number can be chosen; the freshest position of each aircraft is used. This changes nothing for anyone else, and a source the server's owner switched off stays off. Refused when it would leave you with no source and no shared positions.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/sources/{name}/key" , handlers.setMySourceKey , mcp.Tool{
 		Name: "sources_set_key",
 		Title: "Set your own key for a source",
 		Description: "Your zones are then asked about with your key instead of a shared one. It is stored encrypted and never shown again. An empty key removes it, and the shared one is used again if there is one.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/sources/shared" , handlers.setMySourcesShared , mcp.Tool{
+		Name: "sources_set_shared",
+		Title: "Choose whether you see shared positions",
+		Description: "On, as it is at first, you also see positions from sources you did not choose, when they were asked for someone else on this server. Off, your map and your alerts use only the sources you chose.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/me" , handlers.getMe , mcp.Tool{
 		Name: "whoami",

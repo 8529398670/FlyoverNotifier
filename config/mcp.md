@@ -59,7 +59,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`admin_switch_on_invite_link`](#admin_switch_on_invite_link) | [`POST /api/admin/invite-links/{link_id}/switch-on`](api.md#post-apiadmininvite-linkslink_idswitch-on) | admin keys | Switch an invite link back on (admin) |
 | [`admin_switch_on_invite_link_bulk`](#admin_switch_on_invite_link_bulk) | [`POST /api/bulk/admin/invite-links/switch-on`](api.md#post-apibulkadmininvite-linksswitch-on) | admin keys | Switch an invite link back on, for many at once (admin) |
 | [`admin_sync_mirror`](#admin_sync_mirror) | [`POST /api/admin/mirrors/{mirror_id}/sync`](api.md#post-apiadminmirrorsmirror_idsync) | admin keys | Bring a mirror up to date now (admin) |
-| [`aircraft_list`](#aircraft_list) | [`GET /api/aircraft`](api.md#get-apiaircraft) | any key | Aircraft around your zones |
+| [`aircraft_list`](#aircraft_list) | [`GET /api/aircraft`](api.md#get-apiaircraft) | any key | Aircraft around you and your zones |
 | [`alerts_list`](#alerts_list) | [`GET /api/alerts`](api.md#get-apialerts) | any key | Your past alerts |
 | [`cancel_my_login_link`](#cancel_my_login_link) | [`POST /api/account/login-link/cancel`](api.md#post-apiaccountlogin-linkcancel) | any key | Stop your own login link working |
 | [`create_my_login_link`](#create_my_login_link) | [`POST /api/account/login-link`](api.md#post-apiaccountlogin-link) | any key | A login link for yourself |
@@ -93,8 +93,10 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`set_shortcuts`](#set_shortcuts) | [`POST /api/account/shortcuts`](api.md#post-apiaccountshortcuts) | any key | Change your keyboard shortcuts |
 | [`set_theme`](#set_theme) | [`POST /api/account/theme`](api.md#post-apiaccounttheme) | any key | Pick your theme |
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
-| [`sources_list`](#sources_list) | [`GET /api/sources`](api.md#get-apisources) | any key | Your keys for aircraft sources |
+| [`sources_list`](#sources_list) | [`GET /api/sources`](api.md#get-apisources) | any key | Your aircraft sources |
+| [`sources_set_enabled`](#sources_set_enabled) | [`POST /api/sources/{name}/enabled`](api.md#post-apisourcesnameenabled) | any key | Choose whether a source is used for you |
 | [`sources_set_key`](#sources_set_key) | [`POST /api/sources/{name}/key`](api.md#post-apisourcesnamekey) | any key | Set your own key for a source |
+| [`sources_set_shared`](#sources_set_shared) | [`POST /api/sources/shared`](api.md#post-apisourcesshared) | any key | Choose whether you see shared positions |
 | [`whoami`](#whoami) | [`GET /api/me`](api.md#get-apime) | any key | Who am I |
 | [`zones_create`](#zones_create) | [`POST /api/zones`](api.md#post-apizones) | any key | Create a zone |
 | [`zones_delete`](#zones_delete) | [`POST /api/zones/{zone_id}/delete`](api.md#post-apizoneszone_iddelete) | any key | Delete a zone |
@@ -983,7 +985,7 @@ Runs the mirror's sync now and answers with it; the sync also runs on its own ev
 
 ## aircraft_list
 
-Every aircraft near enough to reach one of your switched-on zones, nearest first, with the zones it is predicted to pass.
+Every aircraft near enough to reach one of your switched-on zones, or within 40 nautical miles of where you last said you are, nearest first. Each has its expected path, where that crosses your zones, and the zones it is predicted to pass. Only positions from your sources are used: see GET /api/sources.
 
 |  |  |
 |---|---|
@@ -1576,7 +1578,7 @@ Replace your whole list of color themes (1 to 40) and pick the one you use. them
 
 ## sources_list
 
-The aircraft sources that take a key, and whose is used for you: yours, else your instance's, else the server's. A key itself is never shown.
+Every aircraft source, whether you chose it, and whose key is used for you: yours, else your instance's, else the server's. A key itself is never shown.
 
 |  |  |
 |---|---|
@@ -1588,6 +1590,23 @@ The aircraft sources that take a key, and whose is used for you: yours, else you
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+
+## sources_set_enabled
+
+Any number can be chosen; the freshest position of each aircraft is used. This changes nothing for anyone else, and a source the server's owner switched off stays off. Refused when it would leave you with no source and no shared positions.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/sources/{name}/enabled`](api.md#post-apisourcesnameenabled) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `enabled` | boolean | yes |  |  |
+| `name` | string | yes |  | The source's name, as the list of sources gives it. |
 
 ## sources_set_key
 
@@ -1605,6 +1624,22 @@ Your zones are then asked about with your key instead of a shared one. It is sto
 |---|---|---|---|---|
 | `key` | string | yes | at most 512 characters | Stored encrypted and never shown again. Empty removes it. |
 | `name` | string | yes |  | The source's name, as the list of sources gives it. |
+
+## sources_set_shared
+
+On, as it is at first, you also see positions from sources you did not choose, when they were asked for someone else on this server. Off, your map and your alerts use only the sources you chose.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/sources/shared`](api.md#post-apisourcesshared) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `enabled` | boolean | yes |  |  |
 
 ## whoami
 

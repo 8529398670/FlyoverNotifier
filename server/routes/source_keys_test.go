@@ -73,3 +73,38 @@ func TestAPersonsSourceKeyIsSealedCountedAndPurged( t *testing.T ) {
 	if err != nil { t.Fatal( err ) }
 	if records[ 9999 ] != nil || records[ 0 ][ name ] == nil || records[ fixture.alice.ID ][ name ] == nil { t.Fatalf( "%v" , records ) }
 }
+
+// chosenSources is the names the caller's own list has ticked.
+func chosenSources( t *testing.T , client *browser ) ( chosen map[ string ]bool , shared bool ) {
+	t.Helper()
+	status , reply := client.do( t , http.MethodGet , "/api/sources" , nil )
+	if status != 200 { t.Fatalf( "GET /api/sources: %d %v" , status , reply ) }
+	chosen = map[ string ]bool{}
+	for _ , each := range reply[ "sources" ].( []any ) {
+		row := each.( map[ string ]any )
+		if row[ "chosen" ].( bool ) { chosen[ row[ "name" ].( string ) ] = true }
+	}
+	shared = reply[ "shared" ].( bool )
+	return
+}
+
+func TestEachPersonChoosesTheirOwnSources( t *testing.T ) {
+	fixture := newAuthFixture( t )
+	bob , _ := models.CreateUser( fixture.store , "Bob" , models.RoleUser )
+	alice , other := fixture.signIn( t , fixture.alice.ID ) , fixture.signIn( t , bob.ID )
+	set := func( what string , enabled bool , want int ) {
+		t.Helper()
+		if status , reply := send( t , alice , "/api/sources/" + what , fiber.Map{ "enabled": enabled } ); status != want { t.Fatalf( "%s: %d %v" , what , status , reply ) }
+	}
+	if chosen , shared := chosenSources( t , alice ); len( chosen ) != len( adsb.Sources ) || shared == false { t.Fatalf( "at first: %v %v" , chosen , shared ) }
+	for _ , source := range adsb.Sources { set( source.Name + "/enabled" , false , 200 ) }
+	set( "shared" , false , 400 )
+	set( adsb.SourceADSBFi + "/enabled" , true , 200 )
+	set( adsb.SourceOpenSky + "/enabled" , true , 200 )
+	set( "shared" , false , 200 )
+	set( adsb.SourceOpenSky + "/enabled" , false , 200 )
+	set( adsb.SourceADSBFi + "/enabled" , false , 400 )
+	set( "nothing/enabled" , true , 404 )
+	if chosen , shared := chosenSources( t , alice ); len( chosen ) != 1 || chosen[ adsb.SourceADSBFi ] == false || shared { t.Fatalf( "%v %v" , chosen , shared ) }
+	if chosen , shared := chosenSources( t , other ); len( chosen ) != len( adsb.Sources ) || shared == false { t.Fatalf( "Bob's changed too: %v %v" , chosen , shared ) }
+}

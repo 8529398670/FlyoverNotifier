@@ -30,6 +30,28 @@ type passRow struct {
 
 func ( passRow ) APIName() ( name string ) { name = "FlyoverPass"; return }
 
+// crossingRow is one place a path meets a zone's outline.
+type crossingRow struct {
+	geo.Point
+	ZoneID     string  `json:"zone_id"`
+	ZoneName   string  `json:"zone_name"`
+	InSeconds  int     `json:"in_seconds"`
+	AltitudeFt float64 `json:"altitude_ft"`
+	Entering   bool    `json:"entering" jsonschema_description:"True going into the zone, false coming out."`
+}
+
+func ( crossingRow ) APIName() ( name string ) { name = "PathCrossing"; return }
+
+// nearestRow is where a path comes closest to the caller.
+type nearestRow struct {
+	geo.Point
+	InSeconds  int     `json:"in_seconds"`
+	AltitudeFt float64 `json:"altitude_ft"`
+	DistanceM  float64 `json:"distance_m"`
+}
+
+func ( nearestRow ) APIName() ( name string ) { name = "PathNearest"; return }
+
 type aircraftRow struct {
 	Hex          string      `json:"hex"`
 	Name         string      `json:"name" jsonschema_description:"The callsign, else the registration, else the 24-bit address."`
@@ -48,7 +70,9 @@ type aircraftRow struct {
 	AgeSeconds   int         `json:"age_seconds"`
 	Source       string      `json:"source"`
 	Passes       []passRow   `json:"passes" jsonschema_description:"Your zones it is predicted to pass, within their warning times."`
-	Path         []geo.Point `json:"path" jsonschema_description:"Where it is expected to go, every 10 seconds. Empty unless it has passes."`
+	Path         []geo.Point `json:"path" jsonschema_description:"Where it is expected to go in the next 4 minutes, as the corners of a line. Empty when it is on the ground, or does not report enough to tell."`
+	Crossings    []crossingRow `json:"crossings" jsonschema_description:"Every place the path crosses the edge of one of your switched-on zones, whether or not it would alert."`
+	Nearest      *nearestRow `json:"nearest" jsonschema_description:"Where the path comes closest to where you last said you are, when that is ahead of it and within 5 km. Null otherwise."`
 }
 
 func ( aircraftRow ) APIName() ( name string ) { name = "Aircraft"; return }
@@ -69,12 +93,12 @@ type aircraftReply struct {
 	Working bool `json:"working" jsonschema_description:"False when no source has answered for a minute: aircraft may be missing."`
 }
 
-// listAircraft shows only what is near the caller's own zones, so the list
+// listAircraft shows only what is near the caller and their own zones, so the list
 // says nothing about where anyone else's are.
 //
-// @route("GET /api/aircraft", summary="Aircraft around your zones",
+// @route("GET /api/aircraft", summary="Aircraft around you and your zones",
 //     tag="Flyovers",
-//     description="Every aircraft near enough to reach one of your switched-on zones, nearest first, with the zones it is predicted to pass.",
+//     description="Every aircraft near enough to reach one of your switched-on zones, or within 40 nautical miles of where you last said you are, nearest first. Each has its expected path, where that crosses your zones, and the zones it is predicted to pass. Only positions from your sources are used: see GET /api/sources.",
 //     mcp="aircraft_list", read_only=True,
 // )
 func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *apidoc.None ) ( reply *aircraftReply , err error ) {
@@ -92,11 +116,18 @@ func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *apidoc.None ) ( repl
 		wanted , ok := flyover.WantedFor( zone , spot , located )
 		if ok { places = append( places , watched{ zone , wanted , flyover.AreaFor( wanted ) } ) }
 	}
-	reply = &aircraftReply{ Aircraft: []aircraftRow{} , Credits: []creditRow{} , Working: len( places ) == 0 || handlers.Feed.Healthy() }
+	prefs , err := models.GetFlyoverPrefs( handlers.store( c ) , security.UserFrom( c ).ID )
+	if err != nil { return }
+	choice := flyover.ChoiceOf( prefs )
+	areas := []adsb.Area{}
+	for _ , place := range places { areas = append( areas , place.area ) }
+	around := flyover.AroundArea( spot )
+	if located { areas = append( areas , around ) }
+	reply = &aircraftReply{ Aircraft: []aircraftRow{} , Credits: []creditRow{} , Working: handlers.Feed.Healthy( areas , choice ) }
 	now := time.Now()
 	used := map[ string ]bool{}
 	nearest := map[ string ]float64{}
-	for _ , aircraft := range handlers.Feed.Aircraft() {
+	for _ , aircraft := range handlers.Feed.Aircraft( choice ) {
 		here := geo.Point{ Lat: aircraft.Lat , Lon: aircraft.Lon }
 		least := math.Inf( 1 )
 		row := newAircraftRow( &aircraft , now )
@@ -104,6 +135,12 @@ func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *apidoc.None ) ( repl
 			away := geo.Distance( place.wanted.Shape.Plane.Origin , here )
 			if away > float64( place.area.RadiusNm ) * geo.MetersPerNm { continue }
 			least = math.Min( least , away )
+			for _ , moment := range flyover.Crossings( &aircraft , place.wanted.Shape , pathAhead , now ) {
+				row.Crossings = append( row.Crossings , crossingRow{
+					Point: rounded( moment.Point ) , ZoneID: place.zone.ID , ZoneName: place.zone.Name,
+					InSeconds: int( moment.In.Seconds() ) , AltitudeFt: math.Round( moment.AltitudeFt ) , Entering: moment.Entering,
+				} )
+			}
 			if place.zone.Mode == models.ModeMilitary && aircraft.Military == false { continue }
 			pass , found := flyover.Predict( &aircraft , place.wanted , now )
 			if found == false { continue }
@@ -113,8 +150,15 @@ func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *apidoc.None ) ( repl
 				DistanceM: math.Round( pass.DistanceM ) , AltitudeFt: math.Round( pass.AltitudeFt ) , Overhead: pass.Overhead(),
 			} )
 		}
+		if located {
+			if away := geo.Distance( spot.Point , here ); away <= float64( around.RadiusNm ) * geo.MetersPerNm { least = math.Min( least , away ) }
+			if moment , found := flyover.Nearest( &aircraft , spot.Point , pathAhead , now ); found {
+				row.Nearest = &nearestRow{ Point: rounded( moment.Point ) , InSeconds: int( moment.In.Seconds() ) , AltitudeFt: math.Round( moment.AltitudeFt ) , DistanceM: math.Round( moment.DistanceM ) }
+			}
+		}
 		if math.IsInf( least , 1 ) { continue }
-		if len( row.Passes ) > 0 { row.Path = flyover.Path( &aircraft , pathAhead , now ) }
+		sort.SliceStable( row.Crossings , func( i int , j int ) bool { return row.Crossings[ i ].InSeconds < row.Crossings[ j ].InSeconds } )
+		for _ , point := range flyover.Path( &aircraft , pathAhead , now ) { row.Path = append( row.Path , rounded( point ) ) }
 		nearest[ row.Hex ] = least
 		used[ aircraft.Source ] = true
 		reply.Aircraft = append( reply.Aircraft , row )
@@ -126,13 +170,20 @@ func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *apidoc.None ) ( repl
 	return
 }
 
+// rounded is a point to about a meter, so a path for every aircraft stays a
+// small answer.
+func rounded( point geo.Point ) ( result geo.Point ) {
+	result = geo.Point{ Lat: math.Round( point.Lat * 1e5 ) / 1e5 , Lon: math.Round( point.Lon * 1e5 ) / 1e5 }
+	return
+}
+
 func newAircraftRow( aircraft *adsb.Aircraft , now time.Time ) ( row aircraftRow ) {
 	row = aircraftRow{
 		Hex: aircraft.Hex , Name: aircraft.Name() , Registration: aircraft.Registration , Type: aircraft.Type , Description: aircraft.Description,
 		Kind: flyover.KindOf( aircraft ) , Military: aircraft.Military , Lat: aircraft.Lat , Lon: aircraft.Lon,
 		OnGround: aircraft.OnGround , SpeedKt: aircraft.SpeedKt , TrackDeg: aircraft.TrackDeg , RateFpm: aircraft.RateFpm,
 		AgeSeconds: int( now.Sub( aircraft.SeenAt ).Seconds() ) , Source: aircraft.Source,
-		Passes: []passRow{} , Path: []geo.Point{},
+		Passes: []passRow{} , Path: []geo.Point{} , Crossings: []crossingRow{},
 	}
 	if aircraft.HasAltitude {
 		feet := aircraft.AltitudeFt

@@ -21,8 +21,11 @@ const (
 	steadyDps = 0.15
 	// hoverMps: slower than this is staying put, not leaving.
 	hoverMps = 15
-	// pathEvery thins the path kept for the map.
-	pathEvery = 5
+	// pathEvery is how far apart the points of a straight path are.
+	pathEvery = time.Minute
+	// nearbyM is how close to a person an aircraft's nearest point is worth
+	// marking.
+	nearbyM = 5000
 	metersPerSecondPerKt = geo.MetersPerNm / 3600
 )
 
@@ -123,6 +126,7 @@ func Predict( aircraft *adsb.Aircraft , wanted Wanted , now time.Time ) ( pass P
 
 	kind := KindOf( aircraft )
 	began := moving.spot
+	previous , previous_aside := moving.spot , 0.0
 	closest := math.Inf( 1 )
 	pass.LoudestDb = math.Inf( -1 )
 	for at := time.Duration( 0 ); at <= horizon; at += step {
@@ -134,6 +138,10 @@ func Predict( aircraft *adsb.Aircraft , wanted Wanted , now time.Time ) ( pass P
 			above = 0
 		}
 		aside := wanted.Shape.Distance( moving.spot )
+		// A small shape can be crossed whole between two steps.
+		over := aside > 0 && previous_aside > 0 && len( wanted.Shape.meets( previous , moving.spot ) ) > 0
+		previous , previous_aside = moving.spot , aside
+		if over { aside = 0 }
 		through := math.Hypot( aside , above )
 		loud := Loudness( kind , through )
 		counts := aside == 0
@@ -162,16 +170,122 @@ func Predict( aircraft *adsb.Aircraft , wanted Wanted , now time.Time ) ( pass P
 // sensitivity.
 const audibleMostM = 25000
 
+// turning is whether it is still in the turn it was seen in.
+func ( moving *flight ) turning() ( result bool ) {
+	result = moving.turn != 0 && moving.flown < turnFor
+	return
+}
+
+// landed is whether it has come down to sea level on this guess, where its
+// path ends: the ground's height is only known at a zone.
+func ( moving *flight ) landed() ( result bool ) {
+	result = moving.climb < 0 && moving.altitude <= 0
+	return
+}
+
 // Path is where an aircraft is expected to be over the next while, for the
-// map: a point every ten seconds.
+// map: a point every minute, and every step of a turn.
 func Path( aircraft *adsb.Aircraft , length time.Duration , now time.Time ) ( points []geo.Point ) {
 	plane := geo.Plane{ Origin: geo.Point{ Lat: aircraft.Lat , Lon: aircraft.Lon } }
 	points = []geo.Point{}
 	moving , ok := takeOff( aircraft , plane , now )
-	if ok == false { return }
-	for at := time.Duration( 0 ); at <= length; at += step * pathEvery {
-		if at > 0 { moving.forward( step * pathEvery ) }
-		points = append( points , plane.Unflatten( moving.spot ) )
+	if ok == false || moving.speed == 0 { return }
+	points = append( points , plane.Unflatten( moving.spot ) )
+	for at := step; at <= length; at += step {
+		turning := moving.turning()
+		moving.forward( step )
+		if turning || at % pathEvery == 0 || at == length || moving.landed() { points = append( points , plane.Unflatten( moving.spot ) ) }
+		if moving.landed() { break }
 	}
+	return
+}
+
+// Moment is one point of a path.
+type Moment struct {
+	Point      geo.Point
+	In         time.Duration
+	AltitudeFt float64
+	// DistanceM is how far from the person Nearest is about.
+	DistanceM float64
+	// Entering is a Crossings moment going into the shape rather than out.
+	Entering bool
+}
+
+// leg is one step of a flight on a flat map.
+type leg struct {
+	from , to           geo.XY
+	from_feet , to_feet float64
+	at                  time.Duration
+}
+
+func ( each *leg ) spot( part float64 ) ( spot geo.XY ) {
+	spot = geo.XY{ X: each.from.X + part * ( each.to.X - each.from.X ) , Y: each.from.Y + part * ( each.to.Y - each.from.Y ) }
+	return
+}
+
+func ( each *leg ) moment( plane geo.Plane , part float64 ) ( moment Moment ) {
+	moment = Moment{
+		Point:      plane.Unflatten( each.spot( part ) ),
+		In:         each.at + time.Duration( part * float64( step ) ),
+		AltitudeFt: each.from_feet + part * ( each.to_feet - each.from_feet ),
+	}
+	return
+}
+
+// legs flies an aircraft on until it lands, one step at a time.
+func ( moving *flight ) legs( length time.Duration , visit func( each *leg ) ) {
+	for at := time.Duration( 0 ); at < length && moving.landed() == false; at += step {
+		each := &leg{ from: moving.spot , from_feet: moving.altitude , at: at }
+		moving.forward( step )
+		each.to , each.to_feet = moving.spot , moving.altitude
+		visit( each )
+	}
+}
+
+// Crossings is every place the expected path meets the shape's outline, in
+// order. Whether the pass would alert does not matter here.
+func Crossings( aircraft *adsb.Aircraft , shape *Shape , length time.Duration , now time.Time ) ( moments []Moment ) {
+	moving , ok := takeOff( aircraft , shape.Plane , now )
+	if ok == false || math.Hypot( moving.spot.X , moving.spot.Y ) - shape.ReachM > moving.speed * length.Seconds() { return }
+	inside := shape.Distance( moving.spot ) == 0
+	moving.legs( length , func( each *leg ) {
+		parts := shape.meets( each.from , each.to )
+		if len( parts ) == 0 { return }
+		// Which side each piece between two meetings is on, so that touching
+		// a corner, or meeting two edges at one, is not a crossing.
+		for index , part := range parts {
+			end := 1.0
+			if index + 1 < len( parts ) { end = parts[ index + 1 ] }
+			if end - part < 1e-9 && index + 1 < len( parts ) { continue }
+			now_inside := shape.Distance( each.spot( ( part + end ) / 2 ) ) == 0
+			if now_inside == inside { continue }
+			inside = now_inside
+			moment := each.moment( shape.Plane , part )
+			moment.Entering = inside
+			moments = append( moments , moment )
+		}
+	} )
+	return
+}
+
+// Nearest is where the expected path comes closest to a person. found is false
+// when that is behind it, further on than length, or not near.
+func Nearest( aircraft *adsb.Aircraft , person geo.Point , length time.Duration , now time.Time ) ( moment Moment , found bool ) {
+	plane := geo.Plane{ Origin: person }
+	moving , ok := takeOff( aircraft , plane , now )
+	if ok == false || math.Hypot( moving.spot.X , moving.spot.Y ) - nearbyM > moving.speed * length.Seconds() { return }
+	closest := math.Inf( 1 )
+	moving.legs( length , func( each *leg ) {
+		way := geo.XY{ X: each.to.X - each.from.X , Y: each.to.Y - each.from.Y }
+		part , squared := 0.0 , way.X * way.X + way.Y * way.Y
+		if squared > 0 { part = math.Max( 0 , math.Min( 1 , -( each.from.X * way.X + each.from.Y * way.Y ) / squared ) ) }
+		spot := each.spot( part )
+		if away := math.Hypot( spot.X , spot.Y ); away < closest {
+			closest = away
+			moment = each.moment( plane , part )
+			moment.DistanceM = away
+		}
+	} )
+	found = closest <= nearbyM && moment.In > 0 && moment.In < length
 	return
 }

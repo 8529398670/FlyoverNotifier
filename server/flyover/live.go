@@ -61,3 +61,13 @@ func ( live *Live ) Get( scope string , user_id uint64 ) ( spot Spot , ok bool )
 	}
 	return
 }
+
+// People is everyone in a scope whose position is fresh.
+func ( live *Live ) People( scope string ) ( user_ids []uint64 ) {
+	live.lock.Lock()
+	defer live.lock.Unlock()
+	for key , spot := range live.spots {
+		if key.scope == scope && time.Since( spot.At ) <= LiveFor { user_ids = append( user_ids , key.user_id ) }
+	}
+	return
+}

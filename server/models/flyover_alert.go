@@ -70,6 +70,12 @@ type FlyoverPrefs struct {
 	UserID uint64 `json:"user_id"`
 	Units  string `json:"units"`
 	IPBKey string `json:"ipb_key,omitempty"`
+	// SourcesOff is the aircraft sources this person does not want. Those not
+	// named are wanted, and so is one added later.
+	SourcesOff []string `json:"sources_off,omitempty"`
+	// OwnSourcesOnly also hides positions from those sources that were asked
+	// for someone else on the server.
+	OwnSourcesOnly bool `json:"own_sources_only,omitempty"`
 }
 
 // GetFlyoverPrefs is a person's choices, or the defaults.
@@ -102,6 +108,13 @@ func changePrefs( store *db.Store , user_id uint64 , mutate func( prefs *Flyover
 
 func SetUnits( store *db.Store , user_id uint64 , units string ) ( err error ) {
 	err = changePrefs( store , user_id , func( prefs *FlyoverPrefs ) { prefs.Units = units } )
+	return
+}
+
+// SetSourceChoice stores which aircraft sources a person does not want, and
+// whether they see only the ones they do.
+func SetSourceChoice( store *db.Store , user_id uint64 , off []string , own_only bool ) ( err error ) {
+	err = changePrefs( store , user_id , func( prefs *FlyoverPrefs ) { prefs.SourcesOff , prefs.OwnSourcesOnly = off , own_only } )
 	return
 }
 

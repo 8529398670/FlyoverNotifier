@@ -11,6 +11,7 @@ package flyover
 
 import (
 	math "math"
+	sort "sort"
 
 	geo "flyovernotifier/server/geo"
 )
@@ -74,5 +75,44 @@ func toSegment( spot geo.XY , a geo.XY , b geo.XY ) ( meters float64 ) {
 	part := 0.0
 	if length > 0 { part = math.Max( 0 , math.Min( 1 , ( ( spot.X - a.X ) * along.X + ( spot.Y - a.Y ) * along.Y ) / length ) ) }
 	meters = math.Hypot( spot.X - a.X - part * along.X , spot.Y - a.Y - part * along.Y )
+	return
+}
+
+// meets is where the line between two spots meets the shape's outline, as
+// parts of the way from a to b, in order.
+func ( shape *Shape ) meets( a geo.XY , b geo.XY ) ( parts []float64 ) {
+	way := geo.XY{ X: b.X - a.X , Y: b.Y - a.Y }
+	length := math.Hypot( way.X , way.Y )
+	if length == 0 || math.Hypot( a.X , a.Y ) > shape.ReachM + length { return }
+	// A little over on each side, so that rounding loses no meeting right at a
+	// corner or between one step and the next.
+	within := func( part float64 ) ( ok bool ) {
+		ok = part > -1e-9 && part < 1 + 1e-9
+		return
+	}
+	add := func( part float64 ) {
+		if within( part ) { parts = append( parts , math.Max( 0 , math.Min( 1 , part ) ) ) }
+	}
+	if len( shape.Polygon ) == 0 {
+		// |a + part * way| = radius
+		half := ( a.X * way.X + a.Y * way.Y ) / ( length * length )
+		rest := ( a.X * a.X + a.Y * a.Y - shape.RadiusM * shape.RadiusM ) / ( length * length )
+		if under := half * half - rest; under > 0 {
+			add( -half - math.Sqrt( under ) )
+			add( -half + math.Sqrt( under ) )
+		}
+		return
+	}
+	previous := shape.Polygon[ len( shape.Polygon ) - 1 ]
+	for _ , corner := range shape.Polygon {
+		edge := geo.XY{ X: corner.X - previous.X , Y: corner.Y - previous.Y }
+		to := geo.XY{ X: previous.X - a.X , Y: previous.Y - a.Y }
+		// 0 is parallel: the edges beside this one are met instead.
+		if across := way.X * edge.Y - way.Y * edge.X; across != 0 {
+			if along := ( to.X * way.Y - to.Y * way.X ) / across; within( along ) { add( ( to.X * edge.Y - to.Y * edge.X ) / across ) }
+		}
+		previous = corner
+	}
+	sort.Float64s( parts )
 	return
 }
