@@ -6,6 +6,7 @@ import (
 	image "image"
 	_ "image/png"
 	fs "io/fs"
+	strconv "strconv"
 	sync "sync"
 
 	fiber "github.com/gofiber/fiber/v3"
@@ -78,7 +79,7 @@ func ( icons *Icons ) current() ( result map[ string ]file ) {
 	cfg := icons.settings.Get()
 	own , _ := fs.ReadFile( icons.fsys , OwnIcon )
 	brand := From( cfg.ProjectName , cfg.Accent , cfg.Initials , cfg.Look )
-	key := brand.Name + "\x00" + brand.Initials + "\x00" + brand.Accent + "\x00" + brand.Look + "\x00" + static.ETag( own )
+	key := brand.Name + "\x00" + brand.Initials + "\x00" + brand.Accent + "\x00" + brand.Look + "\x00" + strconv.FormatBool( brand.Lettered ) + "\x00" + static.ETag( own )
 
 	icons.lock.Lock()
 	defer icons.lock.Unlock()
@@ -92,7 +93,7 @@ func ( icons *Icons ) current() ( result map[ string ]file ) {
 }
 
 // Build makes every file. own is static/icon.png's bytes, or nil for the
-// monogram; a PNG that does not decode is ignored.
+// drawn icon; a PNG that does not decode is ignored.
 func Build( brand Brand , own []byte ) ( result map[ string ]file ) {
 	picture := func( size int , rounded bool ) ( image.Image ) { return brand.Picture( size , rounded ) }
 	svg := brand.SVG()

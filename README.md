@@ -59,6 +59,13 @@ and the line above it says so.
   flight details and photos. A link opens in a new tab. Cmd-click, or Ctrl-click
   on Windows and Linux, opens that tab behind the map: browsers leave that
   choice to you, not to the page.
+- It also says where the flight is from and to, when it left, about when it
+  lands, and the time to impact for each of your zones it is on its way to.
+  Times are in your own time zone. Only airline flights have a published route,
+  and one that does not match where the aircraft is gets left out. The takeoff
+  comes from OpenSky while at least half of its day's credits are left, and is
+  otherwise worked out from the distance flown ("about"). The landing is always
+  an estimate, not the airline's schedule.
 - Each moving aircraft has a line for where it is expected to go in the next 4
   minutes. **All paths** switches between every line and only those on their
   way to a zone, which are red.
@@ -130,7 +137,11 @@ the map shows. Map data is from
 What leaves the server: the middle of each area, rounded to about 5 km, goes to
 the sources: around your zones, around you while your location is followed, and
 of the part of the map you are looking at. A zone's middle, rounded to about 1 km, goes to Open-Meteo for the
-ground height (`flyover.elevation_url`, empty to switch it off). The map's
+ground height (`flyover.elevation_url`, empty to switch it off). Opening an
+aircraft asks OpenSky for its track by its address, and GitHub for its
+airline's list of routes and the airports on it, from the
+[Virtual Radar Server standing data](https://github.com/vradarserver/standing-data)
+(`flyover.routes_url`, empty to switch it off). The map's
 tiles are loaded by the browser from OpenStreetMap.
 
 ## Limits

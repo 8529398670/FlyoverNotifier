@@ -1,5 +1,6 @@
 // Package brand is this app's look before anyone picks a theme: one accent
-// color and a monogram icon made from the app's name.
+// color and the icon, a plane drawn in mark.go, or letters if app.initials
+// asks for them.
 //
 // Nothing here is a file to replace. The icon, favicon.ico, the home-screen
 // icons, the web manifest and /js/brand.js are all worked out from
@@ -15,7 +16,6 @@ package brand
 
 import (
 	fmt "fmt"
-	fnv "hash/fnv"
 	math "math"
 	strconv "strconv"
 	strings "strings"
@@ -28,72 +28,53 @@ const (
 	LookStyle2 = "style2"
 )
 
-// Palettes are the accents an app gets when app.accent is empty, one list
-// per look, picked by a hash of app.name.
-var Palettes = map[ string ][]string{
-	// style1's accents, each dark enough that its own deep shade reads on it and
-	// light enough that near-black text does.
-	LookStyle1: {
-		"#f28fb3", // rose
-		"#f7a072", // peach
-		"#f2c14e", // butter
-		"#7ccf9e", // mint
-		"#7ab8ef", // sky
-		"#a99af0", // lavender
-		"#d898e6", // lilac
-		"#f4938a", // coral
-		"#6ccfc6", // teal
-		"#97a7f5", // periwinkle
-	},
-	// style2's accents, deep enough that white reads on them.
-	LookStyle2: {
-		"#4338ca", // indigo
-		"#1d4ed8", // blue
-		"#0369a1", // ocean
-		"#0f766e", // teal
-		"#15803d", // green
-		"#a16207", // amber
-		"#b93c0a", // orange
-		"#be123c", // rose
-		"#a21caf", // magenta
-		"#7c3aed", // violet
-	},
+// DefaultAccents are the accents used when app.accent is empty, one per look:
+// sky blue, light enough for dark ink in style1 and deep enough for white in
+// style2.
+var DefaultAccents = map[ string ]string{
+	LookStyle1: "#7ab8ef",
+	LookStyle2: "#0369a1",
 }
 
 // Brand is everything worked out from the three settings.
 type Brand struct {
 	Name     string `json:"name"`
 	Initials string `json:"initials"`
+	// Lettered is whether app.initials is set, which puts the letters on the
+	// icon in place of the app's mark.
+	Lettered bool `json:"-"`
 	// Accent is the main color: the icon's ground and the Mono theme's
 	// accent in both modes.
 	Accent string `json:"accent"`
 	// Look is app.look: style1 or style2. brand.js sets it on <html> as
 	// data-look, which style.css reads.
 	Look string `json:"look"`
-	// Ink is the initials on the icon. Style1: the accent's own deep shade.
+	// Ink is the mark or the initials on the icon. Style1: the accent's own deep shade.
 	// Style2: white, or near-black on an accent too light for white.
 	Ink string `json:"ink"`
 	// Second and SecondDark are the Mono theme's second color in light
 	// and dark mode. Style1: the accent's hue, a shade deeper for a light
 	// page and lighter for a dark one. Style2: a slate grey with a little of the
 	// accent in it, so the page stays neutral and the accent is the one color
-	// on it. TestEveryAccentIsReadable holds every palette color to theme.js's
-	// checks.
+	// on it. TestEveryAccentIsReadable holds both defaults to a readable
+	// mark.
 	Second     string `json:"second"`
 	SecondDark string `json:"second_dark"`
 }
 
 // From works out the brand. accent, initials and look are the settings as
-// written; empty means worked out from name, and the style1 look.
+// written; empty means DefaultAccents, worked out from name, and style1.
 func From( name string , accent string , initials string , look string ) ( result Brand ) {
 	name = strings.TrimSpace( name )
 	if look != LookStyle2 { look = LookStyle1 }
-	if accent == "" { accent = PaletteAccent( name , look ) }
+	if accent == "" { accent = DefaultAccents[ look ] }
 	accent = strings.ToLower( accent )
-	if initials == "" { initials = Initials( name ) }
+	lettered := initials != ""
+	if lettered == false { initials = Initials( name ) }
 	result = Brand{
 		Name:     name,
 		Initials: strings.ToUpper( initials ),
+		Lettered: lettered,
 		Accent:   accent,
 		Look:     look,
 	}
@@ -106,17 +87,6 @@ func From( name string , accent string , initials string , look string ) ( resul
 		result.Second = deepen( accent , 1.5 )
 		result.SecondDark = mix( "#ffffff" , accent , 35 )
 	}
-	return
-}
-
-// PaletteAccent is the look's palette color for this name: the same name
-// always gets the same color.
-func PaletteAccent( name string , look string ) ( result string ) {
-	palette := Palettes[ look ]
-	if palette == nil { palette = Palettes[ LookStyle1 ] }
-	hasher := fnv.New32a()
-	hasher.Write( []byte( strings.ToLower( strings.TrimSpace( name ) ) ) )
-	result = palette[ hasher.Sum32() % uint32( len( palette ) ) ]
 	return
 }
 

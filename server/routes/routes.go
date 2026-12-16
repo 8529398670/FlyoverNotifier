@@ -24,6 +24,7 @@ import (
 	instances "flyovernotifier/server/instances"
 	livereload "flyovernotifier/server/livereload"
 	errorpage "flyovernotifier/server/errorpage"
+	flights "flyovernotifier/server/flights"
 	flyover "flyovernotifier/server/flyover"
 	jobs "flyovernotifier/server/jobs"
 	language "flyovernotifier/server/language"
@@ -95,6 +96,8 @@ type Handlers struct {
 	// Views is the maps people have open, which the feed asks about too.
 	Views    *flyover.Views
 	Notifier *push.Notifier
+	// Routes is the airports flights go between (server/flights).
+	Routes   *flights.Routes
 	// Metrics counts requests for /metrics, set by main.go.
 	Metrics *metrics.Recorder
 	// LogStreams is who has the Logs screen open with Live on, one hub per
@@ -134,6 +137,7 @@ func New( manager *instances.Manager , settings *config.Holder , guard *security
 		Feed:     adsb.New( manager.Control() , settings ),
 		Live:     flyover.NewLive(),
 		Views:    flyover.NewViews(),
+		Routes:   flights.NewRoutes(),
 		Notifier: push.NewNotifier( manager , settings ),
 	}
 	return

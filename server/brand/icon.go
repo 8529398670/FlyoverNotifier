@@ -161,20 +161,31 @@ func paintOf( hex string ) ( result color.RGBA ) {
 	return
 }
 
-// SVG is the monogram as an SVG document.
-func ( brand Brand ) SVG() ( result []byte ) {
-	result = []byte( fmt.Sprintf( `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d">` +
-		`<path fill="%s" d="%s"/><path fill="%s" d="%s"/></svg>` + "\n",
-		canvas , canvas , brand.Accent , background( true ).d() , brand.Ink , letters( brand.Initials ).d() ) )
+// figure is what the icon shows at size pixels: the letters app.initials asks
+// for, or the app's mark when it is empty.
+func ( brand Brand ) figure( size int ) ( result path ) {
+	if brand.Lettered {
+		result = letters( brand.Initials )
+	} else {
+		result = mark( size <= smallMark )
+	}
 	return
 }
 
-// Picture is the monogram at size pixels square. rounded false fills the
+// SVG is the icon as an SVG document.
+func ( brand Brand ) SVG() ( result []byte ) {
+	result = []byte( fmt.Sprintf( `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d">` +
+		`<path fill="%s" d="%s"/><path fill="%s" d="%s"/></svg>` + "\n",
+		canvas , canvas , brand.Accent , background( true ).d() , brand.Ink , brand.figure( canvas ).d() ) )
+	return
+}
+
+// Picture is the icon at size pixels square. rounded false fills the
 // whole square, for the home-screen icon.
 func ( brand Brand ) Picture( size int , rounded bool ) ( result *image.RGBA ) {
 	result = image.NewRGBA( image.Rect( 0 , 0 , size , size ) )
 	background( rounded ).fill( result , paintOf( brand.Accent ) )
-	shape := letters( brand.Initials )
+	shape := brand.figure( size )
 	if len( shape ) > 0 { shape.fill( result , paintOf( brand.Ink ) ) }
 	return
 }

@@ -546,6 +546,12 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 },
 	} , handlers.listAircraft , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "GET" , "/api/aircraft/{hex}/flight" , apidoc.Op{
+		Summary: "Where an aircraft is flying from and to",
+		Description: "The airports it goes between, when it took off and about when it will land, as far as they can be found. Anything not known is null.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 404 },
+	} , handlers.aircraftFlight , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "GET" , "/api/alerts" , apidoc.Op{
 		Summary: "Your past alerts",
 		Description: "Every aircraft you were alerted about, as it was predicted at that moment, newest first. Kept for flyover.history_days.",
@@ -1896,6 +1902,12 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Title: "Bring a mirror up to date now (admin)",
 		Description: "Runs the mirror's sync now and answers with it; the sync also runs on its own every 30 seconds or so.",
 		AdminOnly: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "GET /api/aircraft/{hex}/flight" , handlers.aircraftFlight , mcp.Tool{
+		Name: "aircraft_flight",
+		Title: "Where an aircraft is flying from and to",
+		Description: "The airports it goes between, when it took off and about when it will land, as far as they can be found. Anything not known is null.",
+		ReadOnly: true,
 	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/aircraft" , handlers.listAircraft , mcp.Tool{
 		Name: "aircraft_list",

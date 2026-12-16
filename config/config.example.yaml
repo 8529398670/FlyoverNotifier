@@ -72,14 +72,12 @@ app:
   description: ""
 
   # The app's color: its icon, and the main color of the Mono theme. Empty
-  # picks one of app.look's colors from app.name, the same one every time;
-  # set #rrggbb to choose. [live]
+  # is sky blue; set #rrggbb to choose another. [live]
   accent: ""
 
-  # The letters on the app's icon. Empty takes them from app.name: the first
-  # letters of its first two words ("TodoBoard" and "Todo board" are TB).
-  # One to three letters or digits. To use a logo instead, put a square
-  # static/icon.png (512px or larger) in place. [live]
+  # Letters to show on the app's icon in place of the plane: one to three
+  # letters or digits. Empty shows the plane. To use a logo instead, put a
+  # square static/icon.png (512px or larger) in place. [live]
   initials: ""
 
   # How the app looks: style1 or style2. [live]
@@ -355,6 +353,10 @@ flyover:
   # Where the ground height of a zone is looked up when someone presses the
   # button. Empty hides the button.
   elevation_url: "https://api.open-meteo.com/v1/elevation"   # [live]
+  # Where the airports an airline flight goes between are looked up, when
+  # someone opens an aircraft on the map: a copy of
+  # https://github.com/vradarserver/standing-data. Empty switches it off.
+  routes_url: "https://raw.githubusercontent.com/vradarserver/standing-data/main" # [live]
   # How push services can reach whoever runs this: empty uses the server's
   # own address, else a mailto: address or an https:// URL. Set it if the
   # server has no https address, because Apple refuses a localhost subject.

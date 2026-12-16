@@ -181,6 +181,8 @@ type Feed struct {
 	aircraft map[ string ]map[ string ]*Aircraft
 	fixes    map[ fixID ]fix
 	lanes    map[ laneID ]*lane
+	// tracks is for where flights began (departure.go).
+	tracks   tracks
 
 	stop    context.CancelFunc
 	context context.Context
@@ -202,6 +204,7 @@ func New( control *db.Store , settings *config.Holder ) ( feed *Feed ) {
 		aircraft: map[ string ]map[ string ]*Aircraft{},
 		fixes:    map[ fixID ]fix{},
 		lanes:    map[ laneID ]*lane{},
+		tracks:   tracks{ known: map[ departureID ]departureAnswer{} },
 	}
 	for _ , source := range Sources { feed.lanes[ laneID{ source.Name , ServerHolder } ] = &lane{} }
 	feed.context , feed.stop = context.WithCancel( context.Background() )

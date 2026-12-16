@@ -1022,6 +1022,18 @@ map:
   # In an aircraft's popup. {knots} is its speed.
   popup_speed: "{knots} knots"
   popup_age: "Position {count} sec old"
+  # On its way to a zone. {when} is one of the when_ lines.
+  impact: "Time to impact, {zone}: {when}"
+  # Its flight. {from} and {to} are a city and an airport's code, {time} a time
+  # of day where the reader is, {length} one of the length_ lines.
+  flight_looking: "Looking up its flight..."
+  flight_unknown: "Route not known"
+  flight_route: "{from} to {to}"
+  departed: "Departed {time}, {length} ago"
+  departed_about: "Departed about {time}, {length} ago"
+  lands: "Lands about {time}, in {length}"
+  length_minutes: "{minutes} min"
+  length_hours: "{hours} hr {minutes} min"
   # Links in the popup, to other websites.
   link_track: "Live track"
   link_flight: "Flight details"

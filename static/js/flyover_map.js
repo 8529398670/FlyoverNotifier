@@ -40,6 +40,10 @@ const FlyoverMap = {
   payload: null,
   // The mark whose tooltip is open: marks are made again with each answer.
   openMark: "",
+  // Where each opened aircraft is flying, by its hex and name, and when that
+  // was asked. The server works out the landing again each time.
+  flights: {},
+  flightEveryMs: 60000,
 
   async init( me ) {
     Dom.show( Dom.get( "map-panel" ) , true );
@@ -279,7 +283,10 @@ const FlyoverMap = {
     element.classList.toggle( "is-presidential" , presidential && !coming );
     element.classList.toggle( "is-military" , aircraft.military && !presidential && !coming );
     if ( !AircraftIcons.of( aircraft.icon ).fixed ) element.querySelector( "svg" ).style.transform = "rotate(" + aircraft.track_deg + "deg)";
-    if ( marker.isPopupOpen() ) this.fillPopup( marker );
+    if ( marker.isPopupOpen() ) {
+      this.fillPopup( marker );
+      this.askFlight( marker );
+    }
     if ( coming || this.allPaths ) this.drawPath( aircraft , coming );
   },
 
@@ -342,6 +349,7 @@ const FlyoverMap = {
       links.replaceChildren( ...this.links( marker.aircraft ) );
       marker.popupCount = 0;
       this.fillPopup( marker );
+      this.askFlight( marker );
       // Moved into sight as it opens, and then not again: the map would jump
       // back each time someone scrolled away from it.
       marker.getPopup().options.autoPan = false;
@@ -355,6 +363,71 @@ const FlyoverMap = {
     // Only a popup that grew or shrank has to be placed again.
     if ( marker.popupCount !== lines.length ) marker.getPopup().update();
     marker.popupCount = lines.length;
+  },
+
+  flightKey( aircraft ) { return aircraft.hex + " " + aircraft.name; },
+
+  // Asked for only while an aircraft is open, and again every minute.
+  async askFlight( marker ) {
+    const key = this.flightKey( marker.aircraft );
+    const known = this.flights[ key ];
+    if ( known && Date.now() - known.askedAt < this.flightEveryMs ) return;
+    // Only those asked about lately are kept.
+    Object.keys( this.flights ).forEach( ( each ) => {
+      if ( Date.now() - this.flights[ each ].askedAt > 10 * this.flightEveryMs ) delete this.flights[ each ];
+    } );
+    const entry = { askedAt: Date.now() , flight: known ? known.flight : null , asking: true };
+    this.flights[ key ] = entry;
+    try {
+      entry.flight = await Api.request( "/api/aircraft/" + encodeURIComponent( marker.aircraft.hex ) + "/flight" );
+    } catch ( error ) {
+      // What was known before stays. The next minute asks again.
+    }
+    entry.asking = false;
+    if ( !marker.isPopupOpen() || this.flightKey( marker.aircraft ) !== key ) return;
+    // The first answer makes the popup taller, so it is moved into sight once
+    // more.
+    const popup = marker.getPopup();
+    popup.options.autoPan = !known;
+    this.fillPopup( marker );
+    popup.options.autoPan = false;
+  },
+
+  // Where it is from and going to, and the times, each only when known.
+  flightLines( aircraft ) {
+    const entry = this.flights[ this.flightKey( aircraft ) ];
+    if ( !entry || !entry.flight ) return [ I18n.get( entry && !entry.asking ? "map.flight_unknown" : "map.flight_looking" ) ];
+    const flight = entry.flight;
+    const lines = [];
+    const place = ( airport ) => ( airport.city || airport.name ) + " (" + airport.code + ")";
+    // The server knows both ends or neither.
+    if ( flight.origin && flight.destination ) lines.push( I18n.get( "map.flight_route" ).replace( "{from}" , () => place( flight.origin ) ).replace( "{to}" , () => place( flight.destination ) ) );
+    else lines.push( I18n.get( "map.flight_unknown" ) );
+    if ( flight.departed_at ) {
+      lines.push( I18n.get( flight.departed_estimated ? "map.departed_about" : "map.departed" )
+        .replace( "{time}" , this.clock( flight.departed_at ) )
+        .replace( "{length}" , this.length( Date.now() - Date.parse( flight.departed_at ) ) ) );
+    }
+    if ( flight.lands_at ) {
+      lines.push( I18n.get( "map.lands" )
+        .replace( "{time}" , this.clock( flight.lands_at ) )
+        .replace( "{length}" , this.length( Date.parse( flight.lands_at ) - Date.now() ) ) );
+    }
+    return lines;
+  },
+
+  // A time of day where the person is, with the day when it is not today.
+  clock( at ) {
+    const when = new Date( at );
+    const options = { hour: "numeric" , minute: "2-digit" };
+    if ( when.toDateString() !== new Date().toDateString() ) options.weekday = "short";
+    return when.toLocaleTimeString( [] , options );
+  },
+
+  length( milliseconds ) {
+    const minutes = Math.max( 0 , Math.round( milliseconds / 60000 ) );
+    if ( minutes < 60 ) return I18n.get( "map.length_minutes" ).replace( "{minutes}" , String( minutes ) );
+    return I18n.get( "map.length_hours" ).replace( "{hours}" , String( Math.floor( minutes / 60 ) ) ).replace( "{minutes}" , String( minutes % 60 ) );
   },
 
   // Where to read more about an aircraft.
@@ -371,13 +444,18 @@ const FlyoverMap = {
   },
 
   popupLines( aircraft ) {
-    const lines = [
+    const impacts = aircraft.passes.map( ( pass ) => I18n.get( "map.impact" )
+      .replace( "{zone}" , () => pass.zone_name )
+      .replace( "{when}" , this.when( pass.pass_in_seconds ) ) );
+    const lines = impacts.concat( this.flightLines( aircraft ) , [
       [ aircraft.description || aircraft.type , aircraft.registration ].filter( Boolean ).join( " · " ),
       [ aircraft.icon === "unknown" ? "" : AircraftIcons.label( aircraft.icon ) , aircraft.military ? I18n.get( "map.military" ) : "" ].filter( Boolean ).join( " · " ),
-      aircraft.on_ground ? I18n.get( "map.on_ground" ) : aircraft.altitude_ft === null ? I18n.get( "map.altitude_unknown" ) : Units.height( aircraft.altitude_ft ),
-      I18n.get( "map.popup_speed" ).replace( "{knots}" , String( Math.round( aircraft.speed_kt ) ) ),
+      [
+        aircraft.on_ground ? I18n.get( "map.on_ground" ) : aircraft.altitude_ft === null ? I18n.get( "map.altitude_unknown" ) : Units.height( aircraft.altitude_ft ),
+        I18n.get( "map.popup_speed" ).replace( "{knots}" , String( Math.round( aircraft.speed_kt ) ) ),
+      ].join( " · " ),
       I18n.get( "map.popup_age" ).replace( "{count}" , String( aircraft.age_seconds ) ),
-    ].filter( Boolean ).concat( aircraft.crossings.map( ( crossing ) => this.crossingLine( crossing ) ) );
+    ] ).filter( Boolean ).concat( aircraft.crossings.map( ( crossing ) => this.crossingLine( crossing ) ) );
     if ( aircraft.nearest ) lines.push( this.nearestLine( aircraft.nearest ) );
     return [ Dom.el( "strong" , { text: aircraft.name } ) ].concat( lines.map( ( line ) => Dom.el( "div" , { text: line } ) ) );
   },

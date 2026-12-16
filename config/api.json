@@ -499,6 +499,34 @@
         ],
         "type": "object"
       },
+      "Airport": {
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "code": {
+            "description": "The three letters on a ticket, else the ICAO code.",
+            "type": "string"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lon": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "city",
+          "code",
+          "lat",
+          "lon",
+          "name"
+        ],
+        "type": "object"
+      },
       "BulkReply": {
         "properties": {
           "done": {
@@ -9895,6 +9923,118 @@
           }
         ],
         "summary": "Aircraft on the map, or around you and your zones",
+        "tags": [
+          "Flyovers"
+        ]
+      }
+    },
+    "/api/aircraft/{hex}/flight": {
+      "get": {
+        "description": "The airports it goes between, when it took off and about when it will land, as far as they can be found. Anything not known is null.",
+        "operationId": "get_api_aircraft_hex_flight",
+        "parameters": [
+          {
+            "description": "The aircraft's hex, from GET /api/aircraft (aircraft_list over MCP).",
+            "in": "path",
+            "name": "hex",
+            "required": true,
+            "schema": {
+              "maxLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "departed_at": {
+                      "description": "When it took off, or null when not known.",
+                      "format": "date-time",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "departed_estimated": {
+                      "description": "True when departed_at is worked out from the distance flown, because the takeoff was not seen.",
+                      "type": "boolean"
+                    },
+                    "destination": {
+                      "description": "Where it is expected to land, or null when not known.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Airport"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "hex": {
+                      "type": "string"
+                    },
+                    "lands_at": {
+                      "description": "When it should land, estimated from the distance left and its speed. Not the airline's schedule. Null when not known.",
+                      "format": "date-time",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "origin": {
+                      "description": "Where it left from, or null when not known. Only airline flights have a published route, and one the aircraft is plainly not flying is left out.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Airport"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "departed_at",
+                    "departed_estimated",
+                    "destination",
+                    "hex",
+                    "lands_at",
+                    "origin"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Where an aircraft is flying from and to",
         "tags": [
           "Flyovers"
         ]

@@ -231,6 +231,7 @@ type FlyoverSection struct {
 	AvioADSBURL      string `yaml:"avioadsb_url"`
 	ADSBExchangeURL  string `yaml:"adsbexchange_url"`
 	ElevationURL     string `yaml:"elevation_url"`
+	RoutesURL        string `yaml:"routes_url"`
 	PushSubject      string `yaml:"push_subject"`
 }
 
@@ -885,6 +886,7 @@ func ( file *File ) Validate() ( err error ) {
 	check( validSourceURL( file.Flyover.AvioADSBURL ) , "flyover.avioadsb_url must be an http(s) address" )
 	check( validSourceURL( file.Flyover.ADSBExchangeURL ) , "flyover.adsbexchange_url must be an http(s) address" )
 	check( file.Flyover.ElevationURL == "" || validSourceURL( file.Flyover.ElevationURL ) , "flyover.elevation_url must be empty or an http(s) address" )
+	check( file.Flyover.RoutesURL == "" || validSourceURL( file.Flyover.RoutesURL ) , "flyover.routes_url must be empty or an http(s) address" )
 	check( validPushSubject( file.Flyover.PushSubject ) , "flyover.push_subject must be empty, a mailto: address, or an https:// URL" )
 	check( file.Files.MaxFileBytes > 0 , "files.max_file_bytes must be positive" )
 	check( file.Files.QuotaBytesPerUser > 0 , "files.quota_bytes_per_user must be positive" )

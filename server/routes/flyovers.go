@@ -8,6 +8,7 @@ import (
 	fiber "github.com/gofiber/fiber/v3"
 
 	adsb "flyovernotifier/server/adsb"
+	flights "flyovernotifier/server/flights"
 	flyover "flyovernotifier/server/flyover"
 	geo "flyovernotifier/server/geo"
 	models "flyovernotifier/server/models"
@@ -257,6 +258,65 @@ func newAircraftRow( aircraft *adsb.Aircraft , now time.Time ) ( row aircraftRow
 		feet := aircraft.AltitudeFt
 		row.AltitudeFt = &feet
 	}
+	return
+}
+
+type airportRow struct {
+	geo.Point
+	Code string `json:"code" jsonschema_description:"The three letters on a ticket, else the ICAO code."`
+	Name string `json:"name"`
+	City string `json:"city"`
+}
+
+func ( airportRow ) APIName() ( name string ) { name = "Airport"; return }
+
+func newAirportRow( airport *flights.Airport ) ( row *airportRow ) {
+	if airport == nil { return }
+	row = &airportRow{ Point: airport.Point , Code: airport.IATA , Name: airport.Name , City: airport.City }
+	if row.Code == "" { row.Code = airport.Code }
+	return
+}
+
+type flightRequest struct {
+	Hex string `json:"hex" path:"hex" jsonschema:"maxLength=16" jsonschema_description:"The aircraft's hex, from GET /api/aircraft (aircraft_list over MCP)."`
+}
+
+type flightReply struct {
+	Hex               string      `json:"hex"`
+	Origin            *airportRow `json:"origin" jsonschema_description:"Where it left from, or null when not known. Only airline flights have a published route, and one the aircraft is plainly not flying is left out."`
+	Destination       *airportRow `json:"destination" jsonschema_description:"Where it is expected to land, or null when not known."`
+	DepartedAt        *time.Time  `json:"departed_at" jsonschema_description:"When it took off, or null when not known."`
+	DepartedEstimated bool        `json:"departed_estimated" jsonschema_description:"True when departed_at is worked out from the distance flown, because the takeoff was not seen."`
+	LandsAt           *time.Time  `json:"lands_at" jsonschema_description:"When it should land, estimated from the distance left and its speed. Not the airline's schedule. Null when not known."`
+}
+
+// aircraftFlight is asked for when someone opens one aircraft, not for every
+// one on the map: the takeoff costs a request to a source with few.
+//
+// @route("GET /api/aircraft/{hex}/flight", summary="Where an aircraft is flying from and to",
+//     tag="Flyovers", errors=(404,),
+//     description="The airports it goes between, when it took off and about when it will land, as far as they can be found. Anything not known is null.",
+//     mcp="aircraft_flight", read_only=True,
+// )
+func ( handlers *Handlers ) aircraftFlight( c fiber.Ctx , in *flightRequest ) ( reply *flightReply , err error ) {
+	prefs , err := models.GetFlyoverPrefs( handlers.store( c ) , security.UserFrom( c ).ID )
+	if err != nil { return }
+	choice := flyover.ChoiceOf( prefs )
+	var aircraft *adsb.Aircraft
+	for _ , each := range handlers.Feed.Aircraft( choice ) {
+		if each.Hex == in.Hex { aircraft = &each }
+	}
+	if aircraft == nil {
+		err = refuse( fiber.StatusNotFound , "no such aircraft in sight" )
+		return
+	}
+	first , seen := adsb.Departure{} , false
+	if aircraft.OnGround == false && choice.Admits( adsb.SourceOpenSky ) { first , seen = handlers.Feed.Departure( aircraft ) }
+	airports := handlers.Routes.Find( handlers.cfg().Flyover.RoutesURL , aircraft.Flight )
+	flight := flights.Work( aircraft , airports , first , seen , time.Now() )
+	reply = &flightReply{ Hex: aircraft.Hex , Origin: newAirportRow( flight.Origin ) , Destination: newAirportRow( flight.Destination ) , DepartedEstimated: flight.DepartedEstimated }
+	if flight.DepartedAt.IsZero() == false { reply.DepartedAt = &flight.DepartedAt }
+	if flight.LandsAt.IsZero() == false { reply.LandsAt = &flight.LandsAt }
 	return
 }
 

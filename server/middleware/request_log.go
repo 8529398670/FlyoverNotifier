@@ -73,6 +73,9 @@ func skipRequestLog( method string , raw_path string , settings config.LogsConfi
 	switch {
 	case request_path == "/api/logs/events" , request_path == "/api/health" , request_path == "/api/ready" , request_path == "/metrics":
 		skip = true
+	// An aircraft open on the map asks about its flight every minute.
+	case strings.HasPrefix( request_path , "/api/aircraft/" ):
+		skip = true
 	// An open map asks for the first every few seconds, and a phone being
 	// followed sends the second.
 	case request_path == "/api/aircraft" , request_path == "/api/location":

@@ -59,6 +59,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`admin_switch_on_invite_link`](#admin_switch_on_invite_link) | [`POST /api/admin/invite-links/{link_id}/switch-on`](api.md#post-apiadmininvite-linkslink_idswitch-on) | admin keys | Switch an invite link back on (admin) |
 | [`admin_switch_on_invite_link_bulk`](#admin_switch_on_invite_link_bulk) | [`POST /api/bulk/admin/invite-links/switch-on`](api.md#post-apibulkadmininvite-linksswitch-on) | admin keys | Switch an invite link back on, for many at once (admin) |
 | [`admin_sync_mirror`](#admin_sync_mirror) | [`POST /api/admin/mirrors/{mirror_id}/sync`](api.md#post-apiadminmirrorsmirror_idsync) | admin keys | Bring a mirror up to date now (admin) |
+| [`aircraft_flight`](#aircraft_flight) | [`GET /api/aircraft/{hex}/flight`](api.md#get-apiaircrafthexflight) | any key | Where an aircraft is flying from and to |
 | [`aircraft_list`](#aircraft_list) | [`GET /api/aircraft`](api.md#get-apiaircraft) | any key | Aircraft on the map, or around you and your zones |
 | [`alerts_list`](#alerts_list) | [`GET /api/alerts`](api.md#get-apialerts) | any key | Your past alerts |
 | [`cancel_my_login_link`](#cancel_my_login_link) | [`POST /api/account/login-link/cancel`](api.md#post-apiaccountlogin-linkcancel) | any key | Stop your own login link working |
@@ -987,6 +988,22 @@ Runs the mirror's sync now and answers with it; the sync also runs on its own ev
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `mirror_id` | integer | yes | at least 1 | The mirror's id, from GET /api/admin/mirrors (admin_list_mirrors over MCP). |
+
+## aircraft_flight
+
+The airports it goes between, when it took off and about when it will land, as far as they can be found. Anything not known is null.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/aircraft/{hex}/flight`](api.md#get-apiaircrafthexflight) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `hex` | string | yes | at most 16 characters | The aircraft's hex, from GET /api/aircraft (aircraft_list over MCP). |
 
 ## aircraft_list
 

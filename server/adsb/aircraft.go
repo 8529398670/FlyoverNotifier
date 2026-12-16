@@ -4,7 +4,8 @@
 //   - aircraft.go is one aircraft and reading a service's answer;
 //   - sources.go is the services: how each is asked, and how often;
 //   - areas.go turns the places into as few questions as possible;
-//   - feed.go does the asking and holds the result.
+//   - feed.go does the asking and holds the result;
+//   - departure.go asks where one aircraft's flight began.
 //
 // Every service here answers in the readsb / ADSBExchange v2 shape, so there
 // is one parser.
