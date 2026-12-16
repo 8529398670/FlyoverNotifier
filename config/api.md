@@ -5804,6 +5804,7 @@ The shapes the routes above refer to by name.
 | `crossings` | array of [`PathCrossing`](#pathcrossing) | yes |  | Every place the path crosses the edge of one of your switched-on zones, whether or not it would alert. |
 | `description` | string | yes |  |  |
 | `hex` | string | yes |  |  |
+| `icon` | string | yes |  | The class of aircraft it looks like, for drawing it: airliner, fighter, helicopter and so on. unknown when nothing says. |
 | `kind` | string | yes |  | What it probably sounds like, such as helicopter or airliner. |
 | `lat` | number | yes |  |  |
 | `lon` | number | yes |  |  |
@@ -5902,6 +5903,7 @@ The shapes the routes above refer to by name.
 | `distance_m` | number | yes |  |  |
 | `from_deg` | number | yes |  | The direction it came from, in degrees clockwise from north. |
 | `hex` | string | yes |  |  |
+| `icon` | string | yes |  | The class of aircraft it looks like, for drawing it: airliner, fighter, helicopter and so on. unknown when nothing says. |
 | `id` | string | yes |  |  |
 | `loudest_db` | number | yes |  | A rough estimate of how loud it would be at the zone. |
 | `map_id` | string | yes |  | The saved map the zone was in then, empty for none. |

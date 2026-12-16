@@ -1035,6 +1035,9 @@ map:
   crossing_out: "Leaves {zone} {when}, {altitude}"
   nearest: "Nearest to you {when}: {distance} away, {altitude}"
   credits: "Aircraft positions from"
+  # The list of icons under the map.
+  key_heading: "What the icons mean"
+  key_colors: "Red is on its way to a zone, green is military, blue is Air Force One."
   here: "You are here"
   follow_denied: "This browser would not share your location. Allow it in the browser's settings, then try again."
   follow_insecure: "Your location is only available over https."
@@ -1044,6 +1047,40 @@ map:
   unit_km: "km"
   unit_ft: "ft"
   unit_m: "m"
+
+# The name of each aircraft icon (static/js/aircraft_icons.js), in the key under
+# the map and in an aircraft's popup.
+aircraft_icons:
+  airliner: "Airliner"
+  heavy: "Wide-body airliner"
+  four_jet: "Four-engine jet"
+  air_force_one: "Air Force One"
+  regional_jet: "Rear-engine jet"
+  business_jet: "Business jet"
+  turboprop: "Twin turboprop"
+  four_prop: "Four-engine propeller plane"
+  twin_prop: "Small twin propeller plane"
+  single_prop: "Small propeller plane"
+  biplane: "Biplane"
+  ultralight: "Ultralight"
+  glider: "Glider"
+  balloon: "Balloon"
+  airship: "Airship"
+  helicopter: "Helicopter"
+  military_helicopter: "Military helicopter"
+  tandem_helicopter: "Twin-rotor helicopter"
+  tiltrotor: "Tiltrotor"
+  fighter: "Fighter or jet trainer"
+  bomber: "Bomber"
+  stealth_bomber: "Stealth bomber"
+  military_transport: "Military transport jet"
+  tanker: "Refueling tanker"
+  radar_plane: "Radar plane"
+  spy_plane: "Spy plane"
+  drone: "Drone"
+  rocket: "Spacecraft"
+  vehicle: "Ground vehicle"
+  unknown: "Unknown"
 
 # Saved maps: the picker over the map and its form (static/js/maps.js).
 maps:

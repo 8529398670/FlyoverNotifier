@@ -21,7 +21,7 @@ const Alerts = {
     return Pager.load( "alerts-table" , "alerts" ,
       ( offset ) => Api.request( "/api/alerts" + Api.query( Object.assign( { offset } , Pager.params( "alerts-table" ) ) ) ) ,
       ( alert ) => {
-        const name = Dom.el( "div" , { class: "d-flex flex-wrap align-items-center gap-2" , children: [ Dom.el( "span" , { class: "fw-semibold" , text: alert.name } ) ] } );
+        const name = Dom.el( "div" , { class: "d-flex flex-wrap align-items-center gap-2" , children: [ AircraftIcons.svg( alert.icon ) , Dom.el( "span" , { class: "fw-semibold" , text: alert.name } ) ] } );
         if ( alert.military ) name.appendChild( Dom.badge( I18n.get( "map.military" ) , "dark" ) );
         Dom.get( "alerts-table" ).querySelector( "tbody" ).appendChild( Dom.el( "tr" , { attrs: { "data-key": "alert-" + alert.id } , children: [
           Dom.el( "td" , { children: [ name , Dom.el( "div" , { class: "small text-body-secondary" , text: alert.description || alert.type } ) ] } ),

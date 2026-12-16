@@ -50,6 +50,11 @@ place nobody is looking at yet takes a few seconds to fill in. Zoomed out past
 about 1,000 miles across, only aircraft around the middle of the map are found,
 and the line above it says so.
 
+- Each aircraft is drawn as what it is: airliner, small propeller plane,
+  helicopter, fighter, tanker and so on, 30 in all. **What the icons mean**,
+  under the map, lists them. Green is military, red is on its way to a zone and
+  blue is Air Force One. One that reports neither its type nor its class is a
+  plain arrowhead.
 - Click an aircraft for what is known about it, and links to its live track,
   flight details and photos. A link opens in a new tab. Cmd-click, or Ctrl-click
   on Windows and Linux, opens that tab behind the map: browsers leave that

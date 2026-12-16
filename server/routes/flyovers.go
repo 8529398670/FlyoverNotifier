@@ -58,6 +58,7 @@ type aircraftRow struct {
 	Type         string      `json:"type"`
 	Description  string      `json:"description"`
 	Kind         string      `json:"kind" jsonschema_description:"What it probably sounds like, such as helicopter or airliner."`
+	Icon         string      `json:"icon" jsonschema_description:"The class of aircraft it looks like, for drawing it: airliner, fighter, helicopter and so on. unknown when nothing says."`
 	Military     bool        `json:"military"`
 	Lat          float64     `json:"lat"`
 	Lon          float64     `json:"lon"`
@@ -247,7 +248,7 @@ func rounded( point geo.Point ) ( result geo.Point ) {
 func newAircraftRow( aircraft *adsb.Aircraft , now time.Time ) ( row aircraftRow ) {
 	row = aircraftRow{
 		Hex: aircraft.Hex , Name: aircraft.Name() , Registration: aircraft.Registration , Type: aircraft.Type , Description: aircraft.Description,
-		Kind: flyover.KindOf( aircraft ) , Military: aircraft.Military , Lat: aircraft.Lat , Lon: aircraft.Lon,
+		Kind: flyover.KindOf( aircraft ) , Icon: flyover.IconOf( aircraft ) , Military: aircraft.Military , Lat: aircraft.Lat , Lon: aircraft.Lon,
 		OnGround: aircraft.OnGround , SpeedKt: aircraft.SpeedKt , TrackDeg: aircraft.TrackDeg , RateFpm: aircraft.RateFpm,
 		AgeSeconds: int( now.Sub( aircraft.SeenAt ).Seconds() ) , Source: aircraft.Source,
 		Passes: []passRow{} , Path: []geo.Point{} , Crossings: []crossingRow{},
@@ -270,6 +271,7 @@ type alertRow struct {
 	Registration string    `json:"registration"`
 	Type         string    `json:"type"`
 	Description  string    `json:"description"`
+	Icon         string    `json:"icon" jsonschema_description:"The class of aircraft it looks like, for drawing it: airliner, fighter, helicopter and so on. unknown when nothing says."`
 	Military     bool      `json:"military"`
 	CreatedAt    time.Time `json:"created_at"`
 	PassAt       time.Time `json:"pass_at" jsonschema_description:"When it was predicted to be nearest."`
@@ -307,7 +309,7 @@ func ( handlers *Handlers ) listAlerts( c fiber.Ctx , in *listAlertsRequest ) ( 
 	for _ , alert := range alerts {
 		rows = append( rows , alertRow{
 			ID: alert.ID , ZoneID: alert.ZoneID , ZoneName: alert.ZoneName , MapID: alert.MapID , MapName: alert.MapName , Hex: alert.Hex , Name: alert.Name,
-			Registration: alert.Registration , Type: alert.Type , Description: alert.Description , Military: alert.Military,
+			Registration: alert.Registration , Type: alert.Type , Description: alert.Description , Icon: flyover.AlertIcon( alert ) , Military: alert.Military,
 			CreatedAt: alert.CreatedAt , PassAt: alert.PassAt , DistanceM: alert.DistanceM , AltitudeFt: alert.AltitudeFt,
 			FromDeg: alert.FromDeg , LoudestDb: alert.LoudestDb , Overhead: alert.Overhead , Quiet: alert.Quiet,
 		} )

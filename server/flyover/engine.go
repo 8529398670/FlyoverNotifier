@@ -361,6 +361,7 @@ func newAlert( zone *models.Zone , aircraft *adsb.Aircraft , pass *Pass , now ti
 		Registration: aircraft.Registration,
 		Type:         aircraft.Type,
 		Description:  aircraft.Description,
+		Category:     aircraft.Category,
 		Military:     aircraft.Military,
 		CreatedAt:    now.UTC(),
 		PassAt:       now.Add( pass.ClosestIn ).UTC(),

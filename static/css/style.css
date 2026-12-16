@@ -587,13 +587,22 @@ html { scrollbar-gutter: stable; overflow-anchor: auto; }
 .flyover-map.is-drawing { cursor: crosshair; }
 .leaflet-container { font: inherit; }
 .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--app-surface); color: var(--app-text); }
-/* One aircraft: an arrowhead turned to its track, white-edged to show on any
-   tile. The tiles are light in every theme, so these colors are too. */
+/* One aircraft (js/aircraft_icons.js), turned to its track. On the map it is
+   white-edged to show on any tile. The tiles are light in every theme, so
+   these colors are too. */
+.aircraft-shape { display: block; flex: none; width: 1.75rem; height: 1.75rem; overflow: visible; }
+.aircraft-body { fill: currentColor; }
+.aircraft-detail { fill: var(--app-surface); }
 .aircraft-icon { color: #37474f; }
-.aircraft-icon.is-coming { color: #c62828; }
 .aircraft-icon.is-military { color: #4a6b1f; }
-.aircraft-icon svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.aircraft-icon path { fill: currentColor; stroke: #ffffff; stroke-width: 1.5; }
+.aircraft-icon.is-presidential { color: #0b4f9e; }
+.aircraft-icon.is-coming { color: #c62828; }
+.aircraft-icon .aircraft-shape { width: 100%; height: 100%; }
+.flyover-map.is-far .aircraft-icon .aircraft-shape { scale: 0.7; }
+/* The edge goes under the fill, so parts that overlap read as one shape. */
+.aircraft-icon .aircraft-body { stroke: #ffffff; stroke-width: 5; stroke-linejoin: round; paint-order: stroke; }
+.aircraft-icon .aircraft-detail { fill: #ffffff; }
+.aircraft-key { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.5rem 1rem; }
 .flyover-map .leaflet-tooltip { background: var(--app-surface); color: var(--app-text); }
 .zone-corner { border: 2px solid #ffffff; border-radius: var(--app-radius-pill); background: #1f5fd6; box-shadow: var(--app-shadow-sm); cursor: grab; }
 .here-dot { border: 3px solid #ffffff; border-radius: var(--app-radius-pill); background: #1f5fd6; box-shadow: var(--app-shadow); }

@@ -726,6 +726,11 @@
                   </div>
                   <p id="zone-draw-hint" class="alert alert-info py-2 mb-0" role="status" hidden></p>
                   <div id="flyover-map" class="flyover-map" role="application" data-i18n-attr="aria-label:map.heading"></div>
+                  <details>
+                    <summary data-i18n="map.key_heading"></summary>
+                    <p class="small text-body-secondary mt-2 mb-2" data-i18n="map.key_colors"></p>
+                    <ul id="aircraft-key" class="aircraft-key list-unstyled small mb-0"></ul>
+                  </details>
                   <p id="map-credits" class="small text-body-secondary mb-0"></p>
                 </div>
               </section>
@@ -1924,6 +1929,7 @@
   <script src="/js/live.js"></script>
   <script src="/vendor/leaflet/leaflet.js"></script>
   <script src="/js/units.js"></script>
+  <script src="/js/aircraft_icons.js"></script>
   <script src="/js/flyover_map.js"></script>
   <script src="/js/maps.js"></script>
   <script src="/js/zones.js"></script>

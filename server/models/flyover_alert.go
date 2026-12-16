@@ -25,6 +25,8 @@ type FlyoverAlert struct {
 	Registration string    `json:"registration"`
 	Type         string    `json:"type"`
 	Description  string    `json:"description"`
+	// Category is the emitter category, empty on alerts from before it was kept.
+	Category     string    `json:"category,omitempty"`
 	Military     bool      `json:"military"`
 	CreatedAt    time.Time `json:"created_at"`
 	// PassAt is when it was expected to be nearest.

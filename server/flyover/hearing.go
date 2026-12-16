@@ -54,7 +54,7 @@ var typeKinds = []struct {
 	types string
 }{
 	{ KindFighter , "F14 F15 F16 F18* F22 F35* F5 F4 A10 T38 HAWK EUFI TOR RFAL GR* MG29 SU27 SU30 SU35 B1 B52 B2 A4 AJET L39 T45 F117 HRZ* MIR*" },
-	{ KindMilHeavy , "C17 C5 C5M K35* KC10 KC46 E3* E6 E8 A400 C130 C30J C135 R135 P3 P8 AN12 AN22 A124 IL76 C141 VC25 E4 V22" },
+	{ KindMilHeavy , "C17 C5 C5M K35* KC10 KC46 E3 E3CF E3TF E6 E8 A400 C130 C30J C135 R135 P3 P8 AN12 AN22 A124 IL76 C141 VC25 E4 V22" },
 	// Before the patterns further down that would take them in.
 	{ KindBusiness , "H25* HA4T HDJT" },
 	{ KindPiston , "C72R C77R C82R GLAS" },
@@ -65,6 +65,18 @@ var typeKinds = []struct {
 	{ KindBusiness , "C25* C5* C6* C68* C7* C750 GLF* GL* GA* CL* LJ* FA* F2TH F900 E50P E55P E35L E545 E550 PRM1 BE40 SF50 G280 ASTR" },
 	{ KindTurboprop , "AT4* AT7* DH8* SF34 B190 BE20 BE30 BE35T B350 BE9* C208 PC12 PC6* PC24 TBM* SW* JS* D328 D228 E120 F50 PAY* MU2 P180 C441 C425 AC90 P46T M600 KODI AN2*" },
 	{ KindPiston , "C1* C2* C3* C4* P28* PA* P32* P46P BE* SR2* DA* DV20 M20* AA* RV* BL8 CH7* C42 TL* T6 T34* G115 LNC* COL* S22T" },
+}
+
+// matchesType is whether a type designator is one of a list like those above.
+func matchesType( designator string , types string ) ( result bool ) {
+	for _ , pattern := range strings.Fields( types ) {
+		prefix , open := strings.CutSuffix( pattern , "*" )
+		if designator == pattern || ( open && strings.HasPrefix( designator , prefix ) ) {
+			result = true
+			return
+		}
+	}
+	return
 }
 
 // KindOf is the kind an aircraft most likely is.
@@ -82,12 +94,9 @@ func KindOf( aircraft *adsb.Aircraft ) ( kind string ) {
 	}
 	if aircraft.Type != "" {
 		for _ , group := range typeKinds {
-			for _ , pattern := range strings.Fields( group.types ) {
-				prefix , open := strings.CutSuffix( pattern , "*" )
-				if aircraft.Type == pattern || ( open && strings.HasPrefix( aircraft.Type , prefix ) ) {
-					kind = group.kind
-					return
-				}
+			if matchesType( aircraft.Type , group.types ) {
+				kind = group.kind
+				return
 			}
 		}
 	}

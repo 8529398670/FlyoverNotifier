@@ -318,6 +318,10 @@
           "hex": {
             "type": "string"
           },
+          "icon": {
+            "description": "The class of aircraft it looks like, for drawing it: airliner, fighter, helicopter and so on. unknown when nothing says.",
+            "type": "string"
+          },
           "kind": {
             "description": "What it probably sounds like, such as helicopter or airliner.",
             "type": "string"
@@ -400,6 +404,7 @@
           "crossings",
           "description",
           "hex",
+          "icon",
           "kind",
           "lat",
           "lon",
@@ -680,6 +685,10 @@
           "hex": {
             "type": "string"
           },
+          "icon": {
+            "description": "The class of aircraft it looks like, for drawing it: airliner, fighter, helicopter and so on. unknown when nothing says.",
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -732,6 +741,7 @@
           "distance_m",
           "from_deg",
           "hex",
+          "icon",
           "id",
           "loudest_db",
           "map_id",

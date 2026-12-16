@@ -23,6 +23,7 @@ const FlyoverMap = {
   viewID: Math.random().toString( 36 ).slice( 2 , 10 ),
   // Where the map was left, in this browser.
   placeKey: "map-place",
+  nearZoom: 8,
   map: null,
   zoneLayer: null,
   pathLayer: null,
@@ -68,6 +69,9 @@ const FlyoverMap = {
     } );
 
     this.map.on( "moveend" , () => this.onMoved() );
+    this.map.on( "zoomend" , () => this.paintZoom() );
+    this.paintZoom();
+    AircraftIcons.fillKey( Dom.get( "aircraft-key" ) );
 
     // Leaflet measures its box once, and a hidden screen has no size.
     window.addEventListener( "nav" , ( event ) => {
@@ -83,6 +87,11 @@ const FlyoverMap = {
     const button = Dom.get( "map-paths" );
     button.setAttribute( "aria-pressed" , String( this.allPaths ) );
     button.classList.toggle( "active" , this.allPaths );
+  },
+
+  // Far out, the icons are drawn smaller so they do not hide each other.
+  paintZoom() {
+    Dom.get( "flyover-map" ).classList.toggle( "is-far" , this.map.getZoom() < this.nearZoom );
   },
 
   showing() {
@@ -254,18 +263,22 @@ const FlyoverMap = {
     const at = this.at( aircraft );
     let marker = this.markers[ aircraft.hex ];
     if ( !marker ) {
-      marker = L.marker( at , { icon: this.icon() , alt: aircraft.name , title: aircraft.name } );
+      marker = L.marker( at , { icon: this.icon( aircraft.icon ) , alt: aircraft.name , title: aircraft.name } );
       this.addPopup( marker );
       marker.addTo( this.map );
       this.markers[ aircraft.hex ] = marker;
     }
+    // Another source can know a type the first one did not.
+    if ( marker.aircraft && marker.aircraft.icon !== aircraft.icon ) marker.setIcon( this.icon( aircraft.icon ) );
     marker.aircraft = aircraft;
     marker.setLatLng( at );
     marker.setZIndexOffset( coming ? 1000 : 0 );
     const element = marker.getElement();
     element.classList.toggle( "is-coming" , coming );
-    element.classList.toggle( "is-military" , aircraft.military && !coming );
-    element.querySelector( "svg" ).style.transform = "rotate(" + aircraft.track_deg + "deg)";
+    const presidential = aircraft.icon === "air_force_one";
+    element.classList.toggle( "is-presidential" , presidential && !coming );
+    element.classList.toggle( "is-military" , aircraft.military && !presidential && !coming );
+    if ( !AircraftIcons.of( aircraft.icon ).fixed ) element.querySelector( "svg" ).style.transform = "rotate(" + aircraft.track_deg + "deg)";
     if ( marker.isPopupOpen() ) this.fillPopup( marker );
     if ( coming || this.allPaths ) this.drawPath( aircraft , coming );
   },
@@ -304,17 +317,11 @@ const FlyoverMap = {
       .replace( "{altitude}" , Units.height( nearest.altitude_ft ) );
   },
 
-  icon() {
-    const space = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS( space , "svg" );
-    svg.setAttribute( "viewBox" , "0 0 24 24" );
-    svg.setAttribute( "aria-hidden" , "true" );
-    const path = document.createElementNS( space , "path" );
-    path.setAttribute( "d" , "M12 2 L20 21 L12 16.5 L4 21 Z" );
-    svg.appendChild( path );
+  icon( name ) {
     const holder = document.createElement( "div" );
-    holder.appendChild( svg );
-    return L.divIcon( { className: "aircraft-icon" , iconSize: [ 22 , 22 ] , html: holder } );
+    holder.appendChild( AircraftIcons.svg( name ) );
+    const size = Math.round( AircraftIcons.pixels * AircraftIcons.of( name ).scale );
+    return L.divIcon( { className: "aircraft-icon" , iconSize: [ size , size ] , html: holder } );
   },
 
   // The lines change every few seconds and the links never do, so the links
@@ -366,7 +373,7 @@ const FlyoverMap = {
   popupLines( aircraft ) {
     const lines = [
       [ aircraft.description || aircraft.type , aircraft.registration ].filter( Boolean ).join( " · " ),
-      aircraft.military ? I18n.get( "map.military" ) : "",
+      [ aircraft.icon === "unknown" ? "" : AircraftIcons.label( aircraft.icon ) , aircraft.military ? I18n.get( "map.military" ) : "" ].filter( Boolean ).join( " · " ),
       aircraft.on_ground ? I18n.get( "map.on_ground" ) : aircraft.altitude_ft === null ? I18n.get( "map.altitude_unknown" ) : Units.height( aircraft.altitude_ft ),
       I18n.get( "map.popup_speed" ).replace( "{knots}" , String( Math.round( aircraft.speed_kt ) ) ),
       I18n.get( "map.popup_age" ).replace( "{count}" , String( aircraft.age_seconds ) ),
@@ -399,7 +406,7 @@ const FlyoverMap = {
         attrs: { type: "button" },
         on: { click: () => this.focus( aircraft.hex ) },
       } );
-      const head = Dom.el( "div" , { class: "d-flex flex-wrap align-items-center gap-2" , children: [ name ] } );
+      const head = Dom.el( "div" , { class: "d-flex flex-wrap align-items-center gap-2" , children: [ AircraftIcons.svg( aircraft.icon ) , name ] } );
       if ( aircraft.military ) head.appendChild( Dom.badge( I18n.get( "map.military" ) , "dark" ) );
       return Dom.el( "li" , { attrs: { "data-key": aircraft.hex + pass.zone_id } , children: [ head , Dom.el( "div" , { class: "small" , text: line } ) ] } );
     } ) );
