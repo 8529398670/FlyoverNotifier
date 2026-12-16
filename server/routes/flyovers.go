@@ -100,7 +100,8 @@ type aircraftReply struct {
 const (
 	// aircraftMost is how many aircraft one answer has, nearest the middle of
 	// the box first, and pathsMost how many of them can be drawn with their
-	// paths before those are left out of all but the ones with a pass.
+	// paths before those are left out of all but the ones that will reach a
+	// zone or the caller.
 	aircraftMost = 1500
 	pathsMost    = 600
 )
@@ -229,7 +230,8 @@ func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *listAircraftRequest 
 		if len( reply.Aircraft ) > pathsMost {
 			reply.Complete = false
 			for index := range reply.Aircraft {
-				if coming( reply.Aircraft[ index ] ) == false { reply.Aircraft[ index ].Path = []geo.Point{} }
+				row := &reply.Aircraft[ index ]
+				if coming( *row ) == false && len( row.Crossings ) == 0 && row.Nearest == nil { row.Path = []geo.Point{} }
 			}
 		}
 	}

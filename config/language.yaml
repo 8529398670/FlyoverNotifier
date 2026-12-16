@@ -996,7 +996,8 @@ instances:
 map:
   heading: "Map"
   fit_button: "Show my zones"
-  # A switch: lines for every aircraft, or only for those on their way.
+  # A switch: lines for every aircraft, or only for those that will reach a
+  # zone or come near the reader.
   paths_button: "All paths"
   follow_start: "Follow my location"
   follow_stop: "Following you: stop"
@@ -1050,6 +1051,8 @@ map:
   # The list of icons under the map.
   key_heading: "What the icons mean"
   key_colors: "Red is on its way to a zone, green is military, blue is Air Force One."
+  # How the lines are drawn (pathStyles in static/js/flyover_map.js).
+  key_paths: "A thick red line is on its way to a zone and due an alert. A dashed purple line crosses a zone or comes near you but is not due an alert, or not yet. Gray lines do neither."
   here: "You are here"
   follow_denied: "This browser would not share your location. Allow it in the browser's settings, then try again."
   follow_insecure: "Your location is only available over https."

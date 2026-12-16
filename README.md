@@ -67,8 +67,9 @@ and the line above it says so.
   otherwise worked out from the distance flown ("about"). The landing is always
   an estimate, not the airline's schedule.
 - Each moving aircraft has a line for where it is expected to go in the next 4
-  minutes. **All paths** switches between every line and only those on their
-  way to a zone, which are red.
+  minutes. A thick red line is due an alert. A dashed purple one crosses a zone or
+  comes near you but is not due an alert, or not yet: it turns red once it is.
+  **All paths** switches between every line and only those two.
 - A dot marks each place a line crosses a zone's edge: filled going in, hollow
   coming out. Every crossing is marked, even one that would not alert, such as
   an aircraft above the zone's height limit.

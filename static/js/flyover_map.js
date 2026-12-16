@@ -33,7 +33,15 @@ const FlyoverMap = {
   // It moved while a question was out: ask again straight after.
   moved: false,
   hereMarker: null,
-  // Paths for every aircraft, or only for those on their way to a zone.
+  // How a path is drawn, by what it is going to do (reachOf). The edge is a
+  // pale line under it, so it stands out from the roads on the map.
+  pathStyles: {
+    alert: { color: "#c62828" , weight: 4 , edge: 8 },
+    reach: { color: "#8e24aa" , weight: 3 , edge: 7 , dashArray: "8 6" },
+    none: { color: "#37474f" , weight: 2 , opacity: 0.6 },
+  },
+  // Paths for every aircraft, or only for those that will reach a zone or the
+  // person.
   allPaths: true,
   pathsKey: "map-all-paths",
   // The last answer, to draw again when that changes.
@@ -229,7 +237,10 @@ const FlyoverMap = {
     const open = this.openMark;
     this.pathLayer.clearLayers();
     this.openMark = open;
-    payload.aircraft.forEach( ( aircraft ) => {
+    // The ones that matter most go last, so they lie over the others.
+    const order = [ "none" , "reach" , "alert" ];
+    const rank = ( aircraft ) => order.indexOf( this.reachOf( aircraft ) );
+    payload.aircraft.slice().sort( ( a , b ) => rank( a ) - rank( b ) ).forEach( ( aircraft ) => {
       seen[ aircraft.hex ] = true;
       this.drawAircraft( aircraft );
     } );
@@ -262,6 +273,13 @@ const FlyoverMap = {
     Dom.swap( credits , ...nodes );
   },
 
+  // "alert" when it is on its way to a zone and alerts, "reach" when its path
+  // only crosses a zone or comes near the person, else "none".
+  reachOf( aircraft ) {
+    if ( aircraft.passes.length > 0 ) return "alert";
+    return aircraft.crossings.length > 0 || aircraft.nearest ? "reach" : "none";
+  },
+
   drawAircraft( aircraft ) {
     const coming = aircraft.passes.length > 0;
     const at = this.at( aircraft );
@@ -287,14 +305,16 @@ const FlyoverMap = {
       this.fillPopup( marker );
       this.askFlight( marker );
     }
-    if ( coming || this.allPaths ) this.drawPath( aircraft , coming );
+    const reach = this.reachOf( aircraft );
+    if ( reach !== "none" || this.allPaths ) this.drawPath( aircraft , this.pathStyles[ reach ] );
   },
 
-  drawPath( aircraft , coming ) {
+  drawPath( aircraft , { edge , ...style } ) {
     if ( aircraft.path.length === 0 ) return;
-    const style = coming ? { color: "#c62828" , weight: 2 , dashArray: "6 6" } : { color: "#37474f" , weight: 2 , opacity: 0.6 };
-    L.polyline( aircraft.path.map( ( point ) => this.at( point ) ) , Object.assign( { interactive: false } , style ) ).addTo( this.pathLayer );
-    const color = coming ? "#c62828" : "#37474f";
+    const line = aircraft.path.map( ( point ) => this.at( point ) );
+    if ( edge ) L.polyline( line , { interactive: false , color: "#ffffff" , weight: edge , opacity: 0.85 } ).addTo( this.pathLayer );
+    L.polyline( line , Object.assign( { interactive: false } , style ) ).addTo( this.pathLayer );
+    const color = style.color;
     aircraft.crossings.forEach( ( crossing , index ) => {
       this.drawMark( aircraft.hex + "-" + index , crossing , [ aircraft.name , this.crossingLine( crossing ) ] , { radius: 5 , color , weight: 2 , fillColor: crossing.entering ? color : "#ffffff" , fillOpacity: 1 } );
     } );
