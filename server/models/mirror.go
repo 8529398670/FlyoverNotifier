@@ -713,6 +713,7 @@ func ( records UserDataRecords ) MirrorWrite( tx *db.Tx , user *User , id string
 		stored[ "id" ] = json.RawMessage( new_id )
 	}
 	stored[ records.userField() ] , _ = json.Marshal( user.ID )
+	records.relink( stored , sync.Other )
 	err = tx.Put( records.Bucket , key , stored )
 	return
 }

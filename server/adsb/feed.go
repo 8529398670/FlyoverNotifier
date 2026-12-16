@@ -8,6 +8,7 @@ import (
 	math "math"
 	http "net/http"
 	url "net/url"
+	slices "slices"
 	strconv "strconv"
 	sync "sync"
 	time "time"
@@ -29,6 +30,9 @@ const (
 	// reserveAfter is how long an area goes unanswered before a reserve
 	// source is asked about it.
 	reserveAfter = 30 * time.Second
+	// zoneTurns is how many turns zones that are behind take before a map
+	// someone has open gets one.
+	zoneTurns = 2
 	// laneKept is how long a lane nobody needs is remembered, so a zone
 	// switched off and on again does not forget a refusal.
 	laneKept = time.Hour
@@ -77,6 +81,10 @@ func PersonHolder( scope string , user_id uint64 ) ( holder string ) {
 // source name. A source without one here is asked with the server's key.
 type Asker struct {
 	Areas []Area
+	// Views is what each map they have open shows, its middle first. These
+	// are asked about in the turns Areas leave over, so that looking around
+	// does not hold up alerts.
+	Views [][]Area
 	Keys  map[ string ]Key
 	// Choice is the sources they want asked.
 	Choice Choice
@@ -120,11 +128,19 @@ type lane struct {
 	Status
 	key      Key
 	areas    []Area
+	// views are the areas of open maps that areas do not already cover.
+	views    []Area
 	places   map[ place ]bool
+	// asked is when each area was last asked about, by a main source.
+	asked    map[ Area ]time.Time
+	// run is how many turns in a row the views have been passed over.
+	run      int
 	wantedAt time.Time
 	busy     bool
+	// nextAt is when it may ask again at all, pacedAt when it may ask again
+	// about somewhere it has asked about before.
 	nextAt   time.Time
-	turn     int
+	pacedAt  time.Time
 	failures int
 	// token is what the key was last exchanged for, when the source needs
 	// that. Only ask touches these, and one request is out at a time.
@@ -155,6 +171,8 @@ type Feed struct {
 	// answered is when each wanted place was last answered for, by any source
 	// it admits, with any key.
 	answered map[ place ]time.Time
+	// unheard is the places no answer has covered since they were wanted.
+	unheard map[ place ]bool
 	// reserved is when a reserve source was last asked about a place, so two
 	// of them never spend a request on the same one at once.
 	reserved map[ place ]time.Time
@@ -179,6 +197,7 @@ func New( control *db.Store , settings *config.Holder ) ( feed *Feed ) {
 			CheckRedirect: func( *http.Request , []*http.Request ) error { return http.ErrUseLastResponse },
 		},
 		answered: map[ place ]time.Time{},
+		unheard:  map[ place ]bool{},
 		reserved: map[ place ]time.Time{},
 		aircraft: map[ string ]map[ string ]*Aircraft{},
 		fixes:    map[ fixID ]fix{},
@@ -218,11 +237,18 @@ func ( feed *Feed ) Close() {
 func ( feed *Feed ) Watch( askers []Asker ) {
 	now := time.Now()
 	wanted := map[ laneID ][]Area{}
+	viewed := map[ laneID ][]Area{}
 	keys := map[ laneID ]Key{}
 	places := map[ laneID ]map[ place ]bool{}
 	every := map[ place ]bool{}
 	for _ , asker := range askers {
 		for _ , area := range asker.Areas { every[ placeOf( area , asker.Choice ) ] = true }
+		middles , all := []Area{} , []Area{}
+		for _ , view := range asker.Views {
+			if len( view ) > 0 { middles = append( middles , view[ 0 ] ) }
+			all = append( all , view... )
+		}
+		for _ , area := range all { every[ placeOf( area , asker.Choice ) ] = true }
 		for _ , source := range Sources {
 			if asker.Choice.Wants( source.Name ) == false { continue }
 			id := laneID{ source.Name , ServerHolder }
@@ -232,12 +258,21 @@ func ( feed *Feed ) Watch( askers []Asker ) {
 			}
 			wanted[ id ] = append( wanted[ id ] , asker.Areas... )
 			if places[ id ] == nil { places[ id ] = map[ place ]bool{} }
-			for _ , area := range asker.Areas { places[ id ][ placeOf( area , asker.Choice ) ] = true }
+			// A reserve source has too few requests for the whole of a wide map.
+			views := all
+			if source.Reserve { views = middles }
+			viewed[ id ] = append( viewed[ id ] , views... )
+			for _ , area := range append( views[ :len( views ):len( views ) ] , asker.Areas... ) { places[ id ][ placeOf( area , asker.Choice ) ] = true }
 		}
 	}
 
-	plans := map[ laneID ][]Area{}
-	for id , areas := range wanted { plans[ id ] = FindSource( id.source ).plan( areas ) }
+	plans , view_plans := map[ laneID ][]Area{} , map[ laneID ][]Area{}
+	for id , areas := range wanted {
+		plans[ id ] = FindSource( id.source ).plan( areas )
+		for _ , view := range FindSource( id.source ).plan( viewed[ id ] ) {
+			if slices.ContainsFunc( plans[ id ] , func( area Area ) bool { return covers( area , view ) } ) == false { view_plans[ id ] = append( view_plans[ id ] , view ) }
+		}
+	}
 
 	feed.lock.Lock()
 	defer feed.lock.Unlock()
@@ -249,11 +284,14 @@ func ( feed *Feed ) Watch( askers []Asker ) {
 			state = &lane{}
 			feed.lanes[ id ] = state
 		}
-		state.key , state.areas , state.places , state.wantedAt = keys[ id ] , plans[ id ] , places[ id ] , now
+		state.key , state.areas , state.views , state.places , state.wantedAt = keys[ id ] , plans[ id ] , view_plans[ id ] , places[ id ] , now
+		for area , when := range state.asked {
+			if now.Sub( when ) > keepFor { delete( state.asked , area ) }
+		}
 	}
 	for id , state := range feed.lanes {
-		if len( wanted[ id ] ) > 0 { continue }
-		state.areas , state.places = nil , nil
+		if len( plans[ id ] ) + len( view_plans[ id ] ) > 0 { continue }
+		state.areas , state.views , state.places = nil , nil , nil
 		if id.holder != ServerHolder && now.Sub( state.wantedAt ) > laneKept { delete( feed.lanes , id ) }
 	}
 
@@ -262,13 +300,32 @@ func ( feed *Feed ) Watch( askers []Asker ) {
 		when , known := feed.answered[ each ]
 		// A new place gets its grace from now, so the main sources are tried
 		// before a reserve one is.
-		if known == false { when = now }
+		if known == false {
+			when = now
+			feed.unheard[ each ] = true
+		}
 		answered[ each ] = when
 	}
 	for each := range feed.reserved {
 		if every[ each ] == false { delete( feed.reserved , each ) }
 	}
+	for each := range feed.unheard {
+		if every[ each ] == false { delete( feed.unheard , each ) }
+	}
 	feed.answered = answered
+}
+
+// Waiting is whether any of these areas has not been answered for yet since
+// someone first wanted it.
+func ( feed *Feed ) Waiting( areas []Area , choice Choice ) ( result bool ) {
+	feed.lock.Lock()
+	defer feed.lock.Unlock()
+	for _ , area := range areas {
+		wanted := placeOf( area , choice )
+		_ , known := feed.answered[ wanted ]
+		if known == false || feed.unheard[ wanted ] { result = true }
+	}
+	return
 }
 
 // Aircraft is everything known now to someone with that Choice: the freshest
@@ -428,16 +485,38 @@ func ( feed *Feed ) next( source *Source , state *lane , now time.Time ) ( area 
 }
 
 // nextLocked is the area a lane should ask about, if it is due at all. A main
-// source goes round them in turn; a reserve source gets the one that has
-// waited longest, once it has waited too long.
+// source takes the one asked about longest ago: of the zones' once that was
+// source.Every ago, else of the views'. With too many of both to keep up with
+// a view gets one turn after every zoneTurns. Somewhere not asked about yet
+// goes first. A reserve source gets the one that has waited longest, once it
+// has waited too long.
 func ( feed *Feed ) nextLocked( source *Source , state *lane , now time.Time ) ( area Area , due bool ) {
-	if len( state.areas ) == 0 || state.busy || now.Before( state.nextAt ) { return }
+	if len( state.areas ) + len( state.views ) == 0 || state.busy || now.Before( state.nextAt ) { return }
 	if source.Reserve == false {
-		area , due = state.areas[ state.turn % len( state.areas ) ] , true
+		// Somewhere new does not wait for the pace kept by what is known.
+		if now.Before( state.pacedAt ) {
+			for _ , each := range append( state.areas[ :len( state.areas ):len( state.areas ) ] , state.views... ) {
+				if state.asked[ each ].IsZero() {
+					area , due = each , true
+					return
+				}
+			}
+			return
+		}
+		oldest := func( areas []Area ) ( found Area ) {
+			for index , each := range areas {
+				if index == 0 || state.asked[ each ].Before( state.asked[ found ] ) { found = each }
+			}
+			return
+		}
+		area , due = oldest( state.areas ) , true
+		if len( state.views ) == 0 { return }
+		overdue := len( state.areas ) > 0 && now.Sub( state.asked[ area ] ) >= source.Every
+		if overdue == false || ( state.run >= zoneTurns && len( state.areas ) > 1 ) { area = oldest( state.views ) }
 		return
 	}
 	waited := reserveAfter
-	for _ , each := range state.areas {
+	for _ , each := range append( state.areas[ :len( state.areas ):len( state.areas ) ] , state.views... ) {
 		for wanted := range state.places {
 			if wanted.answeredBy( source , each ) == false { continue }
 			if now.Sub( feed.reserved[ wanted ] ) < askTimeout + tick { continue }
@@ -451,13 +530,18 @@ func ( feed *Feed ) begin( source *Source , state *lane , area Area , now time.T
 	feed.lock.Lock()
 	defer feed.lock.Unlock()
 	state.busy = true
-	state.turn++
+	if state.asked == nil { state.asked = map[ Area ]time.Time{} }
+	state.asked[ area ] = now
+	state.run++
+	if slices.Contains( state.areas , area ) == false { state.run = 0 }
 	if source.Reserve {
 		for wanted := range feed.answered {
 			if wanted.answeredBy( source , area ) { feed.reserved[ wanted ] = now }
 		}
 	}
-	state.nextAt = now.Add( source.gap( len( state.areas ) ) )
+	state.pacedAt = now.Add( source.gap( len( state.areas ) + len( state.views ) ) )
+	state.nextAt = state.pacedAt
+	if source.Reserve == false { state.nextAt = now.Add( source.Gap ) }
 }
 
 // failed notes a failure. wait is how long to leave the source alone; 0 backs
@@ -580,7 +664,10 @@ func ( feed *Feed ) take( source *Source , state *lane , area Area , list []*Air
 		state.RetryAt = state.nextAt
 	}
 	for wanted := range feed.answered {
-		if wanted.answeredBy( source , area ) { feed.answered[ wanted ] = now }
+		if wanted.answeredBy( source , area ) {
+			feed.answered[ wanted ] = now
+			delete( feed.unheard , wanted )
+		}
 	}
 	for _ , fresh := range list {
 		if feed.aircraft[ fresh.Hex ] == nil { feed.aircraft[ fresh.Hex ] = map[ string ]*Aircraft{} }

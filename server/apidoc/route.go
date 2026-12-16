@@ -385,6 +385,10 @@ func ( field *inputField ) fromText( text string ) ( value any , ok bool ) {
 	case reflect.Uint , reflect.Uint8 , reflect.Uint16 , reflect.Uint32 , reflect.Uint64:
 		number , err := strconv.ParseUint( text , 10 , 64 )
 		value , ok = json.Number( strconv.FormatUint( number , 10 ) ) , err == nil
+	case reflect.Float32 , reflect.Float64:
+		number , err := strconv.ParseFloat( text , 64 )
+		ok = err == nil && math.IsNaN( number ) == false && math.IsInf( number , 0 ) == false
+		if ok { value = json.Number( strconv.FormatFloat( number , 'f' , -1 , 64 ) ) }
 	case reflect.Bool:
 		truth , err := strconv.ParseBool( text )
 		value , ok = truth , err == nil

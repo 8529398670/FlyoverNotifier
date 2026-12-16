@@ -17,6 +17,9 @@ type FlyoverAlert struct {
 	UserID       uint64    `json:"user_id"`
 	ZoneID       string    `json:"zone_id"`
 	ZoneName     string    `json:"zone_name"`
+	// MapID and MapName are the map the zone was in, empty for none.
+	MapID        string    `json:"map_id,omitempty"`
+	MapName      string    `json:"map_name,omitempty"`
 	Hex          string    `json:"hex"`
 	Name         string    `json:"name"`
 	Registration string    `json:"registration"`
@@ -131,7 +134,7 @@ func SetIPBKey( store *db.Store , user_id uint64 , key string ) ( err error ) {
 	return
 }
 
-// PurgeFlyover removes alerts older than keep, zones past their undo window,
+// PurgeFlyover removes alerts older than keep, zones and maps past their undo window,
 // and everything left behind by an account that is gone.
 func PurgeFlyover( store *db.Store , keep time.Duration ) ( removed int , err error ) {
 	users , err := ListUsers( store )
@@ -149,6 +152,10 @@ func PurgeFlyover( store *db.Store , keep time.Duration ) ( removed int , err er
 			{ db.BucketZones , func() any { return &Zone{} } , func( item any ) bool {
 				zone := item.( *Zone )
 				return here[ zone.UserID ] == false || zone.deletedLongAgo()
+			} },
+			{ db.BucketMaps , func() any { return &SavedMap{} } , func( item any ) bool {
+				each := item.( *SavedMap )
+				return here[ each.UserID ] == false || each.deletedLongAgo()
 			} },
 			{ db.BucketFlyoverAlerts , func() any { return &FlyoverAlert{} } , func( item any ) bool {
 				alert := item.( *FlyoverAlert )

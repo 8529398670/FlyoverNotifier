@@ -308,7 +308,7 @@ func run() ( err error ) {
 	handlers.Webhooks = dispatcher
 	// The aircraft feed and the engine that checks every zone against it
 	// (server/adsb, server/flyover). An alert is written and sent from here.
-	engine := flyover.NewEngine( manager , settings , handlers.Feed , handlers.Live , sendAlert( manager , handlers.Notifier , lang ) )
+	engine := flyover.NewEngine( manager , settings , handlers.Feed , handlers.Live , handlers.Views , sendAlert( manager , handlers.Notifier , lang ) )
 	engine.Tell = notifier.Tell
 	registry.Register( "flyover-history" , 6 * time.Hour , jobs.PerScope( manager , func( store *db.Store ) jobs.Func {
 		return func() ( note string , err error ) {
@@ -459,10 +459,12 @@ func sendAlert( manager *instances.Manager , notifier *push.Notifier , lang *lan
 			release()
 		}
 		title , body := flyover.Text( lang.Get , alert , units , time.Now() )
+		page := "/map"
+		if alert.MapID != "" { page += "?map=" + alert.MapID }
 		notifier.Send( scope , zone.UserID , push.Message{
 			Title: title,
 			Body:  body,
-			Path:  "/map",
+			Path:  page,
 			Tag:   zone.ID + "-" + alert.Hex,
 			Until: alert.PassAt,
 		} , zone.Push , zone.IPB )

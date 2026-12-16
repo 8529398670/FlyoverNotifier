@@ -32,7 +32,7 @@ const (
 )
 
 const (
-	MaxZonesPerUser  = 20
+	MaxZonesPerUser  = 100
 	ZoneNameMax      = 80
 	ZonePointsMax    = 100
 	ZoneRadiusMinM   = 50
@@ -73,6 +73,11 @@ type ZoneSettings struct {
 	Enabled   bool   `json:"enabled"`
 	Push      bool   `json:"push"`
 	IPB       bool   `json:"ipb"`
+	// MapID is the saved map the zone is in, "" for none. UseMapAlerts is
+	// whether that map's Push, IPB and quiet hours stand in for the zone's
+	// own (see Under).
+	MapID        string `json:"map_id,omitempty"`
+	UseMapAlerts bool   `json:"use_map_alerts,omitempty"`
 }
 
 type Zone struct {
@@ -84,7 +89,9 @@ type Zone struct {
 }
 
 func init() {
-	RegisterUserDataRecords( UserDataRecords{ Name: "zones" , Bucket: db.BucketZones , NameMax: ZoneNameMax } )
+	// Maps first, so a copied zone can point at the copy of its map.
+	RegisterUserDataRecords( UserDataRecords{ Name: "maps" , Bucket: db.BucketMaps , NameMax: MapNameMax } )
+	RegisterUserDataRecords( UserDataRecords{ Name: "zones" , Bucket: db.BucketZones , NameMax: ZoneNameMax , Links: map[ string ]string{ "map_id": "maps" } } )
 	RegisterUserDataNotCopied( "flyover_alerts" , "a history of what one person was told" )
 	RegisterUserDataNotCopied( "push_devices" , "a subscription belongs to one person's own phone or browser" )
 	RegisterUserDataNotCopied( "source_keys" , "a key belongs to the person who was given it" )
@@ -115,11 +122,18 @@ func ( settings *ZoneSettings ) Check() ( err error ) {
 	if settings.Shape != ShapePolygon {
 		settings.RadiusM = math.Min( math.Max( settings.RadiusM , ZoneRadiusMinM ) , ZoneRadiusMaxM )
 	}
-	if settings.QuietFrom == "" && settings.QuietTo == "" { return }
-	_ , from_err := time.Parse( "15:04" , settings.QuietFrom )
-	_ , to_err := time.Parse( "15:04" , settings.QuietTo )
-	_ , zone_err := time.LoadLocation( settings.TimeZone )
-	if from_err != nil || to_err != nil || zone_err != nil || settings.TimeZone == "" { err = ErrZoneQuiet }
+	if settings.MapID == "" { settings.UseMapAlerts = false }
+	err = checkQuiet( settings.QuietFrom , settings.QuietTo , settings.TimeZone )
+	return
+}
+
+// checkQuiet is whether quiet hours make sense. None at all do.
+func checkQuiet( from string , to string , time_zone string ) ( err error ) {
+	if from == "" && to == "" { return }
+	_ , from_err := time.Parse( "15:04" , from )
+	_ , to_err := time.Parse( "15:04" , to )
+	_ , zone_err := time.LoadLocation( time_zone )
+	if from_err != nil || to_err != nil || zone_err != nil || time_zone == "" { err = ErrZoneQuiet }
 	return
 }
 
@@ -196,6 +210,9 @@ func CreateZone( store *db.Store , user_id uint64 , settings ZoneSettings ) ( zo
 			tx_err = ErrZoneLimit
 			return
 		}
+		if settings.MapID != "" {
+			if _ , tx_err = getMapTx( tx , user_id , settings.MapID ); tx_err != nil { return }
+		}
 		tx_err = tx.Put( db.BucketZones , []byte( created.ID ) , created )
 		return
 	} )
@@ -204,16 +221,24 @@ func CreateZone( store *db.Store , user_id uint64 , settings ZoneSettings ) ( zo
 }
 
 // UpdateZone replaces the settings of one of the person's own zones. Anyone
-// else's is db.ErrNotFound.
-func UpdateZone( store *db.Store , user_id uint64 , zone_id string , settings ZoneSettings ) ( zone *Zone , err error ) {
-	err = store.UpdateValue( db.BucketZones , []byte( zone_id ) , func() any { return &Zone{} } , func( item any ) ( mutate_err error ) {
-		found := item.( *Zone )
+// else's is db.ErrNotFound. keep_map leaves it in the map it is in, with the
+// map's notifications or its own as before, whatever settings say.
+func UpdateZone( store *db.Store , user_id uint64 , zone_id string , settings ZoneSettings , keep_map bool ) ( zone *Zone , err error ) {
+	err = store.Write( func( tx *db.Tx ) ( tx_err error ) {
+		found := &Zone{}
+		if tx_err = tx.Get( db.BucketZones , []byte( zone_id ) , found ); tx_err != nil { return }
 		if found.UserID != user_id || found.Deleted() {
-			mutate_err = db.ErrNotFound
+			tx_err = db.ErrNotFound
 			return
+		}
+		if keep_map {
+			settings.MapID , settings.UseMapAlerts = found.MapID , found.UseMapAlerts
+		} else if settings.MapID != "" {
+			if _ , tx_err = getMapTx( tx , user_id , settings.MapID ); tx_err != nil { return }
 		}
 		found.ZoneSettings = settings
 		zone = found
+		tx_err = tx.Put( db.BucketZones , []byte( zone_id ) , found )
 		return
 	} )
 	if err != nil { zone = nil }
@@ -247,6 +272,9 @@ func RestoreZone( store *db.Store , user_id uint64 , zone_id string ) ( err erro
 			return
 		}
 		if tx_err = found.unmarkDeleted( user_id , false , 0 ); tx_err != nil { return }
+		if found.MapID != "" {
+			if _ , map_err := getMapTx( tx , user_id , found.MapID ); map_err != nil { found.MapID , found.UseMapAlerts = "" , false }
+		}
 		tx_err = tx.Put( db.BucketZones , []byte( zone_id ) , found )
 		return
 	} )

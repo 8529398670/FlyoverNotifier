@@ -8,7 +8,6 @@ import (
 	fiber "github.com/gofiber/fiber/v3"
 
 	adsb "flyovernotifier/server/adsb"
-	apidoc "flyovernotifier/server/apidoc"
 	flyover "flyovernotifier/server/flyover"
 	geo "flyovernotifier/server/geo"
 	models "flyovernotifier/server/models"
@@ -88,20 +87,58 @@ func ( creditRow ) APIName() ( name string ) { name = "DataCredit"; return }
 
 type aircraftReply struct {
 	Aircraft []aircraftRow `json:"aircraft"`
+	// Complete and Looking are about the box asked for.
+	Complete bool `json:"complete" jsonschema_description:"False when the box is too large to show everything in it: aircraft far from its middle, or the paths, are left out."`
+	Looking  bool `json:"looking" jsonschema_description:"True until a source has answered about the whole box for the first time. Ask again in a second or two."`
 	Credits  []creditRow   `json:"credits" jsonschema_description:"Where these positions came from. Show this wherever you show them."`
 	// Working is false when no source has answered about some area lately.
 	Working bool `json:"working" jsonschema_description:"False when no source has answered for a minute: aircraft may be missing."`
 }
 
-// listAircraft shows only what is near the caller and their own zones, so the list
-// says nothing about where anyone else's are.
+const (
+	// aircraftMost is how many aircraft one answer has, nearest the middle of
+	// the box first, and pathsMost how many of them can be drawn with their
+	// paths before those are left out of all but the ones with a pass.
+	aircraftMost = 1500
+	pathsMost    = 600
+)
+
+type listAircraftRequest struct {
+	South *float64 `json:"south,omitempty" query:"south" jsonschema:"minimum=-90,maximum=90" jsonschema_description:"With west, north and east: the part of the map to show, instead of what is around you and your zones. Positions there are then looked for, for 20 seconds after you last asked."`
+	West  *float64 `json:"west,omitempty" query:"west" jsonschema:"minimum=-180,maximum=180" jsonschema_description:"More than east when the box crosses the 180th meridian."`
+	North *float64 `json:"north,omitempty" query:"north" jsonschema:"minimum=-90,maximum=90"`
+	East  *float64 `json:"east,omitempty" query:"east" jsonschema:"minimum=-180,maximum=180"`
+	View  string   `json:"view,omitempty" query:"view" jsonschema:"maxLength=32" jsonschema_description:"Any word, to tell apart several boxes you are watching at once: up to 3."`
+	MapID string   `json:"map_id,omitempty" query:"map_id" jsonschema:"maxLength=64" jsonschema_description:"Use only the zones of this saved map, from GET /api/maps."`
+}
+
+// box is the part of the map asked for, nil for none.
+func ( in *listAircraftRequest ) box() ( box *flyover.Box , refused *refusal ) {
+	given := 0
+	for _ , side := range []*float64{ in.South , in.West , in.North , in.East } {
+		if side != nil { given++ }
+	}
+	if given == 0 { return }
+	if given == 4 { box = &flyover.Box{ South: *in.South , West: *in.West , North: *in.North , East: *in.East } }
+	if box == nil || box.Valid() == false { refused = refuse( fiber.StatusBadRequest , "south, west, north and east must all be given, with south below north" ) }
+	return
+}
+
+// listAircraft shows what is in the box the caller is looking at, or without
+// one what is near them and their own zones. Where anyone else looks or has
+// zones is never said.
 //
-// @route("GET /api/aircraft", summary="Aircraft around you and your zones",
+// @route("GET /api/aircraft", summary="Aircraft on the map, or around you and your zones",
 //     tag="Flyovers",
-//     description="Every aircraft near enough to reach one of your switched-on zones, or within 40 nautical miles of where you last said you are, nearest first. Each has its expected path, where that crosses your zones, and the zones it is predicted to pass. Only positions from your sources are used: see GET /api/sources.",
+//     description="With south, west, north and east: every aircraft in that box, wherever it is, and any other that is on its way to one of your zones. Without: every aircraft near enough to reach one of your switched-on zones, or within 40 nautical miles of where you last said you are, nearest first. Each has its expected path, where that crosses your zones, and the zones it is predicted to pass. Only positions from your sources are used: see GET /api/sources.",
 //     mcp="aircraft_list", read_only=True,
 // )
-func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *apidoc.None ) ( reply *aircraftReply , err error ) {
+func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *listAircraftRequest ) ( reply *aircraftReply , err error ) {
+	box , refused := in.box()
+	if refused != nil {
+		err = refused
+		return
+	}
 	zones , err := models.ListZones( handlers.store( c ) , security.UserFrom( c ).ID )
 	if err != nil { return }
 	spot , located := handlers.mySpot( c )
@@ -112,7 +149,7 @@ func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *apidoc.None ) ( repl
 	}
 	places := []watched{}
 	for _ , zone := range zones {
-		if zone.Enabled == false { continue }
+		if zone.Enabled == false || ( in.MapID != "" && zone.MapID != in.MapID ) { continue }
 		wanted , ok := flyover.WantedFor( zone , spot , located )
 		if ok { places = append( places , watched{ zone , wanted , flyover.AreaFor( wanted ) } ) }
 	}
@@ -123,7 +160,15 @@ func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *apidoc.None ) ( repl
 	for _ , place := range places { areas = append( areas , place.area ) }
 	around := flyover.AroundArea( spot )
 	if located { areas = append( areas , around ) }
-	reply = &aircraftReply{ Aircraft: []aircraftRow{} , Credits: []creditRow{} , Working: handlers.Feed.Healthy( areas , choice ) }
+	reply = &aircraftReply{ Aircraft: []aircraftRow{} , Credits: []creditRow{} , Complete: true }
+	if box != nil {
+		var shown []adsb.Area
+		shown , reply.Complete = box.Areas()
+		handlers.Views.Look( security.ScopeFrom( c ) , security.UserFrom( c ).ID , in.View , shown )
+		reply.Looking = handlers.cfg().Flyover.Enabled && handlers.Feed.Waiting( shown , choice )
+		areas = append( areas , shown[ 0 ] )
+	}
+	reply.Working = handlers.cfg().Flyover.Enabled && handlers.Feed.Healthy( areas , choice )
 	now := time.Now()
 	used := map[ string ]bool{}
 	nearest := map[ string ]float64{}
@@ -156,6 +201,10 @@ func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *apidoc.None ) ( repl
 				row.Nearest = &nearestRow{ Point: rounded( moment.Point ) , InSeconds: int( moment.In.Seconds() ) , AltitudeFt: math.Round( moment.AltitudeFt ) , DistanceM: math.Round( moment.DistanceM ) }
 			}
 		}
+		if box != nil {
+			if box.Holds( here ) == false && len( row.Passes ) == 0 { continue }
+			least = geo.Distance( box.Middle() , here )
+		}
 		if math.IsInf( least , 1 ) { continue }
 		sort.SliceStable( row.Crossings , func( i int , j int ) bool { return row.Crossings[ i ].InSeconds < row.Crossings[ j ].InSeconds } )
 		for _ , point := range flyover.Path( &aircraft , pathAhead , now ) { row.Path = append( row.Path , rounded( point ) ) }
@@ -164,6 +213,24 @@ func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *apidoc.None ) ( repl
 		reply.Aircraft = append( reply.Aircraft , row )
 	}
 	sort.Slice( reply.Aircraft , func( i int , j int ) bool { return nearest[ reply.Aircraft[ i ].Hex ] < nearest[ reply.Aircraft[ j ].Hex ] } )
+	if box != nil {
+		// Those on their way to a zone are kept wherever they are.
+		coming := func( row aircraftRow ) ( result bool ) { result = len( row.Passes ) > 0; return }
+		if len( reply.Aircraft ) > aircraftMost {
+			reply.Complete = false
+			kept := reply.Aircraft[ :aircraftMost:aircraftMost ]
+			for _ , row := range reply.Aircraft[ aircraftMost: ] {
+				if coming( row ) { kept = append( kept , row ) }
+			}
+			reply.Aircraft = kept
+		}
+		if len( reply.Aircraft ) > pathsMost {
+			reply.Complete = false
+			for index := range reply.Aircraft {
+				if coming( reply.Aircraft[ index ] ) == false { reply.Aircraft[ index ].Path = []geo.Point{} }
+			}
+		}
+	}
 	for _ , source := range adsb.Sources {
 		if used[ source.Name ] { reply.Credits = append( reply.Credits , creditRow{ Name: source.Label , Website: source.Website , License: source.License } ) }
 	}
@@ -196,6 +263,8 @@ type alertRow struct {
 	ID           string    `json:"id"`
 	ZoneID       string    `json:"zone_id"`
 	ZoneName     string    `json:"zone_name"`
+	MapID        string    `json:"map_id" jsonschema_description:"The saved map the zone was in then, empty for none."`
+	MapName      string    `json:"map_name"`
 	Hex          string    `json:"hex"`
 	Name         string    `json:"name"`
 	Registration string    `json:"registration"`
@@ -216,8 +285,8 @@ func ( alertRow ) APIName() ( name string ) { name = "FlyoverAlert"; return }
 
 type listAlertsRequest struct {
 	Page
-	Q    string `json:"q,omitempty" query:"q" jsonschema_description:"Keep alerts whose aircraft, type or zone contains this, in any case."`
-	Sort string `json:"sort,omitempty" query:"sort" jsonschema:"enum=created_at,enum=name,enum=zone_name,enum=altitude_ft,enum=distance_m" jsonschema_description:"Field to sort the whole list by. Newest first without it."`
+	Q    string `json:"q,omitempty" query:"q" jsonschema_description:"Keep alerts whose aircraft, type, zone or map contains this, in any case."`
+	Sort string `json:"sort,omitempty" query:"sort" jsonschema:"enum=created_at,enum=name,enum=zone_name,enum=map_name,enum=altitude_ft,enum=distance_m" jsonschema_description:"Field to sort the whole list by. Newest first without it."`
 	Direction
 }
 
@@ -237,13 +306,13 @@ func ( handlers *Handlers ) listAlerts( c fiber.Ctx , in *listAlertsRequest ) ( 
 	rows := []alertRow{}
 	for _ , alert := range alerts {
 		rows = append( rows , alertRow{
-			ID: alert.ID , ZoneID: alert.ZoneID , ZoneName: alert.ZoneName , Hex: alert.Hex , Name: alert.Name,
+			ID: alert.ID , ZoneID: alert.ZoneID , ZoneName: alert.ZoneName , MapID: alert.MapID , MapName: alert.MapName , Hex: alert.Hex , Name: alert.Name,
 			Registration: alert.Registration , Type: alert.Type , Description: alert.Description , Military: alert.Military,
 			CreatedAt: alert.CreatedAt , PassAt: alert.PassAt , DistanceM: alert.DistanceM , AltitudeFt: alert.AltitudeFt,
 			FromDeg: alert.FromDeg , LoudestDb: alert.LoudestDb , Overhead: alert.Overhead , Quiet: alert.Quiet,
 		} )
 	}
 	reply = &alertsReply{}
-	reply.Alerts , reply.Paged = sortedPage( matchRows( rows , in.Q , "name" , "type" , "description" , "zone_name" , "registration" ) , in.Sort , in.Direction , in.Page )
+	reply.Alerts , reply.Paged = sortedPage( matchRows( rows , in.Q , "name" , "type" , "description" , "zone_name" , "map_name" , "registration" ) , in.Sort , in.Direction , in.Page )
 	return
 }

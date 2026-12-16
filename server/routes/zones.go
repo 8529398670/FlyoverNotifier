@@ -43,6 +43,8 @@ type zoneFields struct {
 	Enabled       bool        `json:"enabled"`
 	Push          bool        `json:"push" jsonschema_description:"Send to your own devices."`
 	IPB           bool        `json:"ipb" jsonschema_description:"Send through iPB."`
+	MapID         *string     `json:"map_id,omitempty" jsonschema_description:"The saved map the zone is in, from GET /api/maps, or empty for none. Left out of a change, the zone stays where it is, and so does use_map_alerts."`
+	UseMapAlerts  bool        `json:"use_map_alerts,omitempty" jsonschema_description:"Use the map's push, ipb and quiet hours in place of the zone's own."`
 }
 
 func ( fields *zoneFields ) settings() ( settings models.ZoneSettings , refused *refusal ) {
@@ -53,6 +55,7 @@ func ( fields *zoneFields ) settings() ( settings models.ZoneSettings , refused 
 		QuietFrom: fields.QuietFrom , QuietTo: fields.QuietTo , TimeZone: fields.TimeZone,
 		Enabled: fields.Enabled , Push: fields.Push , IPB: fields.IPB,
 	}
+	if fields.MapID != nil { settings.MapID , settings.UseMapAlerts = *fields.MapID , fields.UseMapAlerts }
 	if fields.Shape == models.ShapeCircle {
 		if fields.Center == nil {
 			refused = refuse( fiber.StatusBadRequest , models.ErrZonePlace.Error() )
@@ -82,6 +85,8 @@ type zoneRow struct {
 	Enabled       bool        `json:"enabled"`
 	Push          bool        `json:"push"`
 	IPB           bool        `json:"ipb"`
+	MapID         string      `json:"map_id" jsonschema_description:"The saved map it is in, empty for none."`
+	UseMapAlerts  bool        `json:"use_map_alerts" jsonschema_description:"True when the map's push, ipb and quiet hours are used in place of the zone's own."`
 	CreatedAt     time.Time   `json:"created_at"`
 	// Waiting is a zone that follows and does not know where.
 	Waiting bool `json:"waiting" jsonschema_description:"True for a follow zone with no position from the last 10 minutes: it is watching nothing."`
@@ -95,7 +100,7 @@ func newZoneRow( zone *models.Zone , located bool ) ( row zoneRow ) {
 		Mode: zone.Mode , Sensitivity: zone.Sensitivity , LeadMinutes: zone.LeadMinutes,
 		MaxAltitudeFt: zone.MaxAltitudeFt , ElevationFt: zone.ElevationFt,
 		QuietFrom: zone.QuietFrom , QuietTo: zone.QuietTo , TimeZone: zone.TimeZone,
-		Enabled: zone.Enabled , Push: zone.Push , IPB: zone.IPB , CreatedAt: zone.CreatedAt,
+		Enabled: zone.Enabled , Push: zone.Push , IPB: zone.IPB , MapID: zone.MapID , UseMapAlerts: zone.UseMapAlerts , CreatedAt: zone.CreatedAt,
 		Waiting: zone.Shape == models.ShapeFollow && located == false,
 	}
 	if row.Points == nil { row.Points = []geo.Point{} }
@@ -149,6 +154,8 @@ func zoneRefusal( cause error ) ( err error ) {
 	switch {
 	case errors.Is( cause , db.ErrNotFound ):
 		err = refuse( fiber.StatusNotFound , "no such zone" )
+	case errors.Is( cause , models.ErrNoMap ):
+		err = refuse( fiber.StatusNotFound , cause.Error() )
 	case errors.Is( cause , models.ErrZoneLimit ):
 		err = refuse( fiber.StatusConflict , cause.Error() )
 	default:
@@ -166,7 +173,7 @@ type createZoneRequest struct {
 }
 
 // @route("POST /api/zones", summary="Create a zone",
-//     tag="Flyovers", status=201, errors=(409,),
+//     tag="Flyovers", status=201, errors=(404,409),
 //     description="Watch a place: you are alerted before an aircraft passes over it, or close enough to hear.",
 //     mcp="zones_create",
 // )
@@ -204,7 +211,7 @@ func ( handlers *Handlers ) updateZone( c fiber.Ctx , in *updateZoneRequest ) ( 
 		err = refused
 		return
 	}
-	zone , update_err := models.UpdateZone( handlers.store( c ) , security.UserFrom( c ).ID , in.ZoneID , settings )
+	zone , update_err := models.UpdateZone( handlers.store( c ) , security.UserFrom( c ).ID , in.ZoneID , settings , in.MapID == nil )
 	if update_err != nil {
 		err = zoneRefusal( update_err )
 		return

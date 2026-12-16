@@ -92,6 +92,8 @@ type Handlers struct {
 	// starts the feed.
 	Feed     *adsb.Feed
 	Live     *flyover.Live
+	// Views is the maps people have open, which the feed asks about too.
+	Views    *flyover.Views
 	Notifier *push.Notifier
 	// Metrics counts requests for /metrics, set by main.go.
 	Metrics *metrics.Recorder
@@ -131,6 +133,7 @@ func New( manager *instances.Manager , settings *config.Holder , guard *security
 		Version:  version,
 		Feed:     adsb.New( manager.Control() , settings ),
 		Live:     flyover.NewLive(),
+		Views:    flyover.NewViews(),
 		Notifier: push.NewNotifier( manager , settings ),
 	}
 	return

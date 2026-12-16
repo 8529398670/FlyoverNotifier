@@ -17,21 +17,23 @@ const Follow = {
 
   init( me ) {
     if ( me.viewing || me.role === "viewer" ) return;
-    Dom.get( "follow-start" ).addEventListener( "click" , () => this.start() );
+    Dom.get( "follow-start" ).addEventListener( "click" , () => this.start( false ) );
     Dom.onPress( Dom.get( "follow-stop" ) , () => this.stop() );
     document.addEventListener( "visibilitychange" , () => {
       if ( this.on() && !document.hidden ) this.stayAwake();
     } );
     // Carries on after a reload, in this browser only.
-    if ( window.localStorage.getItem( this.storageKey ) === "on" ) this.start();
+    if ( window.localStorage.getItem( this.storageKey ) === "on" ) this.start( true );
   },
 
   on() {
     return this.watch !== null;
   },
 
-  start() {
+  // resumed is carrying on after a reload, which leaves the map where it was.
+  start( resumed ) {
     if ( this.on() ) return;
+    this.resumed = resumed;
     if ( !window.isSecureContext || !navigator.geolocation ) {
       App.showError( I18n.get( "map.follow_insecure" ) );
       return;
@@ -112,7 +114,8 @@ const Follow = {
     Zones.position = { lat: body.lat , lon: body.lon };
     if ( first ) {
       await Zones.refresh();
-      FlyoverMap.fit();
+      if ( !this.resumed ) FlyoverMap.map.setView( [ body.lat , body.lon ] , Math.max( FlyoverMap.map.getZoom() , 10 ) );
+      this.resumed = true;
     } else Zones.paint();
   },
 };

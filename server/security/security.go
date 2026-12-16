@@ -154,7 +154,10 @@ func ScopeOf( credential string ) ( scope string , ok bool ) {
 	case 2:
 		ok = true
 	case 3:
-		scope = parts[ 0 ]
+		// A copy: a cookie or header is read from memory that fiber uses again
+		// for the next request, and a scope is kept longer than that (where
+		// people are, the maps they have open).
+		scope = strings.Clone( parts[ 0 ] )
 		ok = scope == instances.ControlScope || instances.ValidIID( scope )
 	}
 	return
@@ -261,7 +264,7 @@ func ( guard *Guard ) SetHint( c fiber.Ctx , scope string ) {
 // or with none, the only instance when there is exactly one (INST-19). ""
 // means none: it answers like an unknown scope.
 func ( guard *Guard ) HintScope( c fiber.Ctx ) ( scope string ) {
-	scope = c.Cookies( HintCookie )
+	scope = strings.Clone( c.Cookies( HintCookie ) )
 	if scope == instances.ControlScope || instances.ValidIID( scope ) { return }
 	scope = ""
 	if only , ok := guard.Instances.Only(); ok { scope = only }

@@ -126,7 +126,7 @@ func TestSomeoneWithNoZonesIsAskedForWhereTheyAre( t *testing.T ) {
 	if err = models.SetSourceChoice( store , user.ID , []string{ adsb.SourceOpenSky } , true ); err != nil { t.Fatal( err ) }
 
 	settings , live := config.NewStaticHolder( cfg ) , NewLive()
-	engine := NewEngine( manager , settings , adsb.New( manager.Control() , settings ) , live , nil )
+	engine := NewEngine( manager , settings , adsb.New( manager.Control() , settings ) , live , NewViews() , nil )
 	nobody := func( adsb.Choice ) []adsb.Aircraft { return nil }
 	if askers , _ := engine.lookAt( instance.IID , store , nobody , time.Now() ); len( askers ) != 0 { t.Fatalf( "%v" , askers ) }
 	live.Set( instance.IID , user.ID , Spot{ Point: home , At: time.Now() } )

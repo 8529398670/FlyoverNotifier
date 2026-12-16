@@ -289,6 +289,24 @@ type UserDataRecords struct {
 	UserField string
 	NameField string
 	NameMax   int
+	// Links are the fields that hold the id of another part's record, by
+	// that part's name, which has to be registered first. A copy points at
+	// that record's copy, or at nothing when it was left behind.
+	Links map[ string ]string
+}
+
+// relink points a copied record at the copies of what it points at.
+func ( records UserDataRecords ) relink( record map[ string ]json.RawMessage , find func( part string , id string ) ( string , bool ) ) {
+	for field , part := range records.Links {
+		old := ""
+		if json.Unmarshal( record[ field ] , &old ) != nil || old == "" { continue }
+		copied , found := find( part , old )
+		if found == false {
+			delete( record , field )
+			continue
+		}
+		record[ field ] , _ = json.Marshal( copied )
+	}
 }
 
 // RegisterUserDataRecords registers a part that copies every record of from's
@@ -410,6 +428,7 @@ func ( records UserDataRecords ) add( tx *db.Tx , to *User , record map[ string 
 	copied[ "id" ] = raw_id
 	copied[ user_field ] , _ = json.Marshal( to.ID )
 	copied[ name_field ] , _ = json.Marshal( name )
+	records.relink( copied , ids.Get )
 	if err = tx.Put( records.Bucket , key , copied ); err != nil { return }
 	ids.Set( records.Name , old_id , new_id )
 	report.Copied++

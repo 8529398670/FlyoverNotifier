@@ -687,6 +687,13 @@
             "description": "A rough estimate of how loud it would be at the zone.",
             "type": "number"
           },
+          "map_id": {
+            "description": "The saved map the zone was in then, empty for none.",
+            "type": "string"
+          },
+          "map_name": {
+            "type": "string"
+          },
           "military": {
             "type": "boolean"
           },
@@ -727,6 +734,8 @@
           "hex",
           "id",
           "loudest_db",
+          "map_id",
+          "map_name",
           "military",
           "name",
           "overhead",
@@ -1974,6 +1983,70 @@
         ],
         "type": "object"
       },
+      "SavedMap": {
+        "properties": {
+          "alerts": {
+            "type": "boolean"
+          },
+          "center": {
+            "properties": {
+              "lat": {
+                "type": "number"
+              },
+              "lon": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "type": "object"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ipb": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "push": {
+            "type": "boolean"
+          },
+          "quiet_from": {
+            "type": "string"
+          },
+          "quiet_to": {
+            "type": "string"
+          },
+          "time_zone": {
+            "type": "string"
+          },
+          "zoom": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "alerts",
+          "center",
+          "created_at",
+          "id",
+          "ipb",
+          "name",
+          "push",
+          "quiet_from",
+          "quiet_to",
+          "time_zone",
+          "zoom"
+        ],
+        "type": "object"
+      },
       "Session": {
         "properties": {
           "created_at": {
@@ -2905,6 +2978,10 @@
           "lead_minutes": {
             "type": "integer"
           },
+          "map_id": {
+            "description": "The saved map it is in, empty for none.",
+            "type": "string"
+          },
           "max_altitude_ft": {
             "type": "number"
           },
@@ -2963,6 +3040,10 @@
           "time_zone": {
             "type": "string"
           },
+          "use_map_alerts": {
+            "description": "True when the map's push, ipb and quiet hours are used in place of the zone's own.",
+            "type": "boolean"
+          },
           "waiting": {
             "description": "True for a follow zone with no position from the last 10 minutes: it is watching nothing.",
             "type": "boolean"
@@ -2976,6 +3057,7 @@
           "id",
           "ipb",
           "lead_minutes",
+          "map_id",
           "max_altitude_ft",
           "mode",
           "name",
@@ -2987,6 +3069,7 @@
           "sensitivity",
           "shape",
           "time_zone",
+          "use_map_alerts",
           "waiting"
         ],
         "type": "object"
@@ -9663,8 +9746,78 @@
     },
     "/api/aircraft": {
       "get": {
-        "description": "Every aircraft near enough to reach one of your switched-on zones, or within 40 nautical miles of where you last said you are, nearest first. Each has its expected path, where that crosses your zones, and the zones it is predicted to pass. Only positions from your sources are used: see GET /api/sources.",
+        "description": "With south, west, north and east: every aircraft in that box, wherever it is, and any other that is on its way to one of your zones. Without: every aircraft near enough to reach one of your switched-on zones, or within 40 nautical miles of where you last said you are, nearest first. Each has its expected path, where that crosses your zones, and the zones it is predicted to pass. Only positions from your sources are used: see GET /api/sources.",
         "operationId": "get_api_aircraft",
+        "parameters": [
+          {
+            "description": "With west, north and east: the part of the map to show, instead of what is around you and your zones. Positions there are then looked for, for 20 seconds after you last asked.",
+            "in": "query",
+            "name": "south",
+            "schema": {
+              "maximum": 90,
+              "minimum": -90,
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "More than east when the box crosses the 180th meridian.",
+            "in": "query",
+            "name": "west",
+            "schema": {
+              "maximum": 180,
+              "minimum": -180,
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "north",
+            "schema": {
+              "maximum": 90,
+              "minimum": -90,
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "east",
+            "schema": {
+              "maximum": 180,
+              "minimum": -180,
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Any word, to tell apart several boxes you are watching at once: up to 3.",
+            "in": "query",
+            "name": "view",
+            "schema": {
+              "maxLength": 32,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Use only the zones of this saved map, from GET /api/maps.",
+            "in": "query",
+            "name": "map_id",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -9677,12 +9830,20 @@
                       },
                       "type": "array"
                     },
+                    "complete": {
+                      "description": "False when the box is too large to show everything in it: aircraft far from its middle, or the paths, are left out.",
+                      "type": "boolean"
+                    },
                     "credits": {
                       "description": "Where these positions came from. Show this wherever you show them.",
                       "items": {
                         "$ref": "#/components/schemas/DataCredit"
                       },
                       "type": "array"
+                    },
+                    "looking": {
+                      "description": "True until a source has answered about the whole box for the first time. Ask again in a second or two.",
+                      "type": "boolean"
                     },
                     "working": {
                       "description": "False when no source has answered for a minute: aircraft may be missing.",
@@ -9691,7 +9852,9 @@
                   },
                   "required": [
                     "aircraft",
+                    "complete",
                     "credits",
+                    "looking",
                     "working"
                   ],
                   "type": "object"
@@ -9699,6 +9862,9 @@
               }
             },
             "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
           },
           "401": {
             "$ref": "#/components/responses/E401"
@@ -9718,7 +9884,7 @@
             "apiKey": []
           }
         ],
-        "summary": "Aircraft around you and your zones",
+        "summary": "Aircraft on the map, or around you and your zones",
         "tags": [
           "Flyovers"
         ]
@@ -9750,7 +9916,7 @@
             }
           },
           {
-            "description": "Keep alerts whose aircraft, type or zone contains this, in any case.",
+            "description": "Keep alerts whose aircraft, type, zone or map contains this, in any case.",
             "in": "query",
             "name": "q",
             "schema": {
@@ -9766,6 +9932,7 @@
                 "created_at",
                 "name",
                 "zone_name",
+                "map_name",
                 "altitude_ft",
                 "distance_m"
               ],
@@ -14311,6 +14478,541 @@
         "x-mcp-http": "The browser's own activity reports (track.js), not an action."
       },
       "x-feature": "logs"
+    },
+    "/api/maps": {
+      "get": {
+        "description": "Your saved maps, by name. Which zones are in each is in GET /api/zones. Nobody else can see them.",
+        "operationId": "get_api_maps",
+        "parameters": [
+          {
+            "description": "Rows to return. Default 200.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip: the next value of the previous page.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "maps": {
+                      "items": {
+                        "$ref": "#/components/schemas/SavedMap"
+                      },
+                      "type": "array"
+                    },
+                    "max": {
+                      "description": "The most maps one person may have.",
+                      "type": "integer"
+                    },
+                    "next": {
+                      "description": "Offset of the next page, or null on the last one.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "maps",
+                    "max",
+                    "next",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List your saved maps",
+        "tags": [
+          "Flyovers"
+        ]
+      },
+      "post": {
+        "description": "A named view with its own zones and notifications. Add zones to it with map_id in POST /api/zones.",
+        "operationId": "post_api_maps",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "alerts": {
+                    "description": "False pauses the alerts of every zone in the map.",
+                    "type": "boolean"
+                  },
+                  "center": {
+                    "description": "The middle of what it shows when opened.",
+                    "properties": {
+                      "lat": {
+                        "type": "number"
+                      },
+                      "lon": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "lat",
+                      "lon"
+                    ],
+                    "type": "object"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "ipb": {
+                    "description": "Send through iPB.",
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "maxLength": 80,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "push": {
+                    "description": "Send to your own devices. This, ipb and the quiet hours are for the zones with use_map_alerts.",
+                    "type": "boolean"
+                  },
+                  "quiet_from": {
+                    "description": "HH:MM. Alerts from here to quiet_to are kept in the history and not sent.",
+                    "type": "string"
+                  },
+                  "quiet_to": {
+                    "description": "HH:MM, which may be the next morning.",
+                    "type": "string"
+                  },
+                  "time_zone": {
+                    "description": "The quiet hours' time zone, such as America/New_York.",
+                    "type": "string"
+                  },
+                  "zone_ids": {
+                    "description": "Zones of yours to put in the map. They keep their own notification settings.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "type": "array"
+                  },
+                  "zoom": {
+                    "description": "How far in it opens: 3 is a continent, 18 a street.",
+                    "maximum": 18,
+                    "minimum": 3,
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "alerts",
+                  "center",
+                  "ipb",
+                  "name",
+                  "push",
+                  "zoom"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedMap"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Save a map",
+        "tags": [
+          "Flyovers"
+        ]
+      }
+    },
+    "/api/maps/{map_id}": {
+      "post": {
+        "description": "Replaces its name, view and notifications, so send them all. Its zones stay.",
+        "operationId": "post_api_maps_map_id",
+        "parameters": [
+          {
+            "description": "The map's id, from GET /api/maps (maps_list over MCP).",
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "alerts": {
+                    "description": "False pauses the alerts of every zone in the map.",
+                    "type": "boolean"
+                  },
+                  "center": {
+                    "description": "The middle of what it shows when opened.",
+                    "properties": {
+                      "lat": {
+                        "type": "number"
+                      },
+                      "lon": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "lat",
+                      "lon"
+                    ],
+                    "type": "object"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "ipb": {
+                    "description": "Send through iPB.",
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "maxLength": 80,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "push": {
+                    "description": "Send to your own devices. This, ipb and the quiet hours are for the zones with use_map_alerts.",
+                    "type": "boolean"
+                  },
+                  "quiet_from": {
+                    "description": "HH:MM. Alerts from here to quiet_to are kept in the history and not sent.",
+                    "type": "string"
+                  },
+                  "quiet_to": {
+                    "description": "HH:MM, which may be the next morning.",
+                    "type": "string"
+                  },
+                  "time_zone": {
+                    "description": "The quiet hours' time zone, such as America/New_York.",
+                    "type": "string"
+                  },
+                  "zoom": {
+                    "description": "How far in it opens: 3 is a continent, 18 a street.",
+                    "maximum": 18,
+                    "minimum": 3,
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "alerts",
+                  "center",
+                  "ipb",
+                  "name",
+                  "push",
+                  "zoom"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedMap"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Change a saved map",
+        "tags": [
+          "Flyovers"
+        ]
+      }
+    },
+    "/api/maps/{map_id}/delete": {
+      "post": {
+        "description": "Its zones are deleted with it, unless keep_zones is true. It can be put back for 10 minutes, with the zones that were deleted.",
+        "operationId": "post_api_maps_map_id_delete",
+        "parameters": [
+          {
+            "description": "The map's id, from GET /api/maps (maps_list over MCP).",
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "keep_zones": {
+                    "description": "Leave its zones, in no map, instead of deleting them too.",
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Delete a saved map",
+        "tags": [
+          "Flyovers"
+        ]
+      }
+    },
+    "/api/maps/{map_id}/restore": {
+      "post": {
+        "description": "Undoes a delete from the last 10 minutes, with the zones that were deleted along with it.",
+        "operationId": "post_api_maps_map_id_restore",
+        "parameters": [
+          {
+            "description": "The map's id, from GET /api/maps (maps_list over MCP).",
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Put a deleted map back",
+        "tags": [
+          "Flyovers"
+        ]
+      }
     },
     "/api/mcp.json": {
       "get": {
@@ -19799,6 +20501,13 @@
                     "minimum": 1,
                     "type": "integer"
                   },
+                  "map_id": {
+                    "description": "The saved map the zone is in, from GET /api/maps, or empty for none. Left out of a change, the zone stays where it is, and so does use_map_alerts.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "max_altitude_ft": {
                     "description": "Leave out aircraft passing higher than this, in feet above sea level. 0 is no limit.",
                     "maximum": 100000,
@@ -19875,6 +20584,10 @@
                   "time_zone": {
                     "description": "The quiet hours' time zone, such as America/New_York.",
                     "type": "string"
+                  },
+                  "use_map_alerts": {
+                    "description": "Use the map's push, ipb and quiet hours in place of the zone's own.",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -19912,6 +20625,9 @@
           },
           "403": {
             "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
           },
           "409": {
             "$ref": "#/components/responses/E409"
@@ -20004,6 +20720,13 @@
                     "minimum": 1,
                     "type": "integer"
                   },
+                  "map_id": {
+                    "description": "The saved map the zone is in, from GET /api/maps, or empty for none. Left out of a change, the zone stays where it is, and so does use_map_alerts.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "max_altitude_ft": {
                     "description": "Leave out aircraft passing higher than this, in feet above sea level. 0 is no limit.",
                     "maximum": 100000,
@@ -20080,6 +20803,10 @@
                   "time_zone": {
                     "description": "The quiet hours' time zone, such as America/New_York.",
                     "type": "string"
+                  },
+                  "use_map_alerts": {
+                    "description": "Use the map's push, ipb and quiet hours in place of the zone's own.",
+                    "type": "boolean"
                   }
                 },
                 "required": [

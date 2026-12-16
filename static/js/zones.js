@@ -29,6 +29,7 @@ const Zones = {
     Dom.all( "[name=zone-mode]" ).forEach( ( input ) => input.addEventListener( "change" , () => this.paintForm() ) );
     Dom.get( "zone-sensitivity" ).addEventListener( "input" , () => this.paintForm() );
     Dom.get( "zone-lead" ).addEventListener( "input" , () => this.paintForm() );
+    [ "zone-map" , "zone-map-alerts" ].forEach( ( id ) => Dom.get( id ).addEventListener( "change" , () => this.paintForm() ) );
     Dom.get( "zone-quiet" ).addEventListener( "change" , () => this.paintForm() );
     Dom.get( "zone-elevation" ).addEventListener( "input" , () => { this.elevationTyped = true; } );
     Changes.watch( "zones" , { screen: "map" , refresh: () => this.refresh() } );
@@ -36,7 +37,8 @@ const Zones = {
   },
 
   async refresh() {
-    const payload = await Api.request( "/api/zones" );
+    const [ payload , maps ] = await Promise.all( [ Api.request( "/api/zones" ) , Api.request( "/api/maps" ) ] );
+    Maps.take( maps );
     this.rows = payload.zones;
     this.position = payload.position;
     this.elevationLookup = payload.elevation_lookup;
@@ -45,16 +47,22 @@ const Zones = {
   },
 
   paint() {
-    FlyoverMap.drawZones( this.rows.filter( ( zone ) => !this.draft || zone.id !== this.draft.id ) , this.position );
+    Maps.paint();
+    const shown = this.rows.filter( ( zone ) => Maps.holds( zone ) );
+    FlyoverMap.drawZones( shown.filter( ( zone ) => !this.draft || zone.id !== this.draft.id ) , this.position );
     FlyoverMap.showHere( this.position );
-    Dom.show( Dom.get( "zones-empty" ) , this.rows.length === 0 );
-    Dom.swap( Dom.get( "zones-list" ) , ...this.rows.map( ( zone ) => this.row( zone ) ) );
+    Dom.show( Dom.get( "zones-empty" ) , shown.length === 0 );
+    Dom.swap( Dom.get( "zones-list" ) , ...shown.map( ( zone ) => this.row( zone ) ) );
   },
 
   row( zone ) {
     const name = Dom.el( "div" , { class: "d-flex flex-wrap align-items-center gap-2" , children: [ Dom.el( "span" , { class: "fw-semibold text-break" , text: zone.name } ) ] } );
     if ( !zone.enabled ) name.appendChild( Dom.badge( I18n.get( "zones.badge_off" ) , "secondary" ) );
+    else if ( Maps.find( zone.map_id ) && !Maps.find( zone.map_id ).alerts ) name.appendChild( Dom.badge( I18n.get( "zones.badge_map_off" ) , "secondary" ) );
     else if ( zone.waiting ) name.appendChild( Dom.badge( I18n.get( "zones.badge_waiting" ) , "warning" ) );
+    const details = [ I18n.get( "zones.summary" ).replace( "{mode}" , I18n.get( "zones.summary_" + zone.mode ) ).replace( "{count}" , String( zone.lead_minutes ) ) ];
+    if ( !Maps.current() && Maps.find( zone.map_id ) ) details.push( Maps.find( zone.map_id ).name );
+    if ( Maps.find( zone.map_id ) && !zone.use_map_alerts ) details.push( I18n.get( "zones.summary_own" ) );
     const button = ( key , look , click ) => Dom.el( "button" , { class: "btn btn-sm " + look , text: I18n.get( key ) , attrs: { type: "button" } , on: { click } } );
     const actions = Dom.rowActions( zone.name , [
       button( "zones.edit_button" , "btn-outline-secondary" , () => this.edit( zone ) ),
@@ -64,7 +72,7 @@ const Zones = {
     actions.setAttribute( "data-write" , "" );
     return Dom.el( "li" , { attrs: { "data-key": "zone-" + zone.id } , children: [
       name,
-      Dom.el( "div" , { class: "small text-body-secondary mb-1" , text: I18n.get( "zones.summary" ).replace( "{mode}" , I18n.get( "zones.summary_" + zone.mode ) ).replace( "{count}" , String( zone.lead_minutes ) ) } ),
+      Dom.el( "div" , { class: "small text-body-secondary mb-1" , text: details.join( " · " ) } ),
       actions,
     ] } );
   },
@@ -73,7 +81,7 @@ const Zones = {
   settingsOf( zone ) {
     const settings = {};
     [ "name" , "shape" , "radius_m" , "mode" , "sensitivity" , "lead_minutes" , "max_altitude_ft" , "elevation_ft" ,
-      "quiet_from" , "quiet_to" , "time_zone" , "enabled" , "push" , "ipb" ].forEach( ( field ) => { settings[ field ] = zone[ field ]; } );
+      "quiet_from" , "quiet_to" , "time_zone" , "enabled" , "push" , "ipb" , "map_id" , "use_map_alerts" ].forEach( ( field ) => { settings[ field ] = zone[ field ]; } );
     if ( zone.shape === "circle" ) settings.center = zone.center;
     if ( zone.shape === "polygon" ) settings.points = zone.points;
     return settings;
@@ -118,6 +126,7 @@ const Zones = {
       center: null , radius_m: Units.farToMeters( Units.metric ? 1 : 0.5 ) , points: [],
       mode: "hearing" , sensitivity: 3 , lead_minutes: 3 , max_altitude_ft: 0 , elevation_ft: 0,
       quiet_from: "" , quiet_to: "" , time_zone: "" , enabled: true , push: true , ipb: Notifications.ipbKeySet,
+      map_id: Maps.current() ? Maps.chosen : "" , use_map_alerts: Boolean( Maps.current() ),
     } );
     // Named after the first one only: a second Home would not say much.
     if ( this.rows.length > 0 && shape !== "follow" ) Dom.get( "zone-name" ).value = "";
@@ -135,6 +144,7 @@ const Zones = {
   },
 
   open( draft ) {
+    Maps.close();
     // A copy: dragging a corner must not move the saved row under it.
     this.draft = JSON.parse( JSON.stringify( draft ) );
     this.elevationTyped = false;
@@ -147,6 +157,11 @@ const Zones = {
     Dom.get( "zone-mode-" + draft.mode ).checked = true;
     Dom.get( "zone-sensitivity" ).value = draft.sensitivity;
     Dom.get( "zone-lead" ).value = draft.lead_minutes;
+    const option = ( value , text ) => Dom.el( "option" , { text , attrs: { value } } );
+    Dom.get( "zone-map" ).replaceChildren( option( "" , I18n.get( "zones.map_none" ) ) , ...Maps.rows.map( ( row ) => option( row.id , row.name ) ) );
+    Dom.get( "zone-map" ).value = Maps.find( draft.map_id ) ? draft.map_id : "";
+    Dom.show( Dom.get( "zone-map-field" ) , Maps.rows.length > 0 );
+    Dom.get( "zone-map-alerts" ).checked = draft.use_map_alerts;
     Dom.get( "zone-push" ).checked = draft.push;
     Dom.get( "zone-ipb" ).checked = draft.ipb;
     Dom.text( Dom.get( "zone-ceiling-label" ) , I18n.get( "zones.ceiling_label" ).replace( "{unit}" , Units.near() ) );
@@ -169,6 +184,10 @@ const Zones = {
   },
 
   close() {
+    if ( !this.draft ) {
+      this.paint();
+      return;
+    }
     this.draft = null;
     this.layer.clearLayers();
     Dom.show( Dom.get( "zone-form-card" ) , false );
@@ -186,6 +205,11 @@ const Zones = {
     Dom.show( Dom.get( "zone-sensitivity-field" ) , this.mode() !== "overhead" );
     Dom.text( Dom.get( "zone-sensitivity-text" ) , I18n.get( "zones.sensitivity_" + Dom.get( "zone-sensitivity" ).value ) );
     Dom.text( Dom.get( "zone-lead-text" ) , I18n.get( "zones.lead_text" ).replace( "{count}" , Dom.get( "zone-lead" ).value ) );
+    const inMap = Dom.get( "zone-map" ).value !== "";
+    const own = !inMap || !Dom.get( "zone-map-alerts" ).checked;
+    Dom.show( Dom.get( "zone-map-alerts-field" ) , inMap );
+    Dom.show( Dom.get( "zone-ways" ) , own );
+    Dom.show( Dom.get( "zone-quiet-field" ) , own );
     Dom.show( Dom.get( "zone-quiet-times" ) , Dom.get( "zone-quiet" ).checked );
   },
 
@@ -278,6 +302,8 @@ const Zones = {
       lead_minutes: Number( Dom.get( "zone-lead" ).value ),
       max_altitude_ft: Units.nearToFeet( Number( Dom.get( "zone-ceiling" ).value ) ),
       elevation_ft: Units.nearToFeet( Number( Dom.get( "zone-elevation" ).value ) ),
+      map_id: Dom.get( "zone-map" ).value,
+      use_map_alerts: Dom.get( "zone-map" ).value !== "" && Dom.get( "zone-map-alerts" ).checked,
       push: Dom.get( "zone-push" ).checked,
       ipb: Dom.get( "zone-ipb" ).checked,
       quiet_from: quiet ? Dom.get( "zone-quiet-from" ).value : "",
@@ -297,7 +323,7 @@ const Zones = {
       } else {
         Undo.record( { label: I18n.get( "undo.zone_add" ) , toast: true , undo: () => this.erase( saved.id ) , redo: () => this.restore( saved.id ) } );
       }
-      if ( settings.shape === "follow" && !Follow.on() ) Follow.start();
+      if ( settings.shape === "follow" && !Follow.on() ) Follow.start( false );
     } catch ( error ) {
       App.showError( error.message );
     }

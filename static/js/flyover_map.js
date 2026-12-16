@@ -1,17 +1,36 @@
 // The Map screen: the map itself, the aircraft on it and the On the way list.
-// The zones beside it are zones.js, and following a phone is follow.js.
+// The zones beside it are zones.js, the maps people save maps.js, and following
+// a phone follow.js.
 //
-// Aircraft are asked for every few seconds, only while this screen is showing
+// Aircraft are asked for by what the map shows, wherever it is scrolled: again
+// each time it moves, and every few seconds, only while this screen is showing
 // and the tab is in front. Positions move all the time, so there is nothing
 // for the server to nudge about (changes.js).
 const FlyoverMap = {
   everyMs: 5000,
+  // Sooner, while the server is still hearing about somewhere new.
+  lookingMs: 1500,
+  // That many times at most, for somewhere no source answers about.
+  lookingMost: 8,
+  looked: 0,
+  // Once the map has stopped moving.
+  settleMs: 250,
+  // However much it moves, no more often than this.
+  leastMs: 1000,
+  askedAt: 0,
+  settling: null,
+  // Tells this page's map from the person's others.
+  viewID: Math.random().toString( 36 ).slice( 2 , 10 ),
+  // Where the map was left, in this browser.
+  placeKey: "map-place",
   map: null,
   zoneLayer: null,
   pathLayer: null,
   markers: {},
   timer: null,
   asking: false,
+  // It moved while a question was out: ask again straight after.
+  moved: false,
   hereMarker: null,
   // Paths for every aircraft, or only for those on their way to a zone.
   allPaths: true,
@@ -48,11 +67,14 @@ const FlyoverMap = {
       if ( this.payload ) this.draw( this.payload );
     } );
 
+    this.map.on( "moveend" , () => this.onMoved() );
+
     // Leaflet measures its box once, and a hidden screen has no size.
     window.addEventListener( "nav" , ( event ) => {
       if ( event.detail.screen === "map" ) this.opened();
     } );
     document.addEventListener( "visibilitychange" , () => this.poll() );
+    Maps.init();
     await Zones.init( me );
     Follow.init( me );
   },
@@ -70,10 +92,56 @@ const FlyoverMap = {
   opened() {
     this.map.invalidateSize();
     if ( !this.fitted ) {
+      this.start();
       this.fitted = true;
-      this.fit();
     }
     this.poll();
+  },
+
+  // Where to open: the map an alert's link names, else where it was left, else
+  // the chosen map, else the zones.
+  start() {
+    const row = Maps.current();
+    const place = this.savedPlace();
+    if ( row && ( Maps.linked || !place ) ) Maps.show( row );
+    else if ( place ) this.map.setView( [ place.lat , place.lon ] , place.zoom );
+    else this.fit();
+  },
+
+  savedPlace() {
+    try {
+      const place = JSON.parse( window.localStorage.getItem( this.placeKey ) );
+      return place && [ place.lat , place.lon , place.zoom ].every( Number.isFinite ) ? place : null;
+    } catch ( error ) { return null; }
+  },
+
+  onMoved() {
+    if ( !this.fitted ) return;
+    const center = this.map.getCenter().wrap();
+    window.localStorage.setItem( this.placeKey , JSON.stringify( { lat: center.lat , lon: center.lng , zoom: this.map.getZoom() } ) );
+    window.clearTimeout( this.settling );
+    this.settling = window.setTimeout( () => this.poll() , Math.max( this.settleMs , this.askedAt + this.leastMs - Date.now() ) );
+    this.looked = 0;
+  },
+
+  // The part of the world in sight, as GET /api/aircraft takes it.
+  box() {
+    const bounds = this.map.getBounds();
+    const whole = bounds.getEast() - bounds.getWest() >= 360;
+    const around = ( lon ) => L.latLng( 0 , lon ).wrap().lng;
+    const digits = ( value ) => Number( value.toFixed( 4 ) );
+    return {
+      south: digits( Math.max( bounds.getSouth() , -90 ) ),
+      north: digits( Math.min( bounds.getNorth() , 90 ) ),
+      west: whole ? -180 : digits( around( bounds.getWest() ) ),
+      east: whole ? 180 : digits( around( bounds.getEast() ) ),
+    };
+  },
+
+  // A place on the copy of the world in sight: the map can be scrolled past
+  // the 180th meridian.
+  at( point ) {
+    return [ point.lat , point.lon + 360 * Math.round( ( this.map.getCenter().lng - point.lon ) / 360 ) ];
   },
 
   // Everything the person's zones cover, with the sky around them: closer in,
@@ -116,16 +184,29 @@ const FlyoverMap = {
   // Asks now, and again every few seconds for as long as anyone is looking.
   async poll() {
     window.clearTimeout( this.timer );
-    if ( !this.showing() || this.asking ) return;
+    if ( !this.showing() || !this.fitted ) return;
+    if ( this.asking ) {
+      this.moved = true;
+      return;
+    }
     this.asking = true;
+    this.moved = false;
+    this.askedAt = Date.now();
+    let wait = this.everyMs;
     try {
-      this.draw( await Api.request( "/api/aircraft" ) );
+      const question = Object.assign( this.box() , { view: this.viewID } );
+      if ( Maps.current() ) question.map_id = Maps.chosen;
+      const payload = await Api.request( "/api/aircraft" + Api.query( question ) );
+      this.looked = payload.looking ? this.looked + 1 : 0;
+      if ( payload.looking && this.looked <= this.lookingMost ) wait = this.lookingMs;
+      this.draw( payload );
     } catch ( error ) {
       Dom.text( Dom.get( "map-status" ) , error.message );
     } finally {
       this.asking = false;
     }
-    this.timer = window.setTimeout( () => this.poll() , this.everyMs );
+    if ( this.moved ) wait = this.leastMs;
+    this.timer = window.setTimeout( () => this.poll() , wait );
   },
 
   draw( payload ) {
@@ -149,13 +230,14 @@ const FlyoverMap = {
   },
 
   drawStatus( payload ) {
+    // One on its way to a zone is in the answer wherever it is.
+    const bounds = this.map.getBounds();
+    const count = payload.aircraft.filter( ( aircraft ) => bounds.contains( this.at( aircraft ) ) ).length;
     let key = "map.status_count";
-    // Following a person shows what is around them, whatever their zones.
-    if ( Zones.position ) key = payload.working ? key : "map.status_down";
-    else if ( Zones.rows.length === 0 ) key = "map.status_none";
-    else if ( !Zones.rows.some( ( zone ) => zone.enabled ) ) key = "map.status_paused";
-    else if ( !payload.working ) key = "map.status_down";
-    Dom.text( Dom.get( "map-status" ) , I18n.get( key ).replace( "{count}" , String( payload.aircraft.length ) ) );
+    if ( !payload.working ) key = "map.status_down";
+    else if ( payload.looking ) key = count > 0 ? "map.status_more" : "map.status_looking";
+    else if ( !payload.complete ) key = "map.status_wide";
+    Dom.text( Dom.get( "map-status" ) , I18n.get( key ).replace( "{count}" , String( count ) ) );
 
     const credits = Dom.get( "map-credits" );
     const nodes = [];
@@ -169,11 +251,11 @@ const FlyoverMap = {
 
   drawAircraft( aircraft ) {
     const coming = aircraft.passes.length > 0;
-    const at = [ aircraft.lat , aircraft.lon ];
+    const at = this.at( aircraft );
     let marker = this.markers[ aircraft.hex ];
     if ( !marker ) {
       marker = L.marker( at , { icon: this.icon() , alt: aircraft.name , title: aircraft.name } );
-      marker.bindPopup( () => this.popup( marker.aircraft ) );
+      this.addPopup( marker );
       marker.addTo( this.map );
       this.markers[ aircraft.hex ] = marker;
     }
@@ -184,14 +266,14 @@ const FlyoverMap = {
     element.classList.toggle( "is-coming" , coming );
     element.classList.toggle( "is-military" , aircraft.military && !coming );
     element.querySelector( "svg" ).style.transform = "rotate(" + aircraft.track_deg + "deg)";
-    if ( marker.isPopupOpen() ) marker.getPopup().update();
+    if ( marker.isPopupOpen() ) this.fillPopup( marker );
     if ( coming || this.allPaths ) this.drawPath( aircraft , coming );
   },
 
   drawPath( aircraft , coming ) {
     if ( aircraft.path.length === 0 ) return;
     const style = coming ? { color: "#c62828" , weight: 2 , dashArray: "6 6" } : { color: "#37474f" , weight: 2 , opacity: 0.6 };
-    L.polyline( aircraft.path.map( ( point ) => [ point.lat , point.lon ] ) , Object.assign( { interactive: false } , style ) ).addTo( this.pathLayer );
+    L.polyline( aircraft.path.map( ( point ) => this.at( point ) ) , Object.assign( { interactive: false } , style ) ).addTo( this.pathLayer );
     const color = coming ? "#c62828" : "#37474f";
     aircraft.crossings.forEach( ( crossing , index ) => {
       this.drawMark( aircraft.hex + "-" + index , crossing , [ aircraft.name , this.crossingLine( crossing ) ] , { radius: 5 , color , weight: 2 , fillColor: crossing.entering ? color : "#ffffff" , fillOpacity: 1 } );
@@ -200,7 +282,7 @@ const FlyoverMap = {
   },
 
   drawMark( key , point , lines , style ) {
-    const mark = L.circleMarker( [ point.lat , point.lon ] , style );
+    const mark = L.circleMarker( this.at( point ) , style );
     mark.bindTooltip( Dom.el( "div" , { children: lines.map( ( line ) => Dom.el( "div" , { text: line } ) ) } ) );
     mark.addTo( this.pathLayer );
     if ( this.openMark === key ) mark.openTooltip();
@@ -235,7 +317,53 @@ const FlyoverMap = {
     return L.divIcon( { className: "aircraft-icon" , iconSize: [ 22 , 22 ] , html: holder } );
   },
 
-  popup( aircraft ) {
+  // The lines change every few seconds and the links never do, so the links
+  // are made once: one being clicked must not be replaced under the pointer.
+  addPopup( marker ) {
+    const lines = Dom.el( "div" );
+    const links = Dom.el( "div" , { class: "d-flex flex-wrap gap-2 mt-2" } );
+    marker.popupLines = lines;
+    const children = [ lines , links ];
+    // Browsers let nobody but the person open a tab behind this one, so the
+    // popup says how. There is no such key on a phone.
+    if ( window.matchMedia( "(pointer: fine)" ).matches ) {
+      const key = I18n.get( /Mac/.test( navigator.platform ) ? "map.link_key_mac" : "map.link_key" );
+      children.push( Dom.el( "div" , { class: "small text-body-secondary mt-1" , text: I18n.get( "map.link_behind" ).replace( "{key}" , key ) } ) );
+    }
+    marker.bindPopup( Dom.el( "div" , { children } ) , { minWidth: 220 } );
+    marker.on( "popupopen" , () => {
+      links.replaceChildren( ...this.links( marker.aircraft ) );
+      marker.popupCount = 0;
+      this.fillPopup( marker );
+      // Moved into sight as it opens, and then not again: the map would jump
+      // back each time someone scrolled away from it.
+      marker.getPopup().options.autoPan = false;
+    } );
+    marker.on( "popupclose" , () => { marker.getPopup().options.autoPan = true; } );
+  },
+
+  fillPopup( marker ) {
+    const lines = this.popupLines( marker.aircraft );
+    marker.popupLines.replaceChildren( ...lines );
+    // Only a popup that grew or shrank has to be placed again.
+    if ( marker.popupCount !== lines.length ) marker.getPopup().update();
+    marker.popupCount = lines.length;
+  },
+
+  // Where to read more about an aircraft.
+  links( aircraft ) {
+    const hex = encodeURIComponent( aircraft.hex );
+    const places = [ [ "map.link_track" , "https://globe.adsb.fi/?icao=" + hex ] ];
+    if ( aircraft.name.toLowerCase() !== aircraft.hex ) places.push( [ "map.link_flight" , "https://www.flightaware.com/live/flight/" + encodeURIComponent( aircraft.name ) ] );
+    // A ~ marks an address that is not the aircraft's own.
+    if ( !aircraft.hex.startsWith( "~" ) ) places.push( [ "map.link_photos" , "https://www.planespotters.net/hex/" + hex.toUpperCase() ] );
+    return places.map( ( [ key , href ] ) => Dom.el( "a" , {
+      text: I18n.get( key ),
+      attrs: { href , target: "_blank" , rel: "noopener noreferrer" },
+    } ) );
+  },
+
+  popupLines( aircraft ) {
     const lines = [
       [ aircraft.description || aircraft.type , aircraft.registration ].filter( Boolean ).join( " · " ),
       aircraft.military ? I18n.get( "map.military" ) : "",
@@ -244,7 +372,7 @@ const FlyoverMap = {
       I18n.get( "map.popup_age" ).replace( "{count}" , String( aircraft.age_seconds ) ),
     ].filter( Boolean ).concat( aircraft.crossings.map( ( crossing ) => this.crossingLine( crossing ) ) );
     if ( aircraft.nearest ) lines.push( this.nearestLine( aircraft.nearest ) );
-    return Dom.el( "div" , { children: [ Dom.el( "strong" , { text: aircraft.name } ) ].concat( lines.map( ( line ) => Dom.el( "div" , { text: line } ) ) ) } );
+    return [ Dom.el( "strong" , { text: aircraft.name } ) ].concat( lines.map( ( line ) => Dom.el( "div" , { text: line } ) ) );
   },
 
   when( seconds ) {

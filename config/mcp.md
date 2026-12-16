@@ -59,7 +59,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`admin_switch_on_invite_link`](#admin_switch_on_invite_link) | [`POST /api/admin/invite-links/{link_id}/switch-on`](api.md#post-apiadmininvite-linkslink_idswitch-on) | admin keys | Switch an invite link back on (admin) |
 | [`admin_switch_on_invite_link_bulk`](#admin_switch_on_invite_link_bulk) | [`POST /api/bulk/admin/invite-links/switch-on`](api.md#post-apibulkadmininvite-linksswitch-on) | admin keys | Switch an invite link back on, for many at once (admin) |
 | [`admin_sync_mirror`](#admin_sync_mirror) | [`POST /api/admin/mirrors/{mirror_id}/sync`](api.md#post-apiadminmirrorsmirror_idsync) | admin keys | Bring a mirror up to date now (admin) |
-| [`aircraft_list`](#aircraft_list) | [`GET /api/aircraft`](api.md#get-apiaircraft) | any key | Aircraft around you and your zones |
+| [`aircraft_list`](#aircraft_list) | [`GET /api/aircraft`](api.md#get-apiaircraft) | any key | Aircraft on the map, or around you and your zones |
 | [`alerts_list`](#alerts_list) | [`GET /api/alerts`](api.md#get-apialerts) | any key | Your past alerts |
 | [`cancel_my_login_link`](#cancel_my_login_link) | [`POST /api/account/login-link/cancel`](api.md#post-apiaccountlogin-linkcancel) | any key | Stop your own login link working |
 | [`create_my_login_link`](#create_my_login_link) | [`POST /api/account/login-link`](api.md#post-apiaccountlogin-link) | any key | A login link for yourself |
@@ -79,6 +79,11 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`list_team`](#list_team) | [`GET /api/team`](api.md#get-apiteam) | any key | List team |
 | [`location_forget`](#location_forget) | [`POST /api/location/forget`](api.md#post-apilocationforget) | any key | Stop following you |
 | [`location_set`](#location_set) | [`POST /api/location`](api.md#post-apilocation) | any key | Say where you are |
+| [`maps_create`](#maps_create) | [`POST /api/maps`](api.md#post-apimaps) | any key | Save a map |
+| [`maps_delete`](#maps_delete) | [`POST /api/maps/{map_id}/delete`](api.md#post-apimapsmap_iddelete) | any key | Delete a saved map |
+| [`maps_list`](#maps_list) | [`GET /api/maps`](api.md#get-apimaps) | any key | List your saved maps |
+| [`maps_restore`](#maps_restore) | [`POST /api/maps/{map_id}/restore`](api.md#post-apimapsmap_idrestore) | any key | Put a deleted map back |
+| [`maps_update`](#maps_update) | [`POST /api/maps/{map_id}`](api.md#post-apimapsmap_id) | any key | Change a saved map |
 | [`mint_api_key`](#mint_api_key) | [`POST /api/keys/self/mint`](api.md#post-apikeysselfmint) | any key | Make a short-lived key for an agent |
 | [`my_storage`](#my_storage) | [`GET /api/account/storage`](api.md#get-apiaccountstorage) | any key | Your storage |
 | [`notifications_get`](#notifications_get) | [`GET /api/notifications`](api.md#get-apinotifications) | any key | How alerts reach you |
@@ -985,7 +990,7 @@ Runs the mirror's sync now and answers with it; the sync also runs on its own ev
 
 ## aircraft_list
 
-Every aircraft near enough to reach one of your switched-on zones, or within 40 nautical miles of where you last said you are, nearest first. Each has its expected path, where that crosses your zones, and the zones it is predicted to pass. Only positions from your sources are used: see GET /api/sources.
+With south, west, north and east: every aircraft in that box, wherever it is, and any other that is on its way to one of your zones. Without: every aircraft near enough to reach one of your switched-on zones, or within 40 nautical miles of where you last said you are, nearest first. Each has its expected path, where that crosses your zones, and the zones it is predicted to pass. Only positions from your sources are used: see GET /api/sources.
 
 |  |  |
 |---|---|
@@ -997,6 +1002,12 @@ Every aircraft near enough to reach one of your switched-on zones, or within 40 
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `east` | number or null | no | -180 to 180 |  |
+| `map_id` | string | no | at most 64 characters | Use only the zones of this saved map, from GET /api/maps. |
+| `north` | number or null | no | -90 to 90 |  |
+| `south` | number or null | no | -90 to 90 | With west, north and east: the part of the map to show, instead of what is around you and your zones. Positions there are then looked for, for 20 seconds after you last asked. |
+| `view` | string | no | at most 32 characters | Any word, to tell apart several boxes you are watching at once: up to 3. |
+| `west` | number or null | no | -180 to 180 | More than east when the box crosses the 180th meridian. |
 
 ## alerts_list
 
@@ -1015,8 +1026,8 @@ Every aircraft you were alerted about, as it was predicted at that moment, newes
 | `dir` | string | no | one of `asc`, `desc` | Default asc. |
 | `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
 | `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
-| `q` | string | no |  | Keep alerts whose aircraft, type or zone contains this, in any case. |
-| `sort` | string | no | one of `created_at`, `name`, `zone_name`, `altitude_ft`, `distance_m` | Field to sort the whole list by. Newest first without it. |
+| `q` | string | no |  | Keep alerts whose aircraft, type, zone or map contains this, in any case. |
+| `sort` | string | no | one of `created_at`, `name`, `zone_name`, `map_name`, `altitude_ft`, `distance_m` | Field to sort the whole list by. Newest first without it. |
 
 ## cancel_my_login_link
 
@@ -1323,6 +1334,110 @@ Moves your follow zones here for the next 10 minutes. Only the latest position i
 | `altitude_m` | number or null | no | -500 to 10000 | Your height above sea level in meters, if known. |
 | `lat` | number | yes |  |  |
 | `lon` | number | yes |  |  |
+
+## maps_create
+
+A named view with its own zones and notifications. Add zones to it with map_id in POST /api/zones.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/maps`](api.md#post-apimaps) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `alerts` | boolean | yes |  | False pauses the alerts of every zone in the map. |
+| `center` | object | yes |  | The middle of what it shows when opened. |
+| `center.lat` | number | yes |  |  |
+| `center.lon` | number | yes |  |  |
+| `ipb` | boolean | yes |  | Send through iPB. |
+| `name` | string | yes | 1 to 80 characters |  |
+| `push` | boolean | yes |  | Send to your own devices. This, ipb and the quiet hours are for the zones with use_map_alerts. |
+| `quiet_from` | string | no |  | HH:MM. Alerts from here to quiet_to are kept in the history and not sent. |
+| `quiet_to` | string | no |  | HH:MM, which may be the next morning. |
+| `time_zone` | string | no |  | The quiet hours' time zone, such as America/New_York. |
+| `zone_ids` | array of string | no |  | Zones of yours to put in the map. They keep their own notification settings. |
+| `zoom` | number | yes | 3 to 18 | How far in it opens: 3 is a continent, 18 a street. |
+
+## maps_delete
+
+Its zones are deleted with it, unless keep_zones is true. It can be put back for 10 minutes, with the zones that were deleted.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/maps/{map_id}/delete`](api.md#post-apimapsmap_iddelete) |
+| Read only | no |
+| Destructive | yes |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `keep_zones` | boolean | no |  | Leave its zones, in no map, instead of deleting them too. |
+| `map_id` | string | yes |  | The map's id, from GET /api/maps (maps_list over MCP). |
+
+## maps_list
+
+Your saved maps, by name. Which zones are in each is in GET /api/zones. Nobody else can see them.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/maps`](api.md#get-apimaps) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+## maps_restore
+
+Undoes a delete from the last 10 minutes, with the zones that were deleted along with it.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/maps/{map_id}/restore`](api.md#post-apimapsmap_idrestore) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `map_id` | string | yes |  | The map's id, from GET /api/maps (maps_list over MCP). |
+
+## maps_update
+
+Replaces its name, view and notifications, so send them all. Its zones stay.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/maps/{map_id}`](api.md#post-apimapsmap_id) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `alerts` | boolean | yes |  | False pauses the alerts of every zone in the map. |
+| `center` | object | yes |  | The middle of what it shows when opened. |
+| `center.lat` | number | yes |  |  |
+| `center.lon` | number | yes |  |  |
+| `ipb` | boolean | yes |  | Send through iPB. |
+| `map_id` | string | yes |  | The map's id, from GET /api/maps (maps_list over MCP). |
+| `name` | string | yes | 1 to 80 characters |  |
+| `push` | boolean | yes |  | Send to your own devices. This, ipb and the quiet hours are for the zones with use_map_alerts. |
+| `quiet_from` | string | no |  | HH:MM. Alerts from here to quiet_to are kept in the history and not sent. |
+| `quiet_to` | string | no |  | HH:MM, which may be the next morning. |
+| `time_zone` | string | no |  | The quiet hours' time zone, such as America/New_York. |
+| `zoom` | number | yes | 3 to 18 | How far in it opens: 3 is a continent, 18 a street. |
 
 ## mint_api_key
 
@@ -1677,6 +1792,7 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 | `enabled` | boolean | yes |  |  |
 | `ipb` | boolean | yes |  | Send through iPB. |
 | `lead_minutes` | integer | yes | 1 to 10 | How many minutes' warning to aim for. |
+| `map_id` | string or null | no |  | The saved map the zone is in, from GET /api/maps, or empty for none. Left out of a change, the zone stays where it is, and so does use_map_alerts. |
 | `max_altitude_ft` | number | no | 0 to 100000 | Leave out aircraft passing higher than this, in feet above sea level. 0 is no limit. |
 | `mode` | string | yes | one of `hearing`, `overhead`, `military` | hearing: probably loud enough to hear from the zone. overhead: the path crosses the zone. military: like hearing, for military aircraft only. |
 | `name` | string | yes | 1 to 80 characters |  |
@@ -1690,6 +1806,7 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 | `sensitivity` | integer | yes | 1 to 5 | For hearing and military: 1 only what is loud, 3 normal, 5 anything that might be made out. |
 | `shape` | string | yes | one of `circle`, `polygon`, `follow` | circle needs center and radius_m, polygon needs points, follow needs radius_m and goes where POST /api/location says you are. |
 | `time_zone` | string | no |  | The quiet hours' time zone, such as America/New_York. |
+| `use_map_alerts` | boolean | no |  | Use the map's push, ipb and quiet hours in place of the zone's own. |
 
 ## zones_delete
 
@@ -1761,6 +1878,7 @@ Replaces every setting of the zone, so send them all.
 | `enabled` | boolean | yes |  |  |
 | `ipb` | boolean | yes |  | Send through iPB. |
 | `lead_minutes` | integer | yes | 1 to 10 | How many minutes' warning to aim for. |
+| `map_id` | string or null | no |  | The saved map the zone is in, from GET /api/maps, or empty for none. Left out of a change, the zone stays where it is, and so does use_map_alerts. |
 | `max_altitude_ft` | number | no | 0 to 100000 | Leave out aircraft passing higher than this, in feet above sea level. 0 is no limit. |
 | `mode` | string | yes | one of `hearing`, `overhead`, `military` | hearing: probably loud enough to hear from the zone. overhead: the path crosses the zone. military: like hearing, for military aircraft only. |
 | `name` | string | yes | 1 to 80 characters |  |
@@ -1774,6 +1892,7 @@ Replaces every setting of the zone, so send them all.
 | `sensitivity` | integer | yes | 1 to 5 | For hearing and military: 1 only what is loud, 3 normal, 5 anything that might be made out. |
 | `shape` | string | yes | one of `circle`, `polygon`, `follow` | circle needs center and radius_m, polygon needs points, follow needs radius_m and goes where POST /api/location says you are. |
 | `time_zone` | string | no |  | The quiet hours' time zone, such as America/New_York. |
+| `use_map_alerts` | boolean | no |  | Use the map's push, ipb and quiet hours in place of the zone's own. |
 | `zone_id` | string | yes |  | The zone's id, from GET /api/zones (zones_list over MCP). |
 
 ## HTTP only

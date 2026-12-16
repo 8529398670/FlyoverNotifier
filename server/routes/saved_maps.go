@@ -1,0 +1,206 @@
+package routes
+
+import (
+	errors "errors"
+	time "time"
+
+	fiber "github.com/gofiber/fiber/v3"
+
+	db "flyovernotifier/server/db"
+	geo "flyovernotifier/server/geo"
+	models "flyovernotifier/server/models"
+	security "flyovernotifier/server/security"
+)
+
+// Saved maps: named views, each with its own zones and notifications. Like
+// zones they are one person's, and someone else's answers 404. A change is
+// told as zoneTopic, since a map and its zones are shown together.
+
+type mapIDPath struct {
+	MapID string `json:"map_id" path:"map_id" jsonschema_description:"The map's id, from GET /api/maps (maps_list over MCP)."`
+}
+
+// mapFields is a map's settings as a request gives them.
+type mapFields struct {
+	Name      string    `json:"name" jsonschema:"minLength=1,maxLength=80" error:"a map needs a name of 1-80 characters"`
+	Center    geo.Point `json:"center" jsonschema_description:"The middle of what it shows when opened."`
+	Zoom      float64   `json:"zoom" jsonschema:"minimum=3,maximum=18" jsonschema_description:"How far in it opens: 3 is a continent, 18 a street." error:"the zoom must be 3-18"`
+	Alerts    bool      `json:"alerts" jsonschema_description:"False pauses the alerts of every zone in the map."`
+	Push      bool      `json:"push" jsonschema_description:"Send to your own devices. This, ipb and the quiet hours are for the zones with use_map_alerts."`
+	IPB       bool      `json:"ipb" jsonschema_description:"Send through iPB."`
+	QuietFrom string    `json:"quiet_from,omitempty" jsonschema_description:"HH:MM. Alerts from here to quiet_to are kept in the history and not sent."`
+	QuietTo   string    `json:"quiet_to,omitempty" jsonschema_description:"HH:MM, which may be the next morning."`
+	TimeZone  string    `json:"time_zone,omitempty" jsonschema_description:"The quiet hours' time zone, such as America/New_York."`
+}
+
+func ( fields *mapFields ) settings() ( settings models.MapSettings , refused *refusal ) {
+	settings = models.MapSettings{
+		Name: fields.Name , Center: fields.Center , Zoom: fields.Zoom,
+		Alerts: fields.Alerts , Push: fields.Push , IPB: fields.IPB,
+		QuietFrom: fields.QuietFrom , QuietTo: fields.QuietTo , TimeZone: fields.TimeZone,
+	}
+	if check_err := settings.Check(); check_err != nil { refused = refuse( fiber.StatusBadRequest , check_err.Error() ) }
+	return
+}
+
+type mapRow struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Center    geo.Point `json:"center"`
+	Zoom      float64   `json:"zoom"`
+	Alerts    bool      `json:"alerts"`
+	Push      bool      `json:"push"`
+	IPB       bool      `json:"ipb"`
+	QuietFrom string    `json:"quiet_from"`
+	QuietTo   string    `json:"quiet_to"`
+	TimeZone  string    `json:"time_zone"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func ( mapRow ) APIName() ( name string ) { name = "SavedMap"; return }
+
+func newMapRow( saved *models.SavedMap ) ( row mapRow ) {
+	row = mapRow{
+		ID: saved.ID , Name: saved.Name , Center: saved.Center , Zoom: saved.Zoom,
+		Alerts: saved.Alerts , Push: saved.Push , IPB: saved.IPB,
+		QuietFrom: saved.QuietFrom , QuietTo: saved.QuietTo , TimeZone: saved.TimeZone , CreatedAt: saved.CreatedAt,
+	}
+	return
+}
+
+type mapsReply struct {
+	Maps []mapRow `json:"maps"`
+	Max  int      `json:"max" jsonschema_description:"The most maps one person may have."`
+	Paged
+}
+
+// @route("GET /api/maps", summary="List your saved maps",
+//     tag="Flyovers",
+//     description="Your saved maps, by name. Which zones are in each is in GET /api/zones. Nobody else can see them.",
+//     mcp="maps_list", read_only=True,
+// )
+func ( handlers *Handlers ) listMaps( c fiber.Ctx , in *Page ) ( reply *mapsReply , err error ) {
+	maps , err := models.ListMaps( handlers.store( c ) , security.UserFrom( c ).ID )
+	if err != nil { return }
+	rows := []mapRow{}
+	for _ , each := range maps { rows = append( rows , newMapRow( each ) ) }
+	reply = &mapsReply{ Max: models.MaxMapsPerUser }
+	reply.Maps , reply.Paged = cutPage( rows , *in )
+	return
+}
+
+// mapRefusal answers the ways a change to a map can be refused.
+func mapRefusal( cause error ) ( err error ) {
+	switch {
+	case errors.Is( cause , models.ErrNoMap ):
+		err = refuse( fiber.StatusNotFound , cause.Error() )
+	case errors.Is( cause , models.ErrMapLimit ) , errors.Is( cause , models.ErrZoneLimit ):
+		err = refuse( fiber.StatusConflict , cause.Error() )
+	default:
+		err = cause
+	}
+	return
+}
+
+type createMapRequest struct {
+	mapFields
+	ZoneIDs []string `json:"zone_ids,omitempty" jsonschema:"maxItems=100" jsonschema_description:"Zones of yours to put in the map. They keep their own notification settings."`
+}
+
+// @route("POST /api/maps", summary="Save a map",
+//     tag="Flyovers", status=201, errors=(404,409),
+//     description="A named view with its own zones and notifications. Add zones to it with map_id in POST /api/zones.",
+//     mcp="maps_create",
+// )
+func ( handlers *Handlers ) createMap( c fiber.Ctx , in *createMapRequest ) ( reply *mapRow , err error ) {
+	settings , refused := in.settings()
+	if refused != nil {
+		err = refused
+		return
+	}
+	saved , create_err := models.CreateMap( handlers.store( c ) , security.UserFrom( c ).ID , settings , in.ZoneIDs )
+	switch {
+	case errors.Is( create_err , db.ErrNotFound ):
+		err = zoneRefusal( create_err )
+		return
+	case create_err != nil:
+		err = mapRefusal( create_err )
+		return
+	}
+	handlers.zonesChanged( c )
+	row := newMapRow( saved )
+	reply = &row
+	return
+}
+
+type updateMapRequest struct {
+	mapIDPath
+	mapFields
+}
+
+// @route("POST /api/maps/{map_id}", summary="Change a saved map",
+//     tag="Flyovers", errors=(404,),
+//     description="Replaces its name, view and notifications, so send them all. Its zones stay.",
+//     mcp="maps_update",
+// )
+func ( handlers *Handlers ) updateMap( c fiber.Ctx , in *updateMapRequest ) ( reply *mapRow , err error ) {
+	settings , refused := in.settings()
+	if refused != nil {
+		err = refused
+		return
+	}
+	saved , update_err := models.UpdateMap( handlers.store( c ) , security.UserFrom( c ).ID , in.MapID , settings )
+	if update_err != nil {
+		err = mapRefusal( update_err )
+		return
+	}
+	handlers.zonesChanged( c )
+	row := newMapRow( saved )
+	reply = &row
+	return
+}
+
+type deleteMapRequest struct {
+	mapIDPath
+	KeepZones bool `json:"keep_zones,omitempty" jsonschema_description:"Leave its zones, in no map, instead of deleting them too."`
+}
+
+// @route("POST /api/maps/{map_id}/delete", summary="Delete a saved map",
+//     tag="Flyovers", errors=(404,),
+//     description="Its zones are deleted with it, unless keep_zones is true. It can be put back for 10 minutes, with the zones that were deleted.",
+//     mcp="maps_delete", destructive=True,
+// )
+func ( handlers *Handlers ) deleteMap( c fiber.Ctx , in *deleteMapRequest ) ( reply *okReply , err error ) {
+	if delete_err := models.DeleteMap( handlers.store( c ) , security.UserFrom( c ).ID , in.MapID , in.KeepZones ); delete_err != nil {
+		err = mapRefusal( delete_err )
+		return
+	}
+	handlers.zonesChanged( c )
+	reply = &okReply{ Ok: true }
+	return
+}
+
+type mapIDRequest struct {
+	mapIDPath
+}
+
+// @route("POST /api/maps/{map_id}/restore", summary="Put a deleted map back",
+//     tag="Flyovers", errors=(403,404,409),
+//     description="Undoes a delete from the last 10 minutes, with the zones that were deleted along with it.",
+//     mcp="maps_restore",
+// )
+func ( handlers *Handlers ) restoreMap( c fiber.Ctx , in *mapIDRequest ) ( reply *okReply , err error ) {
+	restore_err := models.RestoreMap( handlers.store( c ) , security.UserFrom( c ).ID , in.MapID )
+	switch {
+	case restore_err == nil:
+		handlers.zonesChanged( c )
+		reply = &okReply{ Ok: true }
+	case errors.Is( restore_err , db.ErrNotFound ):
+		err = mapRefusal( models.ErrNoMap )
+	case errors.Is( restore_err , models.ErrMapLimit ) , errors.Is( restore_err , models.ErrZoneLimit ):
+		err = mapRefusal( restore_err )
+	default:
+		err = restoreRefusal( restore_err )
+	}
+	return
+}

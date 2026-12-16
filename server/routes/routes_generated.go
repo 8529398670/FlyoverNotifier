@@ -541,10 +541,10 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Errors: []int{ 400 , 401 , 403 , 404 },
 	} , handlers.revokeUserViewLink , handlers.Guard.RequireAdmin )
 	apidoc.Mount( app , "GET" , "/api/aircraft" , apidoc.Op{
-		Summary: "Aircraft around you and your zones",
-		Description: "Every aircraft near enough to reach one of your switched-on zones, or within 40 nautical miles of where you last said you are, nearest first. Each has its expected path, where that crosses your zones, and the zones it is predicted to pass. Only positions from your sources are used: see GET /api/sources.",
+		Summary: "Aircraft on the map, or around you and your zones",
+		Description: "With south, west, north and east: every aircraft in that box, wherever it is, and any other that is on its way to one of your zones. Without: every aircraft near enough to reach one of your switched-on zones, or within 40 nautical miles of where you last said you are, nearest first. Each has its expected path, where that crosses your zones, and the zones it is predicted to pass. Only positions from your sources are used: see GET /api/sources.",
 		Tag: "Flyovers",
-		Errors: []int{ 401 },
+		Errors: []int{ 400 , 401 },
 	} , handlers.listAircraft , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "GET" , "/api/alerts" , apidoc.Op{
 		Summary: "Your past alerts",
@@ -959,6 +959,37 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		MCPHTTP: "The browser's own activity reports (track.js), not an action.",
 		Errors: []int{ 400 , 401 , 403 , 404 },
 	} , handlers.recordUIEvents , handlers.featureGuards()[ "logs" ] , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "GET" , "/api/maps" , apidoc.Op{
+		Summary: "List your saved maps",
+		Description: "Your saved maps, by name. Which zones are in each is in GET /api/zones. Nobody else can see them.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 },
+	} , handlers.listMaps , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/maps" , apidoc.Op{
+		Summary: "Save a map",
+		Description: "A named view with its own zones and notifications. Add zones to it with map_id in POST /api/zones.",
+		Tag: "Flyovers",
+		Status: 201,
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+	} , handlers.createMap , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/maps/{map_id}" , apidoc.Op{
+		Summary: "Change a saved map",
+		Description: "Replaces its name, view and notifications, so send them all. Its zones stay.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.updateMap , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/maps/{map_id}/delete" , apidoc.Op{
+		Summary: "Delete a saved map",
+		Description: "Its zones are deleted with it, unless keep_zones is true. It can be put back for 10 minutes, with the zones that were deleted.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.deleteMap , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/maps/{map_id}/restore" , apidoc.Op{
+		Summary: "Put a deleted map back",
+		Description: "Undoes a delete from the last 10 minutes, with the zones that were deleted along with it.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+	} , handlers.restoreMap , handlers.Guard.RequireLogin )
 	apidoc.MountStream( app , "GET" , "/api/mcp.json" , apidoc.Op{
 		Summary: "The MCP tools: every tool /mcp has, its arguments, and the route it stands for",
 		Tag: "Monitoring",
@@ -1484,7 +1515,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Description: "Watch a place: you are alerted before an aircraft passes over it, or close enough to hear.",
 		Tag: "Flyovers",
 		Status: 201,
-		Errors: []int{ 400 , 401 , 403 , 409 },
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
 	} , handlers.createZone , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/zones/{zone_id}" , apidoc.Op{
 		Summary: "Change a zone",
@@ -1868,8 +1899,8 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/aircraft" , handlers.listAircraft , mcp.Tool{
 		Name: "aircraft_list",
-		Title: "Aircraft around you and your zones",
-		Description: "Every aircraft near enough to reach one of your switched-on zones, or within 40 nautical miles of where you last said you are, nearest first. Each has its expected path, where that crosses your zones, and the zones it is predicted to pass. Only positions from your sources are used: see GET /api/sources.",
+		Title: "Aircraft on the map, or around you and your zones",
+		Description: "With south, west, north and east: every aircraft in that box, wherever it is, and any other that is on its way to one of your zones. Without: every aircraft near enough to reach one of your switched-on zones, or within 40 nautical miles of where you last said you are, nearest first. Each has its expected path, where that crosses your zones, and the zones it is predicted to pass. Only positions from your sources are used: see GET /api/sources.",
 		ReadOnly: true,
 	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/alerts" , handlers.listAlerts , mcp.Tool{
@@ -1986,6 +2017,33 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Name: "location_set",
 		Title: "Say where you are",
 		Description: "Moves your follow zones here for the next 10 minutes. Only the latest position is kept, in memory. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/maps" , handlers.createMap , mcp.Tool{
+		Name: "maps_create",
+		Title: "Save a map",
+		Description: "A named view with its own zones and notifications. Add zones to it with map_id in POST /api/zones.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/maps/{map_id}/delete" , handlers.deleteMap , mcp.Tool{
+		Name: "maps_delete",
+		Title: "Delete a saved map",
+		Description: "Its zones are deleted with it, unless keep_zones is true. It can be put back for 10 minutes, with the zones that were deleted.",
+		Destructive: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "GET /api/maps" , handlers.listMaps , mcp.Tool{
+		Name: "maps_list",
+		Title: "List your saved maps",
+		Description: "Your saved maps, by name. Which zones are in each is in GET /api/zones. Nobody else can see them.",
+		ReadOnly: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/maps/{map_id}/restore" , handlers.restoreMap , mcp.Tool{
+		Name: "maps_restore",
+		Title: "Put a deleted map back",
+		Description: "Undoes a delete from the last 10 minutes, with the zones that were deleted along with it.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/maps/{map_id}" , handlers.updateMap , mcp.Tool{
+		Name: "maps_update",
+		Title: "Change a saved map",
+		Description: "Replaces its name, view and notifications, so send them all. Its zones stay.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/keys/self/mint" , handlers.mintAgentKey , mcp.Tool{
 		Name: "mint_api_key",

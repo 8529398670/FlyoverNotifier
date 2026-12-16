@@ -45,9 +45,15 @@ minutes. An API key can send it too: `POST /api/location`.
 
 ## The map
 
-Aircraft show near your zones, and within 40 nautical miles of you while
-**Follow my location** is on, with or without a zone.
+Aircraft show wherever the map is scrolled, with or without a zone there. A
+place nobody is looking at yet takes a few seconds to fill in. Zoomed out past
+about 1,000 miles across, only aircraft around the middle of the map are found,
+and the line above it says so.
 
+- Click an aircraft for what is known about it, and links to its live track,
+  flight details and photos. A link opens in a new tab. Cmd-click, or Ctrl-click
+  on Windows and Linux, opens that tab behind the map: browsers leave that
+  choice to you, not to the page.
 - Each moving aircraft has a line for where it is expected to go in the next 4
   minutes. **All paths** switches between every line and only those on their
   way to a zone, which are red.
@@ -55,6 +61,19 @@ Aircraft show near your zones, and within 40 nautical miles of you while
   coming out. Every crossing is marked, even one that would not alert, such as
   an aircraft above the zone's height limit.
 - A blue ring marks where an aircraft comes nearest to you, within 5 km.
+
+### Saved maps
+
+**Save as a map** keeps the place and zoom under a name, with zones and
+notifications of its own. Pick one from the list above the map, or **All my
+zones** for everything.
+
+- Circles, shapes and **Around me** zones added while a map is open go in it. A
+  zone can be moved to another map from its own form.
+- A map's notifications apply to its zones: alerts on or off, this device, iPB,
+  and quiet hours. A zone can keep its own instead.
+- Its zones alert whether or not the map is open.
+- Deleting a map deletes its zones too. Undo brings both back, for 10 minutes.
 
 ## Alerts
 
@@ -104,8 +123,8 @@ the map shows. Map data is from
 [OpenStreetMap](https://www.openstreetmap.org/copyright).
 
 What leaves the server: the middle of each area, rounded to about 5 km, goes to
-the sources: around your zones, and around you while your location is followed. A
-zone's middle, rounded to about 1 km, goes to Open-Meteo for the
+the sources: around your zones, around you while your location is followed, and
+of the part of the map you are looking at. A zone's middle, rounded to about 1 km, goes to Open-Meteo for the
 ground height (`flyover.elevation_url`, empty to switch it off). The map's
 tiles are loaded by the browser from OpenStreetMap.
 

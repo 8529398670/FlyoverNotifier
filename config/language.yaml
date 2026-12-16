@@ -138,6 +138,10 @@ fresh:
 # is nothing left to undo or redo; it is empty, so that toast is off. Empty
 # button keys drop the button and keep the toast.
 undo:
+  map_add: "map saved"
+  map_change: "map changed"
+  map_delete: "map deleted"
+  map_delete_zones: "map deleted, with its zones"
   zone_add: "zone added"
   zone_change: "zone changed"
   zone_delete: "zone deleted"
@@ -997,10 +1001,12 @@ map:
   follow_start: "Follow my location"
   follow_stop: "Following you: stop"
   # {count} is a number.
-  status_none: "Add a zone, or follow your location, to start watching the sky."
-  status_count: "{count} aircraft nearby"
+  status_looking: "Looking for aircraft here..."
+  status_more: "{count} aircraft so far, still looking..."
+  status_count: "{count} aircraft on the map"
+  # The map shows more than can be asked about, or drawn with paths.
+  status_wide: "{count} aircraft found. Zoom in to see every one, with its path."
   status_down: "No aircraft source is answering right now, so some may be missing."
-  status_paused: "All your zones are off."
   coming_heading: "On the way"
   coming_empty: "Nothing heading your way."
   # One aircraft on its way to one zone.
@@ -1016,6 +1022,14 @@ map:
   # In an aircraft's popup. {knots} is its speed.
   popup_speed: "{knots} knots"
   popup_age: "Position {count} sec old"
+  # Links in the popup, to other websites.
+  link_track: "Live track"
+  link_flight: "Flight details"
+  link_photos: "Photos"
+  # {key} is one of the two after it.
+  link_behind: "{key}-click opens it in a tab behind this one."
+  link_key_mac: "Cmd"
+  link_key: "Ctrl"
   # A mark where a path meets a zone's edge. {when} is one of the when_ lines.
   crossing_in: "Enters {zone} {when}, {altitude}"
   crossing_out: "Leaves {zone} {when}, {altitude}"
@@ -1031,10 +1045,39 @@ map:
   unit_ft: "ft"
   unit_m: "m"
 
+# Saved maps: the picker over the map and its form (static/js/maps.js).
+maps:
+  select_label: "Map"
+  # The picker with no map chosen.
+  none: "All my zones"
+  new_button: "Save as a map"
+  edit_button: "Edit"
+  delete_button: "Delete"
+  new_title: "Save as a map"
+  edit_title: "Edit map"
+  name_label: "Name"
+  name_help: "It opens where the map is now, with its own zones and notifications."
+  view_label: "Open it where the map is now"
+  # {zones} is the names of the zones in sight.
+  adopt_label: "Put these zones in it: {zones}"
+  adopt_help: "They keep their own notification settings until you change them."
+  alerts_label: "Alerts for this map"
+  alerts_help: "Off pauses every zone in it."
+  save_button: "Save map"
+  zones_heading: "Zones in {map}"
+  # Under that heading.
+  summary_off: "Alerts are off for this map."
+  summary_silent: "Alerts are only kept under Past alerts."
+  # {ways} is one or both of the two after it.
+  summary_on: "Alerts go to {ways}."
+  summary_push: "your devices"
+  summary_ipb: "iPB"
+  summary_quiet: "Quiet {from} to {to}."
+
 # Zones: the list beside the map and its form (static/js/zones.js).
 zones:
   heading: "Your zones"
-  empty: "No zones yet. Add a place to watch."
+  empty: "No zones here yet. Add a place to watch."
   add_circle: "Circle"
   add_polygon: "Shape"
   add_follow: "Around me"
@@ -1083,12 +1126,17 @@ zones:
   turn_on: "Turn on"
   turn_off: "Turn off"
   badge_off: "Off"
+  badge_map_off: "Map's alerts are off"
   badge_waiting: "Waiting for your location"
   # Under a zone's name.
   summary_hearing: "Hearable"
   summary_overhead: "Overhead"
   summary_military: "Military"
   summary: "{mode}, {count} min warning"
+  summary_own: "own notifications"
+  map_label: "Map"
+  map_none: "Not in a map"
+  map_alerts_label: "Use the map's notifications"
 
 # Past alerts (static/js/alerts.js), and the words of an alert
 # (server/flyover/message.go). {aircraft} is a name and a type, such as
@@ -1096,7 +1144,7 @@ zones:
 alerts:
   heading: "Past alerts"
   description: "What you were warned about, as it was predicted then."
-  search_label: "Search by aircraft, type or zone"
+  search_label: "Search by aircraft, type, zone or map"
   empty: "No alerts yet."
   table_aircraft: "Aircraft"
   table_zone: "Zone"

@@ -28,6 +28,9 @@ const (
 	fastestKt = 600
 	// aroundNm is how far around a person aircraft are shown.
 	aroundNm = 40
+	// lookLeast is the least time between two looks, however often people
+	// move their maps.
+	lookLeast = time.Second
 )
 
 // Alerter sends what the engine decided. It must not block: see server/push.
@@ -53,6 +56,7 @@ type Engine struct {
 	settings *config.Holder
 	feed     *adsb.Feed
 	live     *Live
+	views    *Views
 	alert    Alerter
 	// Tell nudges open pages when there are new alerts (server/changes).
 	Tell func( scope string , topic string )
@@ -65,12 +69,13 @@ type Engine struct {
 	done sync.WaitGroup
 }
 
-func NewEngine( manager *instances.Manager , settings *config.Holder , feed *adsb.Feed , live *Live , alert Alerter ) ( engine *Engine ) {
+func NewEngine( manager *instances.Manager , settings *config.Holder , feed *adsb.Feed , live *Live , views *Views , alert Alerter ) ( engine *Engine ) {
 	engine = &Engine{
 		manager:   manager,
 		settings:  settings,
 		feed:      feed,
 		live:      live,
+		views:     views,
 		alert:     alert,
 		sightings: map[ sightingKey ]*sighting{},
 		seeded:    map[ string ]bool{},
@@ -92,6 +97,13 @@ func ( engine *Engine ) Start() {
 			case <-engine.stop:
 				return
 			case <-ticker.C:
+			case <-engine.views.wake:
+				// Someone moved their map: do not make them wait for a tick.
+				select {
+				case <-engine.stop:
+					return
+				case <-time.After( lookLeast ):
+				}
 			}
 		}
 	}()
@@ -187,7 +199,10 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 	zones , err := models.ListZones( store , 0 )
 	if err != nil { return }
 	located := engine.live.People( scope )
-	if len( zones ) == 0 && len( located ) == 0 { return }
+	viewing := engine.views.Of( scope )
+	if len( zones ) == 0 && len( located ) == 0 && len( viewing ) == 0 { return }
+	maps , err := models.MapsByID( store , 0 )
+	if err != nil { return }
 	users , err := models.ListUsers( store )
 	if err != nil { return }
 	active := map[ uint64 ]bool{}
@@ -213,6 +228,8 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 	}
 	told := false
 	for _ , zone := range zones {
+		in := maps[ zone.MapID ]
+		zone = zone.Under( in )
 		if zone.Enabled == false || active[ zone.UserID ] == false { continue }
 		spot , has_spot := engine.live.Get( scope , zone.UserID )
 		wanted , ok := WantedFor( zone , spot , has_spot )
@@ -234,6 +251,7 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 			}
 			if engine.due( zone , each , &pass , now ) == false { continue }
 			alert := newAlert( zone , each , &pass , now )
+			if in != nil { alert.MapID , alert.MapName = in.ID , in.Name }
 			if save_err := models.SaveFlyoverAlert( store , alert ); save_err != nil {
 				err = save_err
 				return
@@ -243,13 +261,17 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 			if alert.Quiet == false { engine.alert( scope , zone , alert ) }
 		}
 	}
+	// Someone with a map open is an asker, with or without areas of their own.
+	for user_id := range viewing {
+		if _ , has := areas[ user_id ]; has == false && active[ user_id ] { areas[ user_id ] = nil }
+	}
 	for user_id , wanted := range areas {
 		choice , choice_err := choiceOf( user_id )
 		if choice_err != nil {
 			err = choice_err
 			return
 		}
-		askers = append( askers , adsb.Asker{ Areas: wanted , Choice: choice , Keys: engine.keysFor( scope , store , records , user_id ) } )
+		askers = append( askers , adsb.Asker{ Areas: wanted , Views: viewing[ user_id ] , Choice: choice , Keys: engine.keysFor( scope , store , records , user_id ) } )
 	}
 	if told && engine.Tell != nil { engine.Tell( scope , "flyover_alerts" ) }
 	return
