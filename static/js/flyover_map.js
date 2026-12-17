@@ -439,7 +439,7 @@ const FlyoverMap = {
 
   drawMark( key , point , lines , style ) {
     const mark = L.circleMarker( this.at( point ) , style );
-    mark.bindTooltip( Dom.el( "div" , { children: lines.map( ( line ) => Dom.el( "div" , { text: line } ) ) } ) );
+    mark.bindTooltip( Dom.el( "div" , { children: lines.map( ( line , index ) => Dom.el( "div" , { class: index === 0 ? "fw-semibold" : "" , text: line } ) ) } ) , { direction: "top" , offset: [ 0 , -8 ] } );
     mark.addTo( this.pathLayer );
     if ( this.openMark === key ) mark.openTooltip();
     mark.on( "tooltipopen" , () => { this.openMark = key; } );
@@ -467,23 +467,26 @@ const FlyoverMap = {
     return L.divIcon( { className: "aircraft-icon" , iconSize: [ size , size ] , html: holder } );
   },
 
-  // The lines change every few seconds and the links never do, so the links
+  // The card changes every few seconds and the links never do, so the links
   // are made once: one being clicked must not be replaced under the pointer.
   addPopup( marker ) {
-    const lines = Dom.el( "div" );
-    const links = Dom.el( "div" , { class: "d-flex flex-wrap gap-2 mt-2" } );
-    marker.popupLines = lines;
-    const children = [ lines , links ];
-    // Browsers let nobody but the person open a tab behind this one, so the
-    // popup says how. There is no such key on a phone.
-    if ( window.matchMedia( "(pointer: fine)" ).matches ) {
-      const key = I18n.get( /Mac/.test( navigator.platform ) ? "map.link_key_mac" : "map.link_key" );
-      children.push( Dom.el( "div" , { class: "small text-body-secondary mt-1" , text: I18n.get( "map.link_behind" ).replace( "{key}" , key ) } ) );
-    }
-    marker.bindPopup( Dom.el( "div" , { children } ) , { minWidth: 220 } );
+    const card = Dom.el( "div" , { class: "flight-card" } );
+    const links = Dom.el( "div" , { class: "flight-links" } );
+    marker.popupCard = card;
+    marker.bindPopup( Dom.el( "div" , { children: [ card , links ] } ) , {
+      className: "flight-popup",
+      minWidth: 272,
+      maxWidth: 272,
+      // Clear of the zoom buttons. A phone has no room beside them, so there
+      // they are hidden while this is open (style.css).
+      autoPanPaddingTopLeft: window.matchMedia( "(max-width: 575.98px)" ).matches ? [ 2 , 8 ] : [ 48 , 8 ],
+      autoPanPaddingBottomRight: [ 2 , 8 ],
+    } );
     marker.on( "popupopen" , () => {
       links.replaceChildren( ...this.links( marker.aircraft ) );
-      marker.popupCount = 0;
+      marker.popupHeight = 0;
+      // On a map too short for all of it, it scrolls.
+      marker.getPopup().options.maxHeight = Math.max( 160 , this.map.getSize().y - 80 );
       this.fillPopup( marker );
       this.drawTrail( marker );
       this.askFlight( marker );
@@ -498,11 +501,11 @@ const FlyoverMap = {
   },
 
   fillPopup( marker ) {
-    const lines = this.popupLines( marker.aircraft );
-    marker.popupLines.replaceChildren( ...lines );
+    marker.popupCard.replaceChildren( ...this.popupParts( marker.aircraft ) );
     // Only a popup that grew or shrank has to be placed again.
-    if ( marker.popupCount !== lines.length ) marker.getPopup().update();
-    marker.popupCount = lines.length;
+    const height = marker.popupCard.offsetHeight;
+    if ( marker.popupHeight !== height ) marker.getPopup().update();
+    marker.popupHeight = height;
   },
 
   flightKey( aircraft ) { return aircraft.hex + " " + aircraft.name; },
@@ -536,26 +539,36 @@ const FlyoverMap = {
   },
 
   // Where it is from and going to, and the times, each only when known.
-  flightLines( aircraft ) {
+  flightPart( aircraft ) {
     const entry = this.flights[ this.flightKey( aircraft ) ];
-    if ( !entry || !entry.flight ) return [ I18n.get( entry && !entry.asking ? "map.flight_unknown" : "map.flight_looking" ) ];
+    const note = ( text ) => Dom.el( "div" , { class: "flight-note" , text } );
+    if ( !entry || !entry.flight ) return note( I18n.get( entry && !entry.asking ? "map.flight_unknown" : "map.flight_looking" ) );
     const flight = entry.flight;
-    const lines = [];
-    const place = ( airport ) => ( airport.city || airport.name ) + " (" + airport.code + ")";
+    const departed = flight.departed_at ? Date.parse( flight.departed_at ) : null;
+    const lands = flight.lands_at ? Date.parse( flight.lands_at ) : null;
+    const times = ( key , at , lengthKey , length ) => at === null ? [] : [
+      I18n.get( key ).replace( "{time}" , this.clock( at ) ),
+      I18n.get( lengthKey ).replace( "{length}" , this.length( length ) ),
+    ];
+    const left = times( flight.departed_estimated ? "map.departed_about" : "map.departed" , departed , "map.length_ago" , Date.now() - departed );
+    const due = times( "map.lands" , lands , "map.length_ahead" , lands - Date.now() );
     // The server knows both ends or neither.
-    if ( flight.origin && flight.destination ) lines.push( I18n.get( "map.flight_route" ).replace( "{from}" , () => place( flight.origin ) ).replace( "{to}" , () => place( flight.destination ) ) );
-    else lines.push( I18n.get( "map.flight_unknown" ) );
-    if ( flight.departed_at ) {
-      lines.push( I18n.get( flight.departed_estimated ? "map.departed_about" : "map.departed" )
-        .replace( "{time}" , this.clock( flight.departed_at ) )
-        .replace( "{length}" , this.length( Date.now() - Date.parse( flight.departed_at ) ) ) );
+    if ( !flight.origin || !flight.destination ) {
+      return note( [ I18n.get( "map.flight_unknown" ) , left.join( ", " ) , due.join( ", " ) ].filter( Boolean ).join( " · " ) );
     }
-    if ( flight.lands_at ) {
-      lines.push( I18n.get( "map.lands" )
-        .replace( "{time}" , this.clock( flight.lands_at ) )
-        .replace( "{length}" , this.length( Date.parse( flight.lands_at ) - Date.now() ) ) );
+    const end = ( airport , lines ) => Dom.el( "div" , { class: "flight-end" , children: [
+      Dom.el( "div" , { class: "flight-code" , text: airport.code } ),
+      Dom.el( "div" , { class: "flight-city" , text: airport.city || airport.name } ),
+    ].concat( lines.map( ( line ) => Dom.el( "div" , { class: "flight-time" , text: line } ) ) ) } );
+    // How far along it is, by the clock. Without both times, only a line.
+    const line = Dom.el( "div" , { class: "flight-line" , attrs: { "aria-hidden": "true" } } );
+    if ( departed !== null && lands !== null && lands > departed ) {
+      const done = Math.min( 1 , Math.max( 0 , ( Date.now() - departed ) / ( lands - departed ) ) );
+      line.classList.add( "has-progress" );
+      line.style.setProperty( "--flight-done" , ( done * 100 ).toFixed( 1 ) + "%" );
+      line.appendChild( Dom.el( "span" ) );
     }
-    return lines;
+    return Dom.el( "div" , { class: "flight-route" , children: [ end( flight.origin , left ) , line , end( flight.destination , due ) ] } );
   },
 
   // A time of day where the person is, with the day when it is not today.
@@ -579,27 +592,55 @@ const FlyoverMap = {
     if ( aircraft.name.toLowerCase() !== aircraft.hex ) places.push( [ "map.link_flight" , "https://www.flightaware.com/live/flight/" + encodeURIComponent( aircraft.name ) ] );
     // A ~ marks an address that is not the aircraft's own.
     if ( !aircraft.hex.startsWith( "~" ) ) places.push( [ "map.link_photos" , "https://www.planespotters.net/hex/" + hex.toUpperCase() ] );
-    return places.map( ( [ key , href ] ) => Dom.el( "a" , {
-      text: I18n.get( key ),
-      attrs: { href , target: "_blank" , rel: "noopener noreferrer" },
-    } ) );
+    // Browsers let nobody but the person open a tab behind this one, so the
+    // link says how. There is no such key on a phone.
+    const attrs = { target: "_blank" , rel: "noopener noreferrer" };
+    if ( window.matchMedia( "(pointer: fine)" ).matches ) {
+      const behind = I18n.get( /Mac/.test( navigator.platform ) ? "map.link_key_mac" : "map.link_key" );
+      attrs.title = I18n.get( "map.link_behind" ).replace( "{key}" , behind );
+    }
+    return places.map( ( [ key , href ] ) => Dom.el( "a" , { text: I18n.get( key ) , attrs: Object.assign( { href } , attrs ) } ) );
   },
 
-  popupLines( aircraft ) {
-    const impacts = aircraft.passes.map( ( pass ) => I18n.get( "map.impact" )
-      .replace( "{zone}" , () => pass.zone_name )
-      .replace( "{when}" , this.when( pass.pass_in_seconds ) ) );
-    const lines = impacts.concat( this.flightLines( aircraft ) , [
-      [ aircraft.description || aircraft.type , aircraft.registration ].filter( Boolean ).join( " · " ),
-      [ aircraft.icon === "unknown" ? "" : AircraftIcons.label( aircraft.icon ) , aircraft.military ? I18n.get( "map.military" ) : "" ].filter( Boolean ).join( " · " ),
-      [
-        aircraft.on_ground ? I18n.get( "map.on_ground" ) : aircraft.altitude_ft === null ? I18n.get( "map.altitude_unknown" ) : Units.height( aircraft.altitude_ft ),
-        I18n.get( "map.popup_speed" ).replace( "{knots}" , String( Math.round( aircraft.speed_kt ) ) ),
-      ].join( " · " ),
-      I18n.get( "map.popup_age" ).replace( "{count}" , String( aircraft.age_seconds ) ),
-    ] ).filter( Boolean ).concat( aircraft.crossings.map( ( crossing ) => this.crossingLine( crossing ) ) );
-    if ( aircraft.nearest ) lines.push( this.nearestLine( aircraft.nearest ) );
-    return [ Dom.el( "strong" , { text: aircraft.name } ) ].concat( lines.map( ( line ) => Dom.el( "div" , { text: line } ) ) );
+  // What an open aircraft's popup shows: what it is, the zones it is on its
+  // way to, its flight, how high and fast, and where its path leads.
+  popupParts( aircraft ) {
+    const div = ( name , children ) => Dom.el( "div" , { class: name , children } );
+    const text = ( name , value ) => Dom.el( "div" , { class: name , text: value } );
+    const row = ( name , label , values ) => div( name , [ text( "flight-label" , label ) , text( "flight-value" , values.join( " · " ) ) ] );
+
+    const kinds = [
+      aircraft.icon === "unknown" ? "" : AircraftIcons.label( aircraft.icon ),
+      aircraft.military ? I18n.get( "map.military" ) : "",
+    ].filter( Boolean ).join( " · " );
+    const model = [ aircraft.description || aircraft.type , aircraft.registration ].filter( Boolean ).join( " · " );
+    const badge = div( "flight-badge" , [ AircraftIcons.svg( aircraft.icon ) ] );
+    badge.classList.toggle( "is-coming" , aircraft.passes.length > 0 );
+    const title = [ text( "flight-name" , aircraft.name ) ];
+    if ( model ) title.push( text( "flight-model" , model ) );
+    if ( kinds ) title.push( text( "flight-model" , kinds ) );
+    const parts = [ div( "flight-head" , [ badge , div( "flight-title" , title ) ] ) ];
+
+    aircraft.passes.forEach( ( pass ) => parts.push( row( "flight-impact" ,
+      I18n.get( "map.impact" ).replace( "{zone}" , () => pass.zone_name ) , [ this.when( pass.pass_in_seconds ) ] ) ) );
+    parts.push( this.flightPart( aircraft ) );
+
+    const altitude = aircraft.on_ground ? I18n.get( "map.on_ground" ) : aircraft.altitude_ft === null ? I18n.get( "map.altitude_unknown" ) : Units.height( aircraft.altitude_ft );
+    parts.push( div( "flight-stats" , [
+      row( "" , I18n.get( "map.popup_altitude" ) , [ altitude ] ),
+      row( "" , I18n.get( "map.popup_speed" ) , [ I18n.get( "map.popup_knots" ).replace( "{knots}" , String( Math.round( aircraft.speed_kt ) ) ) ] ),
+      row( "" , I18n.get( "map.popup_position" ) , [ I18n.get( "map.popup_age" ).replace( "{count}" , String( aircraft.age_seconds ) ) ] ),
+    ] ) );
+
+    const ahead = aircraft.crossings.map( ( crossing ) => row( "flight-step" ,
+      I18n.get( crossing.entering ? "map.popup_enters" : "map.popup_leaves" ).replace( "{zone}" , () => crossing.zone_name ),
+      [ this.when( crossing.in_seconds ) , Units.height( crossing.altitude_ft ) ] ) );
+    if ( aircraft.nearest ) {
+      ahead.push( row( "flight-step" , I18n.get( "map.popup_nearest" ) ,
+        [ this.when( aircraft.nearest.in_seconds ) , Units.distance( aircraft.nearest.distance_m ) , Units.height( aircraft.nearest.altitude_ft ) ] ) );
+    }
+    if ( ahead.length > 0 ) parts.push( div( "flight-ahead" , ahead ) );
+    return parts;
   },
 
   when( seconds ) {

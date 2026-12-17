@@ -1026,25 +1026,34 @@ map:
   on_ground: "On the ground"
   altitude_unknown: "Altitude unknown"
   # In an aircraft's popup. {knots} is its speed.
-  popup_speed: "{knots} knots"
-  popup_age: "Position {count} sec old"
-  # On its way to a zone. {when} is one of the when_ lines.
-  impact: "Time to impact, {zone}: {when}"
-  # Its flight. {from} and {to} are a city and an airport's code, {time} a time
-  # of day where the reader is, {length} one of the length_ lines.
+  popup_altitude: "Altitude"
+  popup_speed: "Speed"
+  popup_knots: "{knots} knots"
+  # How long ago it was where the map shows it.
+  popup_position: "Updated"
+  popup_age: "{count} sec ago"
+  # Where its path leads, each beside its time and altitude.
+  popup_enters: "Enters {zone}"
+  popup_leaves: "Leaves {zone}"
+  popup_nearest: "Nearest to you"
+  # On its way to a zone. One of the when_ lines goes beside it.
+  impact: "Time to impact, {zone}"
+  # Its flight. {time} is a time of day where the reader is, {length} one of
+  # the length_ lines after them.
   flight_looking: "Looking up its flight..."
   flight_unknown: "Route not known"
-  flight_route: "{from} to {to}"
-  departed: "Departed {time}, {length} ago"
-  departed_about: "Departed about {time}, {length} ago"
-  lands: "Lands about {time}, in {length}"
+  departed: "Left {time}"
+  departed_about: "Left ~{time}"
+  lands: "Lands ~{time}"
+  length_ago: "{length} ago"
+  length_ahead: "in {length}"
   length_minutes: "{minutes} min"
   length_hours: "{hours} hr {minutes} min"
   # Links in the popup, to other websites.
   link_track: "Live track"
   link_flight: "Flight details"
   link_photos: "Photos"
-  # {key} is one of the two after it.
+  # Shown on hovering over one. {key} is one of the two after it.
   link_behind: "{key}-click opens it in a tab behind this one."
   link_key_mac: "Cmd"
   link_key: "Ctrl"
