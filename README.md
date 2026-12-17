@@ -66,6 +66,10 @@ and the line above it says so.
   comes from OpenSky while at least half of its day's credits are left, and is
   otherwise worked out from the distance flown ("about"). The landing is always
   an estimate, not the airline's schedule.
+- While an aircraft is open, a teal line behind it shows where it has been on
+  this flight. It comes from OpenSky, under the same limit as the takeoff, and
+  from the positions this server has heard. Without OpenSky's part it starts
+  where the server first heard the aircraft.
 - Each moving aircraft has a line for where it is expected to go in the next 4
   minutes. A thick red line is due an alert. A dashed purple one crosses a zone or
   comes near you but is not due an alert, or not yet: it turns red once it is.

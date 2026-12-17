@@ -561,8 +561,8 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Errors: []int{ 400 , 401 },
 	} , handlers.listAircraft , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "GET" , "/api/aircraft/{hex}/flight" , apidoc.Op{
-		Summary: "Where an aircraft is flying from and to",
-		Description: "The airports it goes between, when it took off and about when it will land, as far as they can be found. Anything not known is null.",
+		Summary: "Where an aircraft is flying from and to, and where it has been",
+		Description: "The airports it goes between, when it took off, about when it will land and the path it has flown, as far as they can be found. Anything not known is null.",
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 404 },
 	} , handlers.aircraftFlight , handlers.Guard.RequireLogin )
@@ -2035,8 +2035,8 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/aircraft/{hex}/flight" , handlers.aircraftFlight , mcp.Tool{
 		Name: "aircraft_flight",
-		Title: "Where an aircraft is flying from and to",
-		Description: "The airports it goes between, when it took off and about when it will land, as far as they can be found. Anything not known is null.",
+		Title: "Where an aircraft is flying from and to, and where it has been",
+		Description: "The airports it goes between, when it took off, about when it will land and the path it has flown, as far as they can be found. Anything not known is null.",
 		ReadOnly: true,
 	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/aircraft" , handlers.listAircraft , mcp.Tool{

@@ -27,6 +27,9 @@ const FlyoverMap = {
   map: null,
   zoneLayer: null,
   pathLayer: null,
+  // Where the opened aircraft has been, under the paths.
+  trailLayer: null,
+  trailStyle: { color: "#00796b" , weight: 3 , edge: 7 },
   markers: {},
   timer: null,
   asking: false,
@@ -60,6 +63,7 @@ const FlyoverMap = {
     this.map = L.map( "flyover-map" , { worldCopyJump: true , maxZoom: 18 , minZoom: 3 } ).setView( [ 39.5 , -98.35 ] , 4 );
     this.map.attributionControl.setPrefix( false );
     this.zoneLayer = L.layerGroup().addTo( this.map );
+    this.trailLayer = L.layerGroup().addTo( this.map );
     this.pathLayer = L.layerGroup().addTo( this.map );
     Dom.get( "map-fit" ).addEventListener( "click" , () => this.fit() );
     this.allPaths = window.localStorage.getItem( this.pathsKey ) !== "off";
@@ -326,8 +330,12 @@ const FlyoverMap = {
       seen[ aircraft.hex ] = true;
       this.drawAircraft( aircraft );
     } );
+    const bounds = this.map.getBounds();
     Object.keys( this.markers ).forEach( ( hex ) => {
       if ( seen[ hex ] ) return;
+      // The opened one stays while the map is scrolled back along its trail.
+      const marker = this.markers[ hex ];
+      if ( marker.isPopupOpen() && !bounds.contains( marker.getLatLng() ) ) return;
       this.markers[ hex ].remove();
       delete this.markers[ hex ];
     } );
@@ -385,6 +393,8 @@ const FlyoverMap = {
     if ( !AircraftIcons.of( aircraft.icon ).fixed ) element.querySelector( "svg" ).style.transform = "rotate(" + aircraft.track_deg + "deg)";
     if ( marker.isPopupOpen() ) {
       this.fillPopup( marker );
+      this.follow( marker );
+      this.drawTrail( marker );
       this.askFlight( marker );
     }
     const reach = this.reachOf( aircraft );
@@ -401,6 +411,30 @@ const FlyoverMap = {
       this.drawMark( aircraft.hex + "-" + index , crossing , [ aircraft.name , this.crossingLine( crossing ) ] , { radius: 5 , color , weight: 2 , fillColor: crossing.entering ? color : "#ffffff" , fillOpacity: 1 } );
     } );
     if ( aircraft.nearest ) this.drawMark( aircraft.hex + "-nearest" , aircraft.nearest , [ aircraft.name , this.nearestLine( aircraft.nearest ) ] , { radius: 7 , color: "#1f5fd6" , weight: 2 , fillOpacity: 0 } );
+  },
+
+  // Notes where an opened aircraft is now, to lengthen its trail until the
+  // server is asked for it again.
+  follow( marker ) {
+    const entry = this.flights[ this.flightKey( marker.aircraft ) ];
+    if ( entry ) entry.since.push( { lat: marker.aircraft.lat , lon: marker.aircraft.lon } );
+  },
+
+  drawTrail( marker ) {
+    this.trailLayer.clearLayers();
+    const entry = this.flights[ this.flightKey( marker.aircraft ) ];
+    if ( !entry || !entry.flight || entry.flight.trail.length === 0 ) return;
+    // From the aircraft backward, each place on the side of the 180th meridian
+    // that is nearer the one after it.
+    const here = marker.getLatLng();
+    const line = [ [ here.lat , here.lng ] ];
+    entry.flight.trail.concat( entry.since ).reverse().forEach( ( point ) => {
+      const after = line[ line.length - 1 ][ 1 ];
+      line.push( [ point.lat , point.lon + 360 * Math.round( ( after - point.lon ) / 360 ) ] );
+    } );
+    const { edge , ...style } = this.trailStyle;
+    L.polyline( line , { interactive: false , color: "#ffffff" , weight: edge , opacity: 0.85 } ).addTo( this.trailLayer );
+    L.polyline( line , Object.assign( { interactive: false } , style ) ).addTo( this.trailLayer );
   },
 
   drawMark( key , point , lines , style ) {
@@ -451,12 +485,16 @@ const FlyoverMap = {
       links.replaceChildren( ...this.links( marker.aircraft ) );
       marker.popupCount = 0;
       this.fillPopup( marker );
+      this.drawTrail( marker );
       this.askFlight( marker );
       // Moved into sight as it opens, and then not again: the map would jump
       // back each time someone scrolled away from it.
       marker.getPopup().options.autoPan = false;
     } );
-    marker.on( "popupclose" , () => { marker.getPopup().options.autoPan = true; } );
+    marker.on( "popupclose" , () => {
+      marker.getPopup().options.autoPan = true;
+      this.trailLayer.clearLayers();
+    } );
   },
 
   fillPopup( marker ) {
@@ -478,15 +516,17 @@ const FlyoverMap = {
     Object.keys( this.flights ).forEach( ( each ) => {
       if ( Date.now() - this.flights[ each ].askedAt > 10 * this.flightEveryMs ) delete this.flights[ each ];
     } );
-    const entry = { askedAt: Date.now() , flight: known ? known.flight : null , asking: true };
+    const entry = { askedAt: Date.now() , flight: known ? known.flight : null , asking: true , since: known ? known.since : [] };
     this.flights[ key ] = entry;
     try {
       entry.flight = await Api.request( "/api/aircraft/" + encodeURIComponent( marker.aircraft.hex ) + "/flight" );
+      entry.since = [];
     } catch ( error ) {
       // What was known before stays. The next minute asks again.
     }
     entry.asking = false;
     if ( !marker.isPopupOpen() || this.flightKey( marker.aircraft ) !== key ) return;
+    this.drawTrail( marker );
     // The first answer makes the popup taller, so it is moved into sight once
     // more.
     const popup = marker.getPopup();

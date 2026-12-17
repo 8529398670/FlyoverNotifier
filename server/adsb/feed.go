@@ -180,6 +180,8 @@ type Feed struct {
 	// only some of the sources is shown nothing from the others.
 	aircraft map[ string ]map[ string ]*Aircraft
 	fixes    map[ fixID ]fix
+	// trails is where each aircraft has been, oldest first (trail.go).
+	trails   map[ fixID ][]heard
 	lanes    map[ laneID ]*lane
 	// tracks is for where flights began (departure.go).
 	tracks   tracks
@@ -203,6 +205,7 @@ func New( control *db.Store , settings *config.Holder ) ( feed *Feed ) {
 		reserved: map[ place ]time.Time{},
 		aircraft: map[ string ]map[ string ]*Aircraft{},
 		fixes:    map[ fixID ]fix{},
+		trails:   map[ fixID ][]heard{},
 		lanes:    map[ laneID ]*lane{},
 		tracks:   tracks{ known: map[ departureID ]departureAnswer{} },
 	}
@@ -344,6 +347,7 @@ func ( feed *Feed ) Aircraft( choice Choice ) ( list []Aircraft ) {
 			if report.SeenAt.Before( oldest ) == false { continue }
 			delete( reports , name )
 			delete( feed.fixes , fixID{ hex , name } )
+			delete( feed.trails , fixID{ hex , name } )
 		}
 		if len( reports ) == 0 {
 			delete( feed.aircraft , hex )
@@ -681,6 +685,7 @@ func ( feed *Feed ) take( source *Source , state *lane , area Area , list []*Air
 		}
 		if known != nil { fill( fresh , known ) }
 		feed.measureTurn( fresh , known )
+		feed.keepTrail( fresh )
 		feed.aircraft[ fresh.Hex ][ source.Name ] = fresh
 	}
 }

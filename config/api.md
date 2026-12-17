@@ -4486,7 +4486,7 @@ Text, as `text/plain`.
 | GET | [`/api/admin/place-providers`](#get-apiadminplace-providers) | The instance's keys for address search | browser session or API key, admins |
 | POST | [`/api/admin/place-providers/{name}/key`](#post-apiadminplace-providersnamekey) | Set the instance's key for an address search | browser session or API key, admins |
 | GET | [`/api/aircraft`](#get-apiaircraft) | Aircraft on the map, or around you and your zones | browser session or API key, anyone signed in |
-| GET | [`/api/aircraft/{hex}/flight`](#get-apiaircrafthexflight) | Where an aircraft is flying from and to | browser session or API key, anyone signed in |
+| GET | [`/api/aircraft/{hex}/flight`](#get-apiaircrafthexflight) | Where an aircraft is flying from and to, and where it has been | browser session or API key, anyone signed in |
 | GET | [`/api/alerts`](#get-apialerts) | Your past alerts | browser session or API key, anyone signed in |
 | POST | [`/api/elevation`](#post-apielevation) | Look up the ground's height | browser session or API key, anyone signed in |
 | POST | [`/api/location`](#post-apilocation) | Say where you are | browser session or API key, anyone signed in |
@@ -4600,9 +4600,9 @@ With south, west, north and east: every aircraft in that box, wherever it is, an
 
 ### GET /api/aircraft/{hex}/flight
 
-Where an aircraft is flying from and to
+Where an aircraft is flying from and to, and where it has been
 
-The airports it goes between, when it took off and about when it will land, as far as they can be found. Anything not known is null.
+The airports it goes between, when it took off, about when it will land and the path it has flown, as far as they can be found. Anything not known is null.
 
 |  |  |
 |---|---|
@@ -4626,6 +4626,9 @@ The airports it goes between, when it took off and about when it will land, as f
 | `hex` | string | yes |  |  |
 | `lands_at` | string (date-time) or null | yes |  | When it should land, estimated from the distance left and its speed. Not the airline's schedule. Null when not known. |
 | `origin` | [`Airport`](#airport) or null | yes |  | Where it left from, or null when not known. Only airline flights have a published route, and one the aircraft is plainly not flying is left out. |
+| `trail` | array of object | yes |  | Where it has been on this flight, oldest first, as the corners of a line that ends at the aircraft. Empty on the ground or when not known, and it may start after the takeoff. |
+| `trail[].lat` | number | yes |  |  |
+| `trail[].lon` | number | yes |  |  |
 
 ### GET /api/alerts
 

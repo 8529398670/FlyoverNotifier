@@ -293,14 +293,15 @@ type flightReply struct {
 	DepartedAt        *time.Time  `json:"departed_at" jsonschema_description:"When it took off, or null when not known."`
 	DepartedEstimated bool        `json:"departed_estimated" jsonschema_description:"True when departed_at is worked out from the distance flown, because the takeoff was not seen."`
 	LandsAt           *time.Time  `json:"lands_at" jsonschema_description:"When it should land, estimated from the distance left and its speed. Not the airline's schedule. Null when not known."`
+	Trail             []geo.Point `json:"trail" jsonschema_description:"Where it has been on this flight, oldest first, as the corners of a line that ends at the aircraft. Empty on the ground or when not known, and it may start after the takeoff."`
 }
 
 // aircraftFlight is asked for when someone opens one aircraft, not for every
 // one on the map: the takeoff costs a request to a source with few.
 //
-// @route("GET /api/aircraft/{hex}/flight", summary="Where an aircraft is flying from and to",
+// @route("GET /api/aircraft/{hex}/flight", summary="Where an aircraft is flying from and to, and where it has been",
 //     tag="Flyovers", errors=(404,),
-//     description="The airports it goes between, when it took off and about when it will land, as far as they can be found. Anything not known is null.",
+//     description="The airports it goes between, when it took off, about when it will land and the path it has flown, as far as they can be found. Anything not known is null.",
 //     mcp="aircraft_flight", read_only=True,
 // )
 func ( handlers *Handlers ) aircraftFlight( c fiber.Ctx , in *flightRequest ) ( reply *flightReply , err error ) {
@@ -315,11 +316,11 @@ func ( handlers *Handlers ) aircraftFlight( c fiber.Ctx , in *flightRequest ) ( 
 		err = refuse( fiber.StatusNotFound , "no such aircraft in sight" )
 		return
 	}
-	first , seen := adsb.Departure{} , false
-	if aircraft.OnGround == false && choice.Admits( adsb.SourceOpenSky ) { first , seen = handlers.Feed.Departure( aircraft ) }
+	first , seen , trail := handlers.Feed.Flown( aircraft , choice )
 	airports := handlers.Routes.Find( handlers.cfg().Flyover.RoutesURL , aircraft.Flight )
 	flight := flights.Work( aircraft , airports , first , seen , time.Now() )
-	reply = &flightReply{ Hex: aircraft.Hex , Origin: newAirportRow( flight.Origin ) , Destination: newAirportRow( flight.Destination ) , DepartedEstimated: flight.DepartedEstimated }
+	reply = &flightReply{ Hex: aircraft.Hex , Origin: newAirportRow( flight.Origin ) , Destination: newAirportRow( flight.Destination ) , DepartedEstimated: flight.DepartedEstimated , Trail: []geo.Point{} }
+	for _ , fix := range trail { reply.Trail = append( reply.Trail , rounded( fix.Point ) ) }
 	if flight.DepartedAt.IsZero() == false { reply.DepartedAt = &flight.DepartedAt }
 	if flight.LandsAt.IsZero() == false { reply.LandsAt = &flight.LandsAt }
 	return

@@ -27,6 +27,9 @@ const (
 	// and departureMissed how long until one that failed is tried again.
 	departureKept   = 2 * time.Hour
 	departureMissed = 10 * time.Minute
+	// trackStale is how old a track has to be to be asked for again, when the
+	// feed did not hear the aircraft from then on.
+	trackStale = 10 * time.Minute
 )
 
 // Departure is where an aircraft was first seen on the flight it is making.
@@ -45,7 +48,9 @@ type departureID struct {
 
 type departureAnswer struct {
 	departure Departure
+	path      []Fix
 	found     bool
+	asked     time.Time
 	until     time.Time
 }
 
@@ -62,32 +67,39 @@ type tracks struct {
 
 // Departure asks OpenSky where the aircraft's present flight was first seen,
 // with the server's key. found is false when it does not know, is switched
-// off, or has too little left of its day.
-func ( feed *Feed ) Departure( aircraft *Aircraft ) ( departure Departure , found bool ) {
+// off, or has too little left of its day. path is where it has been since,
+// oldest first, up to when that was asked. since is how far back the feed has
+// heard the aircraft itself: a track that ended long before then is asked for
+// again. The path is shared: copy it before changing it.
+func ( feed *Feed ) Departure( aircraft *Aircraft , since time.Time ) ( departure Departure , path []Fix , found bool ) {
 	id := departureID{ aircraft.Hex , aircraft.Flight }
 	// A ~ marks an address that is not the aircraft's own.
 	if strings.HasPrefix( id.hex , "~" ) { return }
 	feed.tracks.lock.Lock()
 	defer feed.tracks.lock.Unlock()
 	now := time.Now()
-	if answer , known := feed.tracks.known[ id ]; known && now.Before( answer.until ) {
-		departure , found = answer.departure , answer.found
-		return
+	old , known := feed.tracks.known[ id ]
+	if known && now.Before( old.until ) {
+		departure , path , found = old.departure , old.path , old.found
+		if found == false || since.Before( old.asked ) || now.Sub( old.asked ) < trackStale { return }
 	}
 	if now.Before( feed.tracks.nextAt ) { return }
-	departure , found , asked := feed.askTrack( id.hex , now )
+	fresh , asked := feed.askTrack( id.hex , now )
 	if asked == false { return }
+	// An older track is better than none.
+	if fresh.found == false && found { fresh = old }
+	departure , path , found = fresh.departure , fresh.path , fresh.found
 	for each , answer := range feed.tracks.known {
 		if now.After( answer.until ) { delete( feed.tracks.known , each ) }
 	}
 	kept := departureMissed
 	if found { kept = departureKept }
-	feed.tracks.known[ id ] = departureAnswer{ departure , found , now.Add( kept ) }
+	feed.tracks.known[ id ] = departureAnswer{ departure , path , found , now , now.Add( kept ) }
 	return
 }
 
 // askTrack makes the request. asked is false when none was sent.
-func ( feed *Feed ) askTrack( hex string , now time.Time ) ( departure Departure , found bool , asked bool ) {
+func ( feed *Feed ) askTrack( hex string , now time.Time ) ( answer departureAnswer , asked bool ) {
 	settings := feed.settings.Get().Flyover
 	source := FindSource( SourceOpenSky )
 	if settings.Enabled == false { return }
@@ -124,7 +136,7 @@ func ( feed *Feed ) askTrack( hex string , now time.Time ) ( departure Departure
 	defer response.Body.Close()
 	switch response.StatusCode {
 	case http.StatusOK:
-		departure , found = parseTrack( response.Body )
+		answer.departure , answer.path , answer.found = parseTrack( response.Body )
 	case http.StatusNotFound:
 	default:
 		if response.StatusCode == http.StatusUnauthorized { feed.tracks.token = "" }
@@ -135,15 +147,16 @@ func ( feed *Feed ) askTrack( hex string , now time.Time ) ( departure Departure
 	return
 }
 
-// parseTrack reads the first place in a track: a list of time, latitude,
+// parseTrack reads a track and the first place in it: a list of time, latitude,
 // longitude, height in meters, heading, and whether it was on the ground.
 // Taxiing counts for nothing: the last place on the ground before it flew is
-// where it left from.
-func parseTrack( body io.Reader ) ( departure Departure , found bool ) {
+// where it left from, and the path begins there.
+func parseTrack( body io.Reader ) ( departure Departure , path []Fix , found bool ) {
 	answer := struct {
 		Path [][]any `json:"path"`
 	}{}
 	if json.NewDecoder( io.LimitReader( body , maxAnswerBytes ) ).Decode( &answer ) != nil { return }
+	flying := false
 	for _ , place := range answer.Path {
 		if len( place ) < 6 { continue }
 		at , at_ok := place[ 0 ].( float64 )
@@ -152,12 +165,20 @@ func parseTrack( body io.Reader ) ( departure Departure , found bool ) {
 		if at_ok == false || lat_ok == false || lon_ok == false { continue }
 		point := geo.Point{ Lat: lat , Lon: lon }
 		if point.Valid() == false { continue }
+		fix := Fix{ point , time.Unix( int64( at ) , 0 ) }
+		if flying {
+			path = append( path , fix )
+			continue
+		}
 		height , height_ok := place[ 3 ].( float64 )
 		ground , _ := place[ 5 ].( bool )
-		if ground == false && found { break }
-		if ground == false && height_ok == false { continue }
-		departure , found = Departure{ Point: point , At: time.Unix( int64( at ) , 0 ) , AltitudeFt: height * feetPerMeter } , true
-		if ground == false { break }
+		flying = ground == false && ( found || height_ok )
+		if flying && found {
+			path = append( path , fix )
+			continue
+		}
+		if ground == false && flying == false { continue }
+		departure , path , found = Departure{ Point: point , At: fix.At , AltitudeFt: height * feetPerMeter } , []Fix{ fix } , true
 	}
 	return
 }
