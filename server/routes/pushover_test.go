@@ -86,3 +86,30 @@ func TestAWayIsSwitchedOnForEveryZoneAndUndone( t *testing.T ) {
 	zones := rowsOf( t , alice , "/api/zones" , "zones" )
 	if zones[ "Home" ][ "pushover" ] != false || zones[ "Already" ][ "pushover" ] != true { t.Fatalf( "%v" , zones ) }
 }
+
+func TestEachZoneAndMapHasItsOwnSound( t *testing.T ) {
+	fixture := newAuthFixture( t )
+	alice := fixture.signIn( t , fixture.alice.ID )
+	for path , body := range map[ string ]func( string , fiber.Map ) fiber.Map{ "/api/zones" : zoneBody , "/api/maps": mapBody } {
+		id := make201( t , alice , path , body( "Home" , fiber.Map{ "sound": "siren" } ) )
+		// Left out, it stays. Empty, it goes back to the usual one.
+		if status , reply := send( t , alice , path + "/" + id , body( "Home" , nil ) ); status != 200 || reply[ "sound" ] != "siren" { t.Fatalf( "%s: %d %v" , path , status , reply ) }
+		if status , reply := send( t , alice , path + "/" + id , body( "Home" , fiber.Map{ "sound": "" } ) ); status != 200 || reply[ "sound" ] != "" { t.Fatalf( "%s: %d %v" , path , status , reply ) }
+		if status , _ := send( t , alice , path + "/" + id , body( "Home" , fiber.Map{ "sound": "not a sound" } ) ); status != 400 { t.Fatalf( "%s: %d" , path , status ) }
+	}
+}
+
+// The owner sets these once for the whole server, from inside an instance as
+// well as from control. Nobody else learns they are there.
+func TestTheOwnerSetsNotificationsForEveryInstance( t *testing.T ) {
+	fixture := newAuthFixture( t )
+	fixture.cfg.Flyover.PushoverURL = "http://127.0.0.1:1"
+	owner , alice := fixture.signIn( t , fixture.owner.ID ) , fixture.signIn( t , fixture.alice.ID )
+	if status , reply := send( t , owner , "/api/owner/pushover" , fiber.Map{ "token": "servers" } ); status != 200 { t.Fatalf( "%d %v" , status , reply ) }
+	if status , reply := send( t , owner , "/api/owner/ipb" , fiber.Map{ "url": "https://ipb.example" , "token": "ipbs" } ); status != 200 { t.Fatalf( "%d %v" , status , reply ) }
+	status , reply := owner.do( t , http.MethodGet , "/api/owner/notifications" , nil )
+	if status != 200 || reply[ "pushover_token_set" ] != true || reply[ "ipb_url" ] != "https://ipb.example" || reply[ "ipb_token_set" ] != true { t.Fatalf( "%d %v" , status , reply ) }
+	if _ , mine := alice.do( t , http.MethodGet , "/api/notifications" , nil ); mine[ "pushover_server_token" ] != true || mine[ "ipb_ready" ] != true { t.Fatalf( "%v" , mine ) }
+	if status , _ = alice.do( t , http.MethodGet , "/api/owner/notifications" , nil ); status != 404 { t.Fatal( status ) }
+	if status , _ = send( t , alice , "/api/owner/pushover" , fiber.Map{ "token": "hers" } ); status != 404 { t.Fatal( status ) }
+}

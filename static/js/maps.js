@@ -368,7 +368,7 @@ const Maps = {
 
   settingsOf( row ) {
     const settings = {};
-    [ "name" , "center" , "zoom" , "alerts" , "windows" , "push" , "pushover" , "ipb" , "urgency" , "quiet_from" , "quiet_to" , "time_zone" ].forEach( ( field ) => { settings[ field ] = row[ field ]; } );
+    [ "name" , "center" , "zoom" , "alerts" , "windows" , "push" , "pushover" , "ipb" , "urgency" , "sound" , "quiet_from" , "quiet_to" , "time_zone" ].forEach( ( field ) => { settings[ field ] = row[ field ]; } );
     return settings;
   },
 

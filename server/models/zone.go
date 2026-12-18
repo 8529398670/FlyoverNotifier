@@ -77,8 +77,10 @@ type ZoneSettings struct {
 	// Urgency is for Pushover and iPB. Empty is from before there was a
 	// choice, and means high: see UrgencyOr.
 	Urgency   string `json:"urgency,omitempty"`
+	// Sound is what Pushover plays, empty for the person's usual one.
+	Sound     string `json:"sound,omitempty"`
 	// MapID is the saved map the zone is in, "" for none. UseMapAlerts is
-	// whether that map's ways to send, urgency and quiet hours stand in for
+	// whether that map's ways to send, urgency, sound and quiet hours stand in for
 	// the zone's own (see Under).
 	MapID        string `json:"map_id,omitempty"`
 	UseMapAlerts bool   `json:"use_map_alerts,omitempty"`
@@ -129,6 +131,7 @@ func ( settings *ZoneSettings ) Check() ( err error ) {
 		settings.RadiusM = math.Min( math.Max( settings.RadiusM , ZoneRadiusMinM ) , ZoneRadiusMaxM )
 	}
 	if settings.MapID == "" { settings.UseMapAlerts = false }
+	if err = CheckSound( settings.Sound ); err != nil { return }
 	err = checkQuiet( settings.QuietFrom , settings.QuietTo , settings.TimeZone )
 	return
 }
@@ -239,6 +242,7 @@ func UpdateZone( store *db.Store , user_id uint64 , zone_id string , settings Zo
 		}
 		if keep.Pushover { settings.Pushover = found.Pushover }
 		if keep.Urgency { settings.Urgency = found.Urgency }
+		if keep.Sound { settings.Sound = found.Sound }
 		if keep.Map {
 			settings.MapID , settings.UseMapAlerts = found.MapID , found.UseMapAlerts
 		} else if settings.MapID != "" {

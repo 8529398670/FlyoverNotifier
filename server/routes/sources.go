@@ -2,7 +2,6 @@ package routes
 
 import (
 	errors "errors"
-	url "net/url"
 	strings "strings"
 	time "time"
 
@@ -14,9 +13,9 @@ import (
 	models "flyovernotifier/server/models"
 )
 
-// The owner's Sources screen: the ADS-B services, the iPB connection and
-// the Pushover app token. All belong to the whole server, so they are read from control.db whichever
-// database the request is bound to.
+// The owner's Aircraft sources screen: the ADS-B services. They belong to the
+// whole server, so they are read from control.db whichever database the
+// request is bound to.
 
 type sourceRow struct {
 	Name      string    `json:"name"`
@@ -40,11 +39,7 @@ type sourceRow struct {
 func ( sourceRow ) APIName() ( name string ) { name = "AircraftSource"; return }
 
 type sourcesReply struct {
-	Sources     []sourceRow `json:"sources"`
-	IPBURL      string      `json:"ipb_url"`
-	IPBTokenSet bool        `json:"ipb_token_set"`
-	PushoverOn       bool   `json:"pushover_on" jsonschema_description:"False when flyover.pushover_url is empty, which switches Pushover off."`
-	PushoverTokenSet bool   `json:"pushover_token_set"`
+	Sources []sourceRow `json:"sources"`
 }
 
 // @route("GET /api/owner/sources", summary="Where aircraft come from", tag="Owner", role=OWNER)
@@ -65,12 +60,6 @@ func ( handlers *Handlers ) listSources( c fiber.Ctx , in *apidoc.None ) ( reply
 			LastOK: status.LastOK , LastCount: status.LastCount , LastError: status.LastError , RetryAt: status.RetryAt,
 		} )
 	}
-	address , token , err := models.GetIPB( control )
-	if err != nil { return }
-	reply.IPBURL , reply.IPBTokenSet = address , token != ""
-	pushover , err := models.GetPushoverToken( control )
-	if err != nil { return }
-	reply.PushoverOn , reply.PushoverTokenSet = handlers.cfg().Flyover.PushoverURL != "" , pushover != ""
 	return
 }
 
@@ -135,60 +124,6 @@ func ( handlers *Handlers ) setSourceEnabled( c fiber.Ctx , in *sourceEnabledReq
 	if err = models.SetSourceEnabled( handlers.Instances.Control() , source.Name , in.Enabled ); err != nil { return }
 	handlers.Feed.Retry( source.Name )
 	handlers.audit( c , logs.KindAdmin , "source switched" , fiber.Map{ "source": source.Name , "enabled": in.Enabled } )
-	reply = &okReply{ Ok: true }
-	return
-}
-
-type ipbRequest struct {
-	URL   string `json:"url" jsonschema:"maxLength=500" jsonschema_description:"The iPB server's address. Empty disconnects it." error:"the iPB address must be an http or https address"`
-	Token string `json:"token,omitempty" jsonschema:"maxLength=512" jsonschema_description:"An app token made in iPB. Left out, the saved one is kept, unless the address changes." error:"the iPB app token is not valid"`
-}
-
-// setIPB keeps the saved token only for the address it was saved with, so a
-// token is never sent to a server it was not given for.
-//
-// @route("POST /api/owner/ipb", summary="Connect iPB", tag="Owner", role=OWNER)
-func ( handlers *Handlers ) setIPB( c fiber.Ctx , in *ipbRequest ) ( reply *okReply , err error ) {
-	control := handlers.Instances.Control()
-	address , token := strings.TrimRight( strings.TrimSpace( in.URL ) , "/" ) , strings.TrimSpace( in.Token )
-	if address != "" {
-		parsed , parse_err := url.Parse( address )
-		if parse_err != nil || ( parsed.Scheme != "http" && parsed.Scheme != "https" ) || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
-			err = refuse( fiber.StatusBadRequest , "the iPB address must be an http or https address" )
-			return
-		}
-		if token == "" {
-			saved_address , saved_token , get_err := models.GetIPB( control )
-			if get_err != nil {
-				err = get_err
-				return
-			}
-			if saved_address == address { token = saved_token }
-		}
-		if token == "" {
-			err = refuse( fiber.StatusBadRequest , "a new iPB address needs its app token" )
-			return
-		}
-	}
-	if err = models.SetIPB( control , address , token ); err != nil { return }
-	handlers.audit( c , logs.KindAdmin , "ipb connection set" , fiber.Map{ "removed": address == "" } )
-	reply = &okReply{ Ok: true }
-	return
-}
-
-type ownerPushoverRequest struct {
-	Token string `json:"token" jsonschema:"maxLength=200" jsonschema_description:"An app token from pushover.net/apps/build. Stored encrypted and never shown again. Empty removes it." error:"the Pushover app token is not valid"`
-}
-
-// @route("POST /api/owner/pushover", summary="Set the Pushover app token", tag="Owner", role=OWNER)
-func ( handlers *Handlers ) setOwnerPushover( c fiber.Ctx , in *ownerPushoverRequest ) ( reply *okReply , err error ) {
-	token := strings.TrimSpace( in.Token )
-	if pushoverCode( token ) == false {
-		err = refuse( fiber.StatusBadRequest , "the Pushover app token is not valid" )
-		return
-	}
-	if err = models.SetPushoverToken( handlers.Instances.Control() , token ); err != nil { return }
-	handlers.audit( c , logs.KindAdmin , "pushover app token set" , fiber.Map{ "removed": token == "" } )
 	reply = &okReply{ Ok: true }
 	return
 }

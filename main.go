@@ -468,6 +468,7 @@ func sendAlert( manager *instances.Manager , notifier *push.Notifier , lang *lan
 			Tag:   zone.ID + "-" + alert.Hex,
 			Until: alert.PassAt,
 			Urgency: zone.Urgency,
+			Sound: zone.Sound,
 		} , push.Ways{ Push: zone.Push , Pushover: zone.Pushover , IPB: zone.IPB } )
 	}
 	return

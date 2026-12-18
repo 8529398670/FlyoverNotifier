@@ -1294,6 +1294,14 @@ ways:
   urgency_normal_help: "Like any other notification."
   urgency_high_help: "Gets through the quiet hours you set in Pushover."
   urgency_emergency_help: "Repeats every 30 seconds until you acknowledge it or the aircraft has passed."
+  sound_label: "Pushover sound"
+  sound_default: "My usual Pushover sound"
+  sound_custom: "Uploaded sounds"
+  sound_builtin: "Pushover's sounds"
+  sound_test: "Try it"
+  sound_sent: "Sent. Listen for it."
+  sound_help: "Sounds uploaded at pushover.net, by whoever the app token belongs to, are listed here too."
+  sound_incomplete: "Pushover could not be asked just now, so uploaded sounds may be missing."
 
 # Past alerts (static/js/alerts.js), and the words of an alert
 # (server/flyover/message.go). {aircraft} is a name and a type, such as
@@ -1364,7 +1372,7 @@ notifications:
   device_unknown: "Browser"
   device_remove: "Remove"
   device_remove_confirm: "Stop alerts to this device? They can be turned on again from the device itself."
-  ipb_unavailable: "iPB is not connected on this server yet. Its owner can connect it under Aircraft sources, and then you add your key here."
+  ipb_unavailable: "iPB is not connected on this server yet. Once the owner connects it, you add your key here."
   ipb_on: "Your iPB key is saved. Zones with iPB switched on use it."
   ipb_off: "Add your iPB user key to get alerts through iPB too."
   ipb_label: "Your iPB user key"
@@ -1374,7 +1382,7 @@ notifications:
   pushover_on: "Your Pushover key is saved. Zones with Pushover switched on use it."
   pushover_on_own: "Your Pushover key is saved, and alerts are sent with your own app token. Zones with Pushover switched on use it."
   pushover_off: "Add your Pushover user key to get alerts there."
-  pushover_need_token: "This server has no Pushover app token yet. Its owner can add one under Aircraft sources, or you can use your own below."
+  pushover_need_token: "This server has no Pushover app token yet. The owner can add one for everyone, or you can use your own below."
   pushover_key_label: "Your Pushover user key"
   pushover_key_help: "On the front page of pushover.net once you sign in. Leave empty to keep a saved one."
   pushover_own_heading: "Use my own app token"
@@ -1388,6 +1396,24 @@ notifications:
   units_heading: "Units"
   units_us: "Miles and feet"
   units_metric: "Kilometers and meters"
+
+# The owner's part of the Notifications screen (static/js/server_notifications.js).
+server_notifications:
+  heading: "For every instance"
+  description: "Only you, the owner, see this. What you save here is used by everyone on this server, in every instance."
+  # Beside a way to send that is missing one of these, for the owner.
+  link: "Set it up for every instance"
+  pushover_heading: "Pushover app token"
+  pushover_description: "Sends alerts for everyone who adds their own Pushover user key. Anyone can use a token of their own instead."
+  # A link after it.
+  pushover_link: "Get a token"
+  pushover_saved: "Saved. Enter another to replace it."
+  pushover_off: "Switched off: flyover.pushover_url is empty in config.yaml."
+  ipb_heading: "iPB server"
+  ipb_description: "Sends alerts for everyone who adds their own iPB key. Clear the address to disconnect it."
+  ipb_url: "iPB address"
+  token: "App token"
+  ipb_token_saved: "Saved. Leave empty to keep it."
 
 # Everyone's own Aircraft sources screen (static/js/source_keys.js). The buttons and
 # badges are the ones under sources, below.
@@ -1473,18 +1499,6 @@ sources:
   key_pair_help: "Enter the client id and secret as id:secret."
   key_help: "Stored encrypted, and never shown again."
   key_save: "Save key"
-  pushover_heading: "Pushover"
-  pushover_description: "One app token sends alerts for everyone here who adds their own Pushover user key. Anyone can use a token of their own instead."
-  # A link after it.
-  pushover_link: "Get a token"
-  pushover_saved: "Saved. Enter another to replace it."
-  pushover_off: "Switched off: flyover.pushover_url is empty in config.yaml."
-  ipb_heading: "iPB"
-  ipb_description: "Your iPB server sends alerts for anyone who adds their own iPB key. Clear the address to disconnect it."
-  ipb_url: "iPB address"
-  ipb_token: "App token"
-  ipb_token_saved: "Saved. Leave empty to keep it."
-  ipb_save: "Save"
 
 # The Jobs screen (owner only; static/js/jobs.js). A job you add can have a
 # name here, as job_<name> with dashes as underscores; one without shows its

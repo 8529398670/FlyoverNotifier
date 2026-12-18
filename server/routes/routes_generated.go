@@ -1010,7 +1010,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.createMap , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/maps/{map_id}" , apidoc.Op{
 		Summary: "Change a saved map",
-		Description: "Replaces its name, view and notifications, so send them all. Left out, pushover and urgency stay as they were. Its zones stay.",
+		Description: "Replaces its name, view and notifications, so send them all. Left out, pushover, urgency and sound stay as they were. Its zones stay.",
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 403 , 404 },
 	} , handlers.updateMap , handlers.Guard.RequireLogin )
@@ -1084,6 +1084,12 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Tag: "Notifications",
 		Errors: []int{ 400 , 401 , 403 },
 	} , handlers.setPushover , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "GET" , "/api/notifications/pushover/sounds" , apidoc.Op{
+		Summary: "List the sounds Pushover can play",
+		Description: "For the sound of a zone or a saved map: the ones uploaded at pushover.net for the app token your alerts are sent with, then Pushover's own.",
+		Tag: "Notifications",
+		Errors: []int{ 401 },
+	} , handlers.listPushoverSounds , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/notifications/test" , apidoc.Op{
 		Summary: "Send yourself a test",
 		Description: "Sends to every device you added, to Pushover and to iPB, or only the one named, and says how each one went.",
@@ -1305,6 +1311,13 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		ReplyType: "text/event-stream",
 		Errors: []int{ 400 , 404 },
 	} , handlers.streamLogs , handlers.featureGuards()[ "logs" ] , handlers.Guard.RequireInstanceAdmin )
+	apidoc.Mount( app , "GET" , "/api/owner/notifications" , apidoc.Op{
+		Summary: "What every instance sends alerts with",
+		Tag: "Owner",
+		Access: apidoc.SessionOnly,
+		Role: apidoc.Owner,
+		Errors: []int{ 404 },
+	} , handlers.getOwnerNotifications , handlers.Guard.RequireOwner )
 	apidoc.Mount( app , "GET" , "/api/owner/place-providers" , apidoc.Op{
 		Summary: "The server's keys for address search",
 		Tag: "Owner",
@@ -1661,7 +1674,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.createZone , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/zones/{zone_id}" , apidoc.Op{
 		Summary: "Change a zone",
-		Description: "Replaces every setting of the zone, so send them all. Left out, pushover, urgency and map_id stay as they were.",
+		Description: "Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound and map_id stay as they were.",
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 403 , 404 },
 	} , handlers.updateZone , handlers.Guard.RequireLogin )
@@ -2209,7 +2222,7 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	server.Register( mcp.ForRoute( "POST /api/maps/{map_id}" , handlers.updateMap , mcp.Tool{
 		Name: "maps_update",
 		Title: "Change a saved map",
-		Description: "Replaces its name, view and notifications, so send them all. Left out, pushover and urgency stay as they were. Its zones stay.",
+		Description: "Replaces its name, view and notifications, so send them all. Left out, pushover, urgency and sound stay as they were. Its zones stay.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/maps/{map_id}/watch" , handlers.watchMap , mcp.Tool{
 		Name: "maps_watch",
@@ -2232,6 +2245,12 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Name: "notifications_get",
 		Title: "How alerts reach you",
 		Description: "Your devices, your units, and whether Pushover and iPB are set up.",
+		ReadOnly: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "GET /api/notifications/pushover/sounds" , handlers.listPushoverSounds , mcp.Tool{
+		Name: "notifications_pushover_sounds",
+		Title: "List the sounds Pushover can play",
+		Description: "For the sound of a zone or a saved map: the ones uploaded at pushover.net for the app token your alerts are sent with, then Pushover's own.",
 		ReadOnly: true,
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/notifications/devices/{device_id}/delete" , handlers.deleteDevice , mcp.Tool{
@@ -2411,6 +2430,6 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	server.Register( mcp.ForRoute( "POST /api/zones/{zone_id}" , handlers.updateZone , mcp.Tool{
 		Name: "zones_update",
 		Title: "Change a zone",
-		Description: "Replaces every setting of the zone, so send them all. Left out, pushover, urgency and map_id stay as they were.",
+		Description: "Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound and map_id stay as they were.",
 	} , nil ) )
 }

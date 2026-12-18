@@ -149,6 +149,9 @@ const Notifications = {
     Dom.text( Dom.get( "pushover-status" ) , I18n.get( "notifications.pushover_" + ( !mine.pushover_on ? "unavailable"
       : mine.pushover_ready ? ( mine.pushover_token_set ? "on_own" : "on" )
       : needsToken ? "need_token" : "off" ) ) );
+    // The owner can fix what is missing further down this screen.
+    Dom.show( Dom.get( "pushover-server-link" ) , ServerNotifications.owner && mine.pushover_on && needsToken );
+    Dom.show( Dom.get( "ipb-server-link" ) , ServerNotifications.owner && !mine.ipb_ready );
     Dom.show( Dom.get( "ipb-form" ) , mine.ipb_ready );
     Dom.show( Dom.get( "ipb-remove" ) , mine.ipb_key_set );
     Dom.text( Dom.get( "ipb-status" ) , I18n.get( !mine.ipb_ready ? "notifications.ipb_unavailable" : mine.ipb_key_set ? "notifications.ipb_on" : "notifications.ipb_off" ) );

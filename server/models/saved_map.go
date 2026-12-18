@@ -46,6 +46,7 @@ type MapSettings struct {
 	IPB       bool   `json:"ipb"`
 	Pushover  bool   `json:"pushover,omitempty"`
 	Urgency   string `json:"urgency,omitempty"`
+	Sound     string `json:"sound,omitempty"`
 	QuietFrom string `json:"quiet_from"`
 	QuietTo   string `json:"quiet_to"`
 	TimeZone  string `json:"time_zone"`
@@ -71,6 +72,7 @@ func ( settings *MapSettings ) Check() ( err error ) {
 		err = ErrMapPlace
 	default:
 		settings.Zoom = math.Min( math.Max( settings.Zoom , MapZoomMin ) , MapZoomMax )
+		if err = CheckSound( settings.Sound ); err != nil { return }
 		if settings.Windows , err = checkWindows( settings.Windows , settings.TimeZone ); err != nil { return }
 		err = checkQuiet( settings.QuietFrom , settings.QuietTo , settings.TimeZone )
 	}
@@ -89,7 +91,8 @@ func ( zone *Zone ) Under( in *SavedMap , now time.Time ) ( result *Zone ) {
 	started := in.Started( now )
 	if in.Alerts == false && started == false { result.Enabled = false }
 	if zone.UseMapAlerts {
-		result.Push , result.IPB , result.Pushover , result.Urgency = in.Push , in.IPB , in.Pushover , in.Urgency
+		result.Push , result.IPB , result.Pushover = in.Push , in.IPB , in.Pushover
+		result.Urgency , result.Sound = in.Urgency , in.Sound
 		result.QuietFrom , result.QuietTo , result.TimeZone = in.QuietFrom , in.QuietTo , in.TimeZone
 	}
 	if started { result.QuietFrom , result.QuietTo = "" , "" }
@@ -183,6 +186,7 @@ func UpdateMap( store *db.Store , user_id uint64 , map_id string , settings MapS
 		if tx_err != nil { return }
 		if keep.Pushover { settings.Pushover = found.Pushover }
 		if keep.Urgency { settings.Urgency = found.Urgency }
+		if keep.Sound { settings.Sound = found.Sound }
 		found.MapSettings = settings
 		updated = found
 		tx_err = tx.Put( db.BucketMaps , []byte( map_id ) , found )

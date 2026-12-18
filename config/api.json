@@ -2218,6 +2218,27 @@
         ],
         "type": "object"
       },
+      "PushoverSound": {
+        "properties": {
+          "custom": {
+            "description": "Uploaded at pushover.net, by whoever the app token belongs to.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "What a zone's or a map's sound is set to.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "custom",
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
       "Revoked": {
         "properties": {
           "api_keys": {
@@ -2308,6 +2329,10 @@
             "description": "Anyone signed in on this server who has the address can open it. See POST /api/maps/{map_id}/share.",
             "type": "boolean"
           },
+          "sound": {
+            "description": "What Pushover plays, empty for your usual one.",
+            "type": "string"
+          },
           "time_zone": {
             "type": "string"
           },
@@ -2375,6 +2400,7 @@
           "quiet_from",
           "quiet_to",
           "shared",
+          "sound",
           "time_zone",
           "urgency",
           "watch_until",
@@ -3467,6 +3493,10 @@
             ],
             "type": "string"
           },
+          "sound": {
+            "description": "What Pushover plays, empty for your usual one.",
+            "type": "string"
+          },
           "time_zone": {
             "type": "string"
           },
@@ -3480,7 +3510,7 @@
             "type": "string"
           },
           "use_map_alerts": {
-            "description": "True when the map's push, pushover, ipb, urgency and quiet hours are used in place of the zone's own.",
+            "description": "True when the map's push, pushover, ipb, urgency, sound and quiet hours are used in place of the zone's own.",
             "type": "boolean"
           },
           "waiting": {
@@ -3508,6 +3538,7 @@
           "radius_m",
           "sensitivity",
           "shape",
+          "sound",
           "time_zone",
           "urgency",
           "use_map_alerts",
@@ -15517,7 +15548,7 @@
                     "type": "string"
                   },
                   "push": {
-                    "description": "Send to your own devices. This, pushover, ipb, urgency and the quiet hours are for the zones with use_map_alerts.",
+                    "description": "Send to your own devices. This, pushover, ipb, urgency, sound and the quiet hours are for the zones with use_map_alerts.",
                     "type": "boolean"
                   },
                   "pushover": {
@@ -15534,6 +15565,14 @@
                   "quiet_to": {
                     "description": "HH:MM, which may be the next morning.",
                     "type": "string"
+                  },
+                  "sound": {
+                    "description": "What Pushover plays: an id from GET /api/notifications/pushover/sounds (notifications_pushover_sounds over MCP), or empty for your usual one. A quiet alert plays nothing. Left out of a change, it stays as it was.",
+                    "maxLength": 64,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "time_zone": {
                     "description": "The time zone of the quiet hours and windows, such as America/New_York.",
@@ -15660,7 +15699,7 @@
     },
     "/api/maps/{map_id}": {
       "post": {
-        "description": "Replaces its name, view and notifications, so send them all. Left out, pushover and urgency stay as they were. Its zones stay.",
+        "description": "Replaces its name, view and notifications, so send them all. Left out, pushover, urgency and sound stay as they were. Its zones stay.",
         "operationId": "post_api_maps_map_id",
         "parameters": [
           {
@@ -15713,7 +15752,7 @@
                     "type": "string"
                   },
                   "push": {
-                    "description": "Send to your own devices. This, pushover, ipb, urgency and the quiet hours are for the zones with use_map_alerts.",
+                    "description": "Send to your own devices. This, pushover, ipb, urgency, sound and the quiet hours are for the zones with use_map_alerts.",
                     "type": "boolean"
                   },
                   "pushover": {
@@ -15730,6 +15769,14 @@
                   "quiet_to": {
                     "description": "HH:MM, which may be the next morning.",
                     "type": "string"
+                  },
+                  "sound": {
+                    "description": "What Pushover plays: an id from GET /api/notifications/pushover/sounds (notifications_pushover_sounds over MCP), or empty for your usual one. A quiet alert plays nothing. Left out of a change, it stays as it was.",
+                    "maxLength": 64,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "time_zone": {
                     "description": "The time zone of the quiet hours and windows, such as America/New_York.",
@@ -16656,6 +16703,61 @@
         ]
       }
     },
+    "/api/notifications/pushover/sounds": {
+      "get": {
+        "description": "For the sound of a zone or a saved map: the ones uploaded at pushover.net for the app token your alerts are sent with, then Pushover's own.",
+        "operationId": "get_api_notifications_pushover_sounds",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "complete": {
+                      "description": "False when Pushover could not be asked, so any that were uploaded are missing.",
+                      "type": "boolean"
+                    },
+                    "sounds": {
+                      "items": {
+                        "$ref": "#/components/schemas/PushoverSound"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "complete",
+                    "sounds"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List the sounds Pushover can play",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
     "/api/notifications/test": {
       "post": {
         "description": "Sends to every device you added, to Pushover and to iPB, or only the one named, and says how each one went.",
@@ -16677,6 +16779,11 @@
                   },
                   "csrf_token": {
                     "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "sound": {
+                    "description": "What Pushover plays for it, as in a zone's sound.",
+                    "maxLength": 64,
                     "type": "string"
                   }
                 },
@@ -19041,6 +19148,64 @@
       },
       "x-feature": "logs"
     },
+    "/api/owner/notifications": {
+      "get": {
+        "operationId": "get_api_owner_notifications",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ipb_token_set": {
+                      "type": "boolean"
+                    },
+                    "ipb_url": {
+                      "description": "Empty when no iPB server is connected.",
+                      "type": "string"
+                    },
+                    "pushover_on": {
+                      "description": "False when flyover.pushover_url is empty, which switches Pushover off.",
+                      "type": "boolean"
+                    },
+                    "pushover_token_set": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ipb_token_set",
+                    "ipb_url",
+                    "pushover_on",
+                    "pushover_token_set"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "What every instance sends alerts with",
+        "tags": [
+          "Owner"
+        ],
+        "x-required-role": "owner"
+      }
+    },
     "/api/owner/place-providers": {
       "get": {
         "operationId": "get_api_owner_place_providers",
@@ -19666,19 +19831,6 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "ipb_token_set": {
-                      "type": "boolean"
-                    },
-                    "ipb_url": {
-                      "type": "string"
-                    },
-                    "pushover_on": {
-                      "description": "False when flyover.pushover_url is empty, which switches Pushover off.",
-                      "type": "boolean"
-                    },
-                    "pushover_token_set": {
-                      "type": "boolean"
-                    },
                     "sources": {
                       "items": {
                         "$ref": "#/components/schemas/AircraftSource"
@@ -19687,10 +19839,6 @@
                     }
                   },
                   "required": [
-                    "ipb_token_set",
-                    "ipb_url",
-                    "pushover_on",
-                    "pushover_token_set",
                     "sources"
                   ],
                   "type": "object"
@@ -23027,6 +23175,14 @@
                     ],
                     "type": "string"
                   },
+                  "sound": {
+                    "description": "What Pushover plays: an id from GET /api/notifications/pushover/sounds (notifications_pushover_sounds over MCP), or empty for your usual one. A quiet alert plays nothing. Left out of a change, it stays as it was.",
+                    "maxLength": 64,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "time_zone": {
                     "description": "The quiet hours' time zone, such as America/New_York.",
                     "type": "string"
@@ -23045,7 +23201,7 @@
                     ]
                   },
                   "use_map_alerts": {
-                    "description": "Use the map's push, pushover, ipb, urgency and quiet hours in place of the zone's own.",
+                    "description": "Use the map's push, pushover, ipb, urgency, sound and quiet hours in place of the zone's own.",
                     "type": "boolean"
                   }
                 },
@@ -23114,7 +23270,7 @@
     },
     "/api/zones/{zone_id}": {
       "post": {
-        "description": "Replaces every setting of the zone, so send them all. Left out, pushover, urgency and map_id stay as they were.",
+        "description": "Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound and map_id stay as they were.",
         "operationId": "post_api_zones_zone_id",
         "parameters": [
           {
@@ -23266,6 +23422,14 @@
                     ],
                     "type": "string"
                   },
+                  "sound": {
+                    "description": "What Pushover plays: an id from GET /api/notifications/pushover/sounds (notifications_pushover_sounds over MCP), or empty for your usual one. A quiet alert plays nothing. Left out of a change, it stays as it was.",
+                    "maxLength": 64,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "time_zone": {
                     "description": "The quiet hours' time zone, such as America/New_York.",
                     "type": "string"
@@ -23284,7 +23448,7 @@
                     ]
                   },
                   "use_map_alerts": {
-                    "description": "Use the map's push, pushover, ipb, urgency and quiet hours in place of the zone's own.",
+                    "description": "Use the map's push, pushover, ipb, urgency, sound and quiet hours in place of the zone's own.",
                     "type": "boolean"
                   }
                 },

@@ -104,7 +104,7 @@ const Zones = {
   settingsOf( zone ) {
     const settings = {};
     [ "name" , "shape" , "radius_m" , "mode" , "sensitivity" , "lead_minutes" , "max_altitude_ft" , "elevation_ft" ,
-      "quiet_from" , "quiet_to" , "time_zone" , "enabled" , "push" , "pushover" , "ipb" , "urgency" , "map_id" , "use_map_alerts" ].forEach( ( field ) => { settings[ field ] = zone[ field ]; } );
+      "quiet_from" , "quiet_to" , "time_zone" , "enabled" , "push" , "pushover" , "ipb" , "urgency" , "sound" , "map_id" , "use_map_alerts" ].forEach( ( field ) => { settings[ field ] = zone[ field ]; } );
     if ( zone.shape === "circle" ) settings.center = zone.center;
     if ( zone.shape === "polygon" ) settings.points = zone.points;
     return settings;

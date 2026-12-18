@@ -172,6 +172,23 @@ func ( handlers *Handlers ) setPushover( c fiber.Ctx , in *pushoverRequest ) ( r
 	return
 }
 
+type soundsReply struct {
+	Sounds   []push.Sound `json:"sounds"`
+	Complete bool         `json:"complete" jsonschema_description:"False when Pushover could not be asked, so any that were uploaded are missing."`
+}
+
+// @route("GET /api/notifications/pushover/sounds", summary="List the sounds Pushover can play",
+//     tag="Notifications",
+//     description="For the sound of a zone or a saved map: the ones uploaded at pushover.net for the app token your alerts are sent with, then Pushover's own.",
+//     mcp="notifications_pushover_sounds", read_only=True,
+// )
+func ( handlers *Handlers ) listPushoverSounds( c fiber.Ctx , in *apidoc.None ) ( reply *soundsReply , err error ) {
+	sounds , complete , err := handlers.Notifier.Sounds( handlers.store( c ) , security.UserFrom( c ).ID )
+	if err != nil { return }
+	reply = &soundsReply{ Sounds: sounds , Complete: complete }
+	return
+}
+
 type everywhereRequest struct {
 	Channel string   `json:"channel" jsonschema:"enum=push,enum=pushover,enum=ipb"`
 	On      bool     `json:"on"`
@@ -199,6 +216,7 @@ func ( handlers *Handlers ) useEverywhere( c fiber.Ctx , in *everywhereRequest )
 
 type testRequest struct {
 	Channel string `json:"channel,omitempty" jsonschema:"enum=push,enum=pushover,enum=ipb" jsonschema_description:"Try only this one. Left out, all of them."`
+	Sound   string `json:"sound,omitempty" jsonschema:"maxLength=64" jsonschema_description:"What Pushover plays for it, as in a zone's sound."`
 }
 
 type testReply struct {
@@ -214,6 +232,10 @@ type testReply struct {
 //     mcp="notifications_test",
 // )
 func ( handlers *Handlers ) testNotifications( c fiber.Ctx , in *testRequest ) ( reply *testReply , err error ) {
+	if sound_err := models.CheckSound( in.Sound ); sound_err != nil {
+		err = refuse( fiber.StatusBadRequest , sound_err.Error() )
+		return
+	}
 	wants := func( channel string ) ( result bool ) {
 		result = in.Channel == "" || in.Channel == channel
 		return
@@ -224,6 +246,7 @@ func ( handlers *Handlers ) testNotifications( c fiber.Ctx , in *testRequest ) (
 		Path:  "/notifications",
 		Tag:   "test",
 		Until: time.Now().Add( testFor ),
+		Sound: in.Sound,
 	} , push.Ways{ Push: wants( push.ChannelPush ) , Pushover: wants( push.ChannelPushover ) , IPB: wants( push.ChannelIPB ) } )
 	if err != nil { return }
 	reply = &testReply{ Outcomes: outcomes }

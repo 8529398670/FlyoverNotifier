@@ -855,6 +855,14 @@
                           </select>
                           <div id="maps-urgency-help" class="form-text"></div>
                         </div>
+                        <div id="maps-sound-field" hidden>
+                          <label for="maps-sound" class="form-label mt-2" data-i18n="ways.sound_label"></label>
+                          <div class="input-group">
+                            <select id="maps-sound" class="form-select" aria-describedby="maps-sound-help"></select>
+                            <button id="maps-sound-test" class="btn btn-outline-secondary" type="button" data-i18n="ways.sound_test"></button>
+                          </div>
+                          <div id="maps-sound-help" class="form-text"></div>
+                        </div>
                         <p id="maps-silent" class="alert alert-warning py-2 mb-0 mt-2" role="status" data-i18n="ways.silent" hidden></p>
                       </div>
                       <div>
@@ -976,6 +984,14 @@
                               <option value="emergency" data-i18n="ways.urgency_emergency"></option>
                             </select>
                             <div id="zone-urgency-help" class="form-text"></div>
+                          </div>
+                          <div id="zone-sound-field" hidden>
+                            <label for="zone-sound" class="form-label mt-2" data-i18n="ways.sound_label"></label>
+                            <div class="input-group">
+                              <select id="zone-sound" class="form-select" aria-describedby="zone-sound-help"></select>
+                              <button id="zone-sound-test" class="btn btn-outline-secondary" type="button" data-i18n="ways.sound_test"></button>
+                            </div>
+                            <div id="zone-sound-help" class="form-text"></div>
                           </div>
                           <p id="zone-silent" class="alert alert-warning py-2 mb-0 mt-2" role="status" data-i18n="ways.silent" hidden></p>
                         </div>
@@ -1136,6 +1152,7 @@
                 <span id="pushover-badge" class="badge"></span>
               </div>
               <p id="pushover-status" class="card-text" role="status"></p>
+              <p id="pushover-server-link" class="card-text" hidden><a href="/notifications/server" data-i18n="server_notifications.link"></a></p>
               <form id="pushover-form" class="d-flex flex-column gap-3" data-write hidden>
                 <div>
                   <label for="pushover-key" class="form-label" data-i18n="notifications.pushover_key_label"></label>
@@ -1173,6 +1190,7 @@
                 <span id="ipb-badge" class="badge"></span>
               </div>
               <p id="ipb-status" class="card-text" role="status"></p>
+              <p id="ipb-server-link" class="card-text" hidden><a href="/notifications/server" data-i18n="server_notifications.link"></a></p>
               <form id="ipb-form" data-write hidden>
                 <label for="ipb-key" class="form-label" data-i18n="notifications.ipb_label"></label>
                 <input id="ipb-key" class="form-control" type="password" maxlength="200" autocomplete="off" />
@@ -1219,6 +1237,49 @@
                 <input class="form-check-input" type="radio" name="units" id="units-metric" value="metric" />
                 <label class="form-check-label" for="units-metric" data-i18n="notifications.units_metric"></label>
               </div>
+            </div>
+          </section>
+          <!-- The owner's, for the whole server: js/server_notifications.js. -->
+          <section data-path="/notifications/server" data-server-wide hidden>
+            <h3 class="h4" data-i18n="server_notifications.heading"></h3>
+            <p class="view-description mb-0" data-i18n="server_notifications.description"></p>
+          </section>
+          <section class="card" data-server-wide hidden>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="server_notifications.pushover_heading"></h3>
+              <p class="card-text"><span data-i18n="server_notifications.pushover_description"></span> <a href="https://pushover.net/apps/build" target="_blank" rel="noopener" data-i18n="server_notifications.pushover_link"></a></p>
+              <p id="server-pushover-off" class="text-body-secondary mb-0" data-i18n="server_notifications.pushover_off" hidden></p>
+              <form id="server-pushover-form" class="row g-3">
+                <div class="col-md-6">
+                  <label for="server-pushover-token" class="form-label" data-i18n="server_notifications.token"></label>
+                  <input id="server-pushover-token" class="form-control" type="password" maxlength="200" required autocomplete="off" />
+                  <div id="server-pushover-token-help" class="form-text" data-i18n="server_notifications.pushover_saved" hidden></div>
+                </div>
+                <div class="col-12 d-flex flex-wrap gap-2">
+                  <button type="submit" class="btn btn-primary" data-i18n="notifications.key_save"></button>
+                  <button id="server-pushover-remove" type="button" class="btn btn-outline-danger" data-i18n="notifications.key_remove" hidden></button>
+                </div>
+              </form>
+            </div>
+          </section>
+          <section class="card" data-server-wide hidden>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="server_notifications.ipb_heading"></h3>
+              <p class="card-text" data-i18n="server_notifications.ipb_description"></p>
+              <form id="server-ipb-form" class="row g-3">
+                <div class="col-md-6">
+                  <label for="server-ipb-url" class="form-label" data-i18n="server_notifications.ipb_url"></label>
+                  <input id="server-ipb-url" class="form-control" type="url" maxlength="500" autocomplete="off" />
+                </div>
+                <div class="col-md-6">
+                  <label for="server-ipb-token" class="form-label" data-i18n="server_notifications.token"></label>
+                  <input id="server-ipb-token" class="form-control" type="password" maxlength="512" autocomplete="off" />
+                  <div id="server-ipb-token-help" class="form-text" data-i18n="server_notifications.ipb_token_saved" hidden></div>
+                </div>
+                <div class="col-12">
+                  <button type="submit" class="btn btn-primary" data-i18n="notifications.key_save"></button>
+                </div>
+              </form>
             </div>
           </section>
         </section>
@@ -1364,7 +1425,7 @@
         </section>
 
         <!-- Owner only: the ADS-B services, the server's keys for address search
-             (js/place_providers.js) and the iPB connection; see js/sources.js. -->
+             (js/place_providers.js); see js/sources.js. -->
         <section class="view view-wide" data-view="sources" data-path="/owner/sources" id="sources-panel" hidden>
           <h2 class="view-title" data-i18n="sources.heading"></h2>
           <p class="view-description" data-i18n="sources.description"></p>
@@ -1419,44 +1480,6 @@
                 <div class="d-flex flex-wrap gap-2 pt-3">
                   <button type="submit" class="btn btn-primary" data-i18n="sources.key_save"></button>
                   <button id="server-places-cancel" type="button" class="btn btn-outline-secondary" data-i18n="ui.cancel"></button>
-                </div>
-              </form>
-            </div>
-          </section>
-          <section class="card">
-            <div class="card-body">
-              <h3 class="card-title" data-i18n="sources.pushover_heading"></h3>
-              <p class="card-text"><span data-i18n="sources.pushover_description"></span> <a href="https://pushover.net/apps/build" target="_blank" rel="noopener" data-i18n="sources.pushover_link"></a></p>
-              <p id="sources-pushover-off" class="text-body-secondary mb-0" data-i18n="sources.pushover_off" hidden></p>
-              <form id="sources-pushover-form" class="row g-3">
-                <div class="col-md-6">
-                  <label for="sources-pushover-token" class="form-label" data-i18n="sources.ipb_token"></label>
-                  <input id="sources-pushover-token" class="form-control" type="password" maxlength="200" required autocomplete="off" />
-                  <div id="sources-pushover-token-help" class="form-text" data-i18n="sources.pushover_saved" hidden></div>
-                </div>
-                <div class="col-12 d-flex flex-wrap gap-2">
-                  <button type="submit" class="btn btn-primary" data-i18n="sources.ipb_save"></button>
-                  <button id="sources-pushover-remove" type="button" class="btn btn-outline-danger" data-i18n="sources.key_remove" hidden></button>
-                </div>
-              </form>
-            </div>
-          </section>
-          <section class="card">
-            <div class="card-body">
-              <h3 class="card-title" data-i18n="sources.ipb_heading"></h3>
-              <p class="card-text" data-i18n="sources.ipb_description"></p>
-              <form id="sources-ipb-form" class="row g-3">
-                <div class="col-md-6">
-                  <label for="sources-ipb-url" class="form-label" data-i18n="sources.ipb_url"></label>
-                  <input id="sources-ipb-url" class="form-control" type="url" maxlength="500" autocomplete="off" />
-                </div>
-                <div class="col-md-6">
-                  <label for="sources-ipb-token" class="form-label" data-i18n="sources.ipb_token"></label>
-                  <input id="sources-ipb-token" class="form-control" type="password" maxlength="512" autocomplete="off" />
-                  <div id="sources-ipb-token-help" class="form-text" data-i18n="sources.ipb_token_saved" hidden></div>
-                </div>
-                <div class="col-12">
-                  <button type="submit" class="btn btn-primary" data-i18n="sources.ipb_save"></button>
                 </div>
               </form>
             </div>
@@ -2259,6 +2282,7 @@
   <script src="/js/alerts.js"></script>
   <script src="/js/ways.js"></script>
   <script src="/js/notifications.js"></script>
+  <script src="/js/server_notifications.js"></script>
   <script src="/js/sources.js"></script>
   <script src="/js/source_keys.js"></script>
   <script src="/js/place_providers.js"></script>

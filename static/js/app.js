@@ -341,6 +341,7 @@ const App = {
     About.init( me );
     loading.push( Instances.init( me ) );
     loading.push( Sources.init( me ) );
+    loading.push( ServerNotifications.init( me ) );
     loading.push( PlaceProviders.initOwner( me ) );
     // The owner's control session holds no instance's data: no files, no
     // MCP, no accounts but the owner's (spec INST-8).

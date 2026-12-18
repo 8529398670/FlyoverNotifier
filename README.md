@@ -22,9 +22,10 @@ plain http on your own machine, first set `server.secure_cookies: false` in
 
 The owner signs in to the server itself, not to a place with zones:
 
-1. **Aircraft sources**: add keys, and a Pushover app token or your iPB
-   server if you use them.
-2. **Instances**: open the instance, then **Users**: make an account for
+1. **Aircraft sources**: add keys.
+2. **Notifications**: add a Pushover app token or your iPB server, if you use
+   them. Every instance uses these.
+3. **Instances**: open the instance, then **Users**: make an account for
    yourself and for each person, and send them their login links.
 
 For a real deployment use `docker/run.sh`, with `server.public_url` set to a
@@ -175,11 +176,11 @@ choose in each zone or map which ones it uses:
 - **My devices**: turned on from each device. On an iPhone or iPad, add the site
   to the Home Screen first.
 - **Pushover**: each person adds their user key. Alerts are sent with the
-  server's app token, which the owner sets under **Aircraft sources**, or with
-  the person's own if they add one. If their own stops working, the server's is
+  server's app token, which the owner sets under **For every instance** on the
+  same screen, or with the person's own if they add one. If their own stops working, the server's is
   not used in its place.
-- **iPB**: the owner sets its address and app token under **Aircraft sources**,
-  and each person adds their own iPB user key. The address has to be one this
+- **iPB**: the owner sets its address and app token under **For every
+  instance**, and each person adds their own iPB user key. The address has to be one this
   server can reach.
 
 A zone made before one of these was set up does not use it. **Use for all of
@@ -193,6 +194,11 @@ Each zone or map also has an urgency for Pushover and iPB:
 | Normal | 0 | Like any other notification |
 | High, used at first | 1 | Gets through quiet hours set in Pushover |
 | Emergency | 2 | Repeats every 30 seconds until acknowledged, or the aircraft has passed |
+
+Each one can also have its own Pushover sound, with **Try it** beside it to hear
+it. The list is Pushover's own sounds and any uploaded at pushover.net by the
+account the app token belongs to. Left alone, it is the sound chosen in the
+Pushover app. Quiet alerts have none.
 
 `flyover.pushover_url` in `config/config.yaml` is where Pushover messages go.
 Empty switches Pushover off.

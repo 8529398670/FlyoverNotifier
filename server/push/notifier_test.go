@@ -123,3 +123,13 @@ func TestCheckingAPushoverKey( t *testing.T ) {
 	}
 	if fake.paths[ 0 ] != "/1/users/validate.json" { t.Fatal( fake.paths ) }
 }
+
+func TestASoundIsSentOnlyWhenOneIsChosen( t *testing.T ) {
+	fake , notifier , store , user_id := newPushoverTest( t )
+	message := messageFor( time.Minute , "" )
+	notifier.Deliver( store , user_id , message , Ways{ Pushover: true } )
+	if _ , there := fake.sent[ 0 ][ "sound" ]; there { t.Fatalf( "%v" , fake.sent[ 0 ] ) }
+	message.Sound = "siren"
+	notifier.Deliver( store , user_id , message , Ways{ Pushover: true } )
+	if fake.sent[ 1 ][ "sound" ] != "siren" { t.Fatalf( "%v" , fake.sent[ 1 ] ) }
+}

@@ -3117,7 +3117,7 @@
             "type": "string"
           },
           "push": {
-            "description": "Send to your own devices. This, pushover, ipb, urgency and the quiet hours are for the zones with use_map_alerts.",
+            "description": "Send to your own devices. This, pushover, ipb, urgency, sound and the quiet hours are for the zones with use_map_alerts.",
             "type": "boolean"
           },
           "pushover": {
@@ -3134,6 +3134,14 @@
           "quiet_to": {
             "description": "HH:MM, which may be the next morning.",
             "type": "string"
+          },
+          "sound": {
+            "description": "What Pushover plays: an id from GET /api/notifications/pushover/sounds (notifications_pushover_sounds over MCP), or empty for your usual one. A quiet alert plays nothing. Left out of a change, it stays as it was.",
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "time_zone": {
             "description": "The time zone of the quiet hours and windows, such as America/New_York.",
@@ -3336,7 +3344,7 @@
         "readOnlyHint": false,
         "title": "Change a saved map"
       },
-      "description": "Replaces its name, view and notifications, so send them all. Left out, pushover and urgency stay as they were. Its zones stay.",
+      "description": "Replaces its name, view and notifications, so send them all. Left out, pushover, urgency and sound stay as they were. Its zones stay.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -3374,7 +3382,7 @@
             "type": "string"
           },
           "push": {
-            "description": "Send to your own devices. This, pushover, ipb, urgency and the quiet hours are for the zones with use_map_alerts.",
+            "description": "Send to your own devices. This, pushover, ipb, urgency, sound and the quiet hours are for the zones with use_map_alerts.",
             "type": "boolean"
           },
           "pushover": {
@@ -3391,6 +3399,14 @@
           "quiet_to": {
             "description": "HH:MM, which may be the next morning.",
             "type": "string"
+          },
+          "sound": {
+            "description": "What Pushover plays: an id from GET /api/notifications/pushover/sounds (notifications_pushover_sounds over MCP), or empty for your usual one. A quiet alert plays nothing. Left out of a change, it stays as it was.",
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "time_zone": {
             "description": "The time zone of the quiet hours and windows, such as America/New_York.",
@@ -3575,6 +3591,24 @@
     {
       "adminOnly": false,
       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List the sounds Pushover can play"
+      },
+      "description": "For the sound of a zone or a saved map: the ones uploaded at pushover.net for the app token your alerts are sent with, then Pushover's own.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "notifications_pushover_sounds",
+      "route": "GET /api/notifications/pushover/sounds",
+      "title": "List the sounds Pushover can play"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
         "destructiveHint": true,
         "openWorldHint": false,
         "readOnlyHint": false,
@@ -3709,6 +3743,11 @@
               "pushover",
               "ipb"
             ],
+            "type": "string"
+          },
+          "sound": {
+            "description": "What Pushover plays for it, as in a zone's sound.",
+            "maxLength": 64,
             "type": "string"
           }
         },
@@ -4746,6 +4785,14 @@
             ],
             "type": "string"
           },
+          "sound": {
+            "description": "What Pushover plays: an id from GET /api/notifications/pushover/sounds (notifications_pushover_sounds over MCP), or empty for your usual one. A quiet alert plays nothing. Left out of a change, it stays as it was.",
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "time_zone": {
             "description": "The quiet hours' time zone, such as America/New_York.",
             "type": "string"
@@ -4764,7 +4811,7 @@
             ]
           },
           "use_map_alerts": {
-            "description": "Use the map's push, pushover, ipb, urgency and quiet hours in place of the zone's own.",
+            "description": "Use the map's push, pushover, ipb, urgency, sound and quiet hours in place of the zone's own.",
             "type": "boolean"
           }
         },
@@ -4875,7 +4922,7 @@
         "readOnlyHint": false,
         "title": "Change a zone"
       },
-      "description": "Replaces every setting of the zone, so send them all. Left out, pushover, urgency and map_id stay as they were.",
+      "description": "Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound and map_id stay as they were.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -5008,6 +5055,14 @@
             ],
             "type": "string"
           },
+          "sound": {
+            "description": "What Pushover plays: an id from GET /api/notifications/pushover/sounds (notifications_pushover_sounds over MCP), or empty for your usual one. A quiet alert plays nothing. Left out of a change, it stays as it was.",
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "time_zone": {
             "description": "The quiet hours' time zone, such as America/New_York.",
             "type": "string"
@@ -5026,7 +5081,7 @@
             ]
           },
           "use_map_alerts": {
-            "description": "Use the map's push, pushover, ipb, urgency and quiet hours in place of the zone's own.",
+            "description": "Use the map's push, pushover, ipb, urgency, sound and quiet hours in place of the zone's own.",
             "type": "boolean"
           },
           "zone_id": {

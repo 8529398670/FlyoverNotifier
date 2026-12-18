@@ -28,6 +28,7 @@ type Keep struct {
 	Map      bool
 	Pushover bool
 	Urgency  bool
+	Sound    bool
 }
 
 // The ways an alert can be sent, as a zone or a map switches them.

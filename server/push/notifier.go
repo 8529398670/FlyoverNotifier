@@ -55,6 +55,8 @@ type Message struct {
 	Until time.Time
 	// Urgency is for Pushover and iPB: see models.UrgencyOr.
 	Urgency string
+	// Sound is for Pushover alone. Empty is the person's usual one.
+	Sound string
 }
 
 // Ways is which of them to use.
@@ -154,7 +156,7 @@ func ( notifier *Notifier ) Deliver( store *db.Store , user_id uint64 , message 
 		token , key , pushover_err := notifier.pushoverFor( store , user_id )
 		err = errors.Join( err , pushover_err )
 		if address := notifier.pushoverAddress( "/1/messages.json" ); address != "" && token != "" && key != "" {
-			run( ChannelPushover , notifier.pushoverWait , func() ( string , bool ) { return notifier.sendMessage( address , token , key , message , pushoverPasses ) } )
+			run( ChannelPushover , notifier.pushoverWait , func() ( string , bool ) { return notifier.sendMessage( address , token , key , message , message.Sound , pushoverPasses ) } )
 		}
 	}
 	if ways.IPB {
@@ -167,7 +169,7 @@ func ( notifier *Notifier ) Deliver( store *db.Store , user_id uint64 , message 
 			err = errors.Join( err , key_err )
 			if key != "" {
 				run( ChannelIPB , retryFirst , func() ( string , bool ) {
-					return notifier.sendMessage( strings.TrimRight( address , "/" ) + "/api/v1/messages" , token , key , message , passing )
+					return notifier.sendMessage( strings.TrimRight( address , "/" ) + "/api/v1/messages" , token , key , message , "" , passing )
 				} )
 			}
 		}
@@ -236,9 +238,10 @@ func sendPush( store *db.Store , sender *Sender , subscription *models.PushSubsc
 var priorities = map[ string ]int{ models.UrgencyQuiet: -1 , models.UrgencyNormal: 0 , models.UrgencyHigh: 1 , models.UrgencyEmergency: emergencyPriority }
 
 // sendMessage posts to Pushover, or to the owner's iPB server, which takes
-// Pushover's field names. endpoint is the whole address. passes says which
+// Pushover's field names. endpoint is the whole address. sound is Pushover's
+// name for one, empty to leave it out. passes says which
 // statuses are worth trying again after.
-func ( notifier *Notifier ) sendMessage( endpoint string , token string , key string , message Message , passes func( status int ) bool ) ( reason string , again bool ) {
+func ( notifier *Notifier ) sendMessage( endpoint string , token string , key string , message Message , sound string , passes func( status int ) bool ) ( reason string , again bool ) {
 	left := int( max( time.Until( message.Until ) , ttlMin ).Seconds() )
 	fields := map[string]any{
 		"token":    token,
@@ -254,6 +257,7 @@ func ( notifier *Notifier ) sendMessage( endpoint string , token string , key st
 		fields[ "expire" ] = min( max( left , emergencyEvery ) , emergencyMost )
 	}
 	if base := strings.TrimRight( notifier.settings.Get().URL , "/" ); base != "" { fields[ "url" ] = base + message.Path }
+	if sound != "" { fields[ "sound" ] = sound }
 	status , errs , err := notifier.ask( endpoint , fields )
 	if err != nil {
 		reason , again = Cause( err ) , true

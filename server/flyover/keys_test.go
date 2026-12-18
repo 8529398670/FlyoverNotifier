@@ -77,7 +77,7 @@ func TestAMapsNotificationsAreItsZones( t *testing.T ) {
 	defer release()
 	user , err := models.CreateUser( store , "Alice" , models.RoleUser )
 	if err != nil { t.Fatal( err ) }
-	settings := models.MapSettings{ Name: "Boston" , Center: home , Zoom: 9 , Alerts: true , IPB: true , Pushover: true , Urgency: models.UrgencyEmergency }
+	settings := models.MapSettings{ Name: "Boston" , Center: home , Zoom: 9 , Alerts: true , IPB: true , Pushover: true , Urgency: models.UrgencyEmergency , Sound: "siren" }
 	saved , err := models.CreateMap( store , user.ID , settings , nil )
 	if err != nil { t.Fatal( err ) }
 	zone := models.ZoneSettings{ Name: "Shared" , Shape: models.ShapeCircle , Center: home , RadiusM: 1000 , Mode: models.ModeOverhead , Sensitivity: 3 , LeadMinutes: 3 , Enabled: true , Push: true , MapID: saved.ID , UseMapAlerts: true }
@@ -97,6 +97,7 @@ func TestAMapsNotificationsAreItsZones( t *testing.T ) {
 	if len( sent ) != 2 { t.Fatalf( "%v" , sent ) }
 	if sent[ "Shared" ].Push || sent[ "Shared" ].IPB == false { t.Fatal( "the map's choice was not used" ) }
 	if sent[ "Shared" ].Pushover == false || sent[ "Shared" ].Urgency != models.UrgencyEmergency { t.Fatal( "the map's Pushover choice was not used" ) }
+	if sent[ "Shared" ].Sound != "siren" || sent[ "Own" ].Sound != "" { t.Fatal( "the map's sound is for the zones that use its notifications" ) }
 	if sent[ "Own" ].Pushover || sent[ "Own" ].Urgency != "" { t.Fatal( "the zone did not keep its own Pushover choice" ) }
 	if sent[ "Own" ].Push == false || sent[ "Own" ].IPB { t.Fatal( "the zone's own choice was not used" ) }
 
