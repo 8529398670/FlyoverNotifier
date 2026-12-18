@@ -252,6 +252,7 @@ const Places = {
     // is let go. Not under a form that is open: that is for the map it is on.
     const row = Maps.current();
     if ( row && Maps.editing === null && !Zones.draft && !Maps.covers( row , place.center ) ) Maps.choose( "" );
+    Zones.placed( place.center , this.last.name );
     const view = place.view;
     FlyoverMap.map.fitBounds( [ [ view.south , view.west ] , [ view.north , view.east ] ] , { maxZoom: 14 } );
   },

@@ -44,6 +44,8 @@ type MapSettings struct {
 	// and mean what they do in ZoneSettings. TimeZone is the windows' too.
 	Push      bool   `json:"push"`
 	IPB       bool   `json:"ipb"`
+	Pushover  bool   `json:"pushover,omitempty"`
+	Urgency   string `json:"urgency,omitempty"`
 	QuietFrom string `json:"quiet_from"`
 	QuietTo   string `json:"quiet_to"`
 	TimeZone  string `json:"time_zone"`
@@ -87,7 +89,7 @@ func ( zone *Zone ) Under( in *SavedMap , now time.Time ) ( result *Zone ) {
 	started := in.Started( now )
 	if in.Alerts == false && started == false { result.Enabled = false }
 	if zone.UseMapAlerts {
-		result.Push , result.IPB = in.Push , in.IPB
+		result.Push , result.IPB , result.Pushover , result.Urgency = in.Push , in.IPB , in.Pushover , in.Urgency
 		result.QuietFrom , result.QuietTo , result.TimeZone = in.QuietFrom , in.QuietTo , in.TimeZone
 	}
 	if started { result.QuietFrom , result.QuietTo = "" , "" }
@@ -173,11 +175,14 @@ func CreateMap( store *db.Store , user_id uint64 , settings MapSettings , zone_i
 	return
 }
 
-// UpdateMap replaces the settings of one of the person's own maps.
-func UpdateMap( store *db.Store , user_id uint64 , map_id string , settings MapSettings ) ( updated *SavedMap , err error ) {
+// UpdateMap replaces the settings of one of the person's own maps. What keep
+// names stays as it was.
+func UpdateMap( store *db.Store , user_id uint64 , map_id string , settings MapSettings , keep Keep ) ( updated *SavedMap , err error ) {
 	err = store.Write( func( tx *db.Tx ) ( tx_err error ) {
 		found , tx_err := getMapTx( tx , user_id , map_id )
 		if tx_err != nil { return }
+		if keep.Pushover { settings.Pushover = found.Pushover }
+		if keep.Urgency { settings.Urgency = found.Urgency }
 		found.MapSettings = settings
 		updated = found
 		tx_err = tx.Put( db.BucketMaps , []byte( map_id ) , found )

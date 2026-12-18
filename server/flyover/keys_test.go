@@ -77,7 +77,7 @@ func TestAMapsNotificationsAreItsZones( t *testing.T ) {
 	defer release()
 	user , err := models.CreateUser( store , "Alice" , models.RoleUser )
 	if err != nil { t.Fatal( err ) }
-	settings := models.MapSettings{ Name: "Boston" , Center: home , Zoom: 9 , Alerts: true , IPB: true }
+	settings := models.MapSettings{ Name: "Boston" , Center: home , Zoom: 9 , Alerts: true , IPB: true , Pushover: true , Urgency: models.UrgencyEmergency }
 	saved , err := models.CreateMap( store , user.ID , settings , nil )
 	if err != nil { t.Fatal( err ) }
 	zone := models.ZoneSettings{ Name: "Shared" , Shape: models.ShapeCircle , Center: home , RadiusM: 1000 , Mode: models.ModeOverhead , Sensitivity: 3 , LeadMinutes: 3 , Enabled: true , Push: true , MapID: saved.ID , UseMapAlerts: true }
@@ -96,10 +96,12 @@ func TestAMapsNotificationsAreItsZones( t *testing.T ) {
 	if _ , err = engine.lookAt( instance.IID , store , coming , now ); err != nil { t.Fatal( err ) }
 	if len( sent ) != 2 { t.Fatalf( "%v" , sent ) }
 	if sent[ "Shared" ].Push || sent[ "Shared" ].IPB == false { t.Fatal( "the map's choice was not used" ) }
+	if sent[ "Shared" ].Pushover == false || sent[ "Shared" ].Urgency != models.UrgencyEmergency { t.Fatal( "the map's Pushover choice was not used" ) }
+	if sent[ "Own" ].Pushover || sent[ "Own" ].Urgency != "" { t.Fatal( "the zone did not keep its own Pushover choice" ) }
 	if sent[ "Own" ].Push == false || sent[ "Own" ].IPB { t.Fatal( "the zone's own choice was not used" ) }
 
 	settings.Alerts = false
-	if _ , err = models.UpdateMap( store , user.ID , saved.ID , settings ); err != nil { t.Fatal( err ) }
+	if _ , err = models.UpdateMap( store , user.ID , saved.ID , settings , models.Keep{} ); err != nil { t.Fatal( err ) }
 	if askers , _ := engine.lookAt( instance.IID , store , coming , now ); len( askers ) != 0 { t.Fatalf( "%v" , askers ) }
 	engine.views.Look( instance.IID , user.ID , "" , []adsb.Area{ { Lat: 48 , Lon: 2 , RadiusNm: 50 } } )
 	if askers , _ := engine.lookAt( instance.IID , store , coming , now ); len( askers ) != 1 || len( askers[ 0 ].Views ) != 1 { t.Fatalf( "an open map is not asked for: %v" , askers ) }

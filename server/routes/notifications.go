@@ -1,6 +1,7 @@
 package routes
 
 import (
+	strings "strings"
 	time "time"
 
 	fiber "github.com/gofiber/fiber/v3"
@@ -13,11 +14,17 @@ import (
 	security "flyovernotifier/server/security"
 )
 
-// How alerts reach a person: their own devices (Web Push), their iPB key, and
-// the units the text is in.
+// How alerts reach a person: their own devices (Web Push), Pushover, iPB,
+// and the units the text is in.
 
 // testFor is how long a test message is worth delivering.
 const testFor = 12 * time.Second
+
+// pushoverCode is whether text could be a Pushover key or token, or is empty.
+func pushoverCode( text string ) ( ok bool ) {
+	ok = strings.IndexFunc( text , func( each rune ) bool { return ( each < '0' || each > '9' ) && ( each < 'a' || each > 'z' ) && ( each < 'A' || each > 'Z' ) } ) == -1
+	return
+}
 
 // deviceRow leaves out the endpoint: it is a credential for reaching that
 // device, so it never goes back to a page.
@@ -35,11 +42,16 @@ type notificationsReply struct {
 	// IPBReady is the owner having connected an iPB server.
 	IPBReady  bool `json:"ipb_ready" jsonschema_description:"The owner has connected an iPB server."`
 	IPBKeySet bool `json:"ipb_key_set" jsonschema_description:"You have saved your iPB user key. It is never shown again."`
+	PushoverOn          bool `json:"pushover_on" jsonschema_description:"False when Pushover is switched off on this server."`
+	PushoverServerToken bool `json:"pushover_server_token" jsonschema_description:"The owner has set an app token, so your user key is all you need."`
+	PushoverKeySet      bool `json:"pushover_key_set" jsonschema_description:"You have saved your Pushover user key. It is never shown again."`
+	PushoverTokenSet    bool `json:"pushover_token_set" jsonschema_description:"You have saved an app token of your own, which is used in place of the server's."`
+	PushoverReady       bool `json:"pushover_ready" jsonschema_description:"Alerts can be sent to you through Pushover."`
 }
 
 // @route("GET /api/notifications", summary="How alerts reach you",
 //     tag="Notifications",
-//     description="Your devices, your units, and whether iPB is set up.",
+//     description="Your devices, your units, and whether Pushover and iPB are set up.",
 //     mcp="notifications_get", read_only=True,
 // )
 func ( handlers *Handlers ) getNotifications( c fiber.Ctx , in *apidoc.None ) ( reply *notificationsReply , err error ) {
@@ -51,6 +63,11 @@ func ( handlers *Handlers ) getNotifications( c fiber.Ctx , in *apidoc.None ) ( 
 	address , _ , err := models.GetIPB( handlers.Instances.Control() )
 	if err != nil { return }
 	reply = &notificationsReply{ Devices: []deviceRow{} , Units: prefs.Units , IPBReady: address != "" , IPBKeySet: prefs.IPBKey != "" }
+	server_token , err := models.GetPushoverToken( handlers.Instances.Control() )
+	if err != nil { return }
+	reply.PushoverOn , reply.PushoverServerToken = handlers.cfg().Flyover.PushoverURL != "" , server_token != ""
+	reply.PushoverKeySet , reply.PushoverTokenSet = prefs.PushoverKey != "" , prefs.PushoverToken != ""
+	reply.PushoverReady = reply.PushoverOn && reply.PushoverKeySet && ( reply.PushoverServerToken || reply.PushoverTokenSet )
 	for _ , subscription := range subscriptions {
 		reply.Devices = append( reply.Devices , deviceRow{ ID: subscription.ID , UserAgent: subscription.UserAgent , CreatedAt: subscription.CreatedAt } )
 	}
@@ -91,8 +108,101 @@ func ( handlers *Handlers ) setIPBKey( c fiber.Ctx , in *ipbKeyRequest ) ( reply
 	return
 }
 
+type pushoverRequest struct {
+	Key   *string `json:"key,omitempty" jsonschema:"maxLength=200" jsonschema_description:"Your user key or a group key, from pushover.net. Empty removes it; left out, the saved one stays." error:"that is not a Pushover user key"`
+	Token *string `json:"token,omitempty" jsonschema:"maxLength=200" jsonschema_description:"An app token of your own, to use in place of the server's. Empty removes it; left out, the saved one stays." error:"that is not a Pushover app token"`
+}
+
+type pushoverReply struct {
+	Ok      bool `json:"ok"`
+	Checked bool `json:"checked" jsonschema_description:"Pushover confirmed the key and token. False when it could not be asked, or there was nothing to ask about."`
+}
+
+// setPushover asks Pushover about the two before saving them, so a mistyped
+// key is found now and not when an aircraft is coming.
+//
+// @route("POST /api/notifications/pushover", summary="Set up Pushover",
+//     tag="Notifications",
+//     description="Where Pushover sends your alerts. What you send is checked with Pushover first, stored encrypted and never shown again.",
+//     mcp="notifications_set_pushover",
+// )
+func ( handlers *Handlers ) setPushover( c fiber.Ctx , in *pushoverRequest ) ( reply *pushoverReply , err error ) {
+	store , user_id := handlers.store( c ) , security.UserFrom( c ).ID
+	prefs , err := models.GetFlyoverPrefs( store , user_id )
+	if err != nil { return }
+	key , token , err := prefs.OpenPushover( store )
+	if err != nil { return }
+	if in.Key != nil { key = strings.TrimSpace( *in.Key ) }
+	if in.Token != nil { token = strings.TrimSpace( *in.Token ) }
+	if pushoverCode( key ) == false {
+		err = refuse( fiber.StatusBadRequest , "that is not a Pushover user key" )
+		return
+	}
+	if pushoverCode( token ) == false {
+		err = refuse( fiber.StatusBadRequest , "that is not a Pushover app token" )
+		return
+	}
+	checked := false
+	if setting := ( in.Key != nil && key != "" ) || ( in.Token != nil && token != "" ); setting {
+		if handlers.cfg().Flyover.PushoverURL == "" {
+			err = refuse( fiber.StatusBadRequest , "Pushover is switched off on this server" )
+			return
+		}
+		with := token
+		if with == "" {
+			if with , err = models.GetPushoverToken( handlers.Instances.Control() ); err != nil { return }
+		}
+		if with == "" {
+			err = refuse( fiber.StatusBadRequest , "this server has no Pushover app token yet, so add one of your own" )
+			return
+		}
+		if key == "" {
+			err = refuse( fiber.StatusBadRequest , "add your Pushover user key too" )
+			return
+		}
+		refusal := ""
+		if refusal , checked = handlers.Notifier.CheckPushover( with , key ); refusal != "" {
+			err = refuse( fiber.StatusBadRequest , "Pushover said: " + refusal )
+			return
+		}
+	}
+	if err = models.SetPushover( store , user_id , key , token ); err != nil { return }
+	handlers.audit( c , logs.KindAdmin , "pushover set" , fiber.Map{ "key": key != "" , "own_token": token != "" } )
+	reply = &pushoverReply{ Ok: true , Checked: checked }
+	return
+}
+
+type everywhereRequest struct {
+	Channel string   `json:"channel" jsonschema:"enum=push,enum=pushover,enum=ipb"`
+	On      bool     `json:"on"`
+	ZoneIDs []string `json:"zone_ids,omitempty" jsonschema:"maxItems=100" jsonschema_description:"Only these zones. With map_ids left out too, all your zones and maps."`
+	MapIDs  []string `json:"map_ids,omitempty" jsonschema:"maxItems=50" jsonschema_description:"Only these maps."`
+}
+
+type everywhereReply struct {
+	ZoneIDs []string `json:"zone_ids" jsonschema_description:"The zones this changed."`
+	MapIDs  []string `json:"map_ids" jsonschema_description:"The maps this changed."`
+}
+
+// @route("POST /api/notifications/use-everywhere", summary="Switch a way to send on or off for all your zones",
+//     tag="Notifications",
+//     description="For every zone and saved map you have, or only those named. Says which ones it changed, so that sending those back with the opposite undoes it.",
+//     mcp="notifications_use_everywhere",
+// )
+func ( handlers *Handlers ) useEverywhere( c fiber.Ctx , in *everywhereRequest ) ( reply *everywhereReply , err error ) {
+	zones , maps , err := models.SetWayEverywhere( handlers.store( c ) , security.UserFrom( c ).ID , in.Channel , in.On , in.ZoneIDs , in.MapIDs )
+	if err != nil { return }
+	handlers.zonesChanged( c )
+	reply = &everywhereReply{ ZoneIDs: zones , MapIDs: maps }
+	return
+}
+
+type testRequest struct {
+	Channel string `json:"channel,omitempty" jsonschema:"enum=push,enum=pushover,enum=ipb" jsonschema_description:"Try only this one. Left out, all of them."`
+}
+
 type testReply struct {
-	Outcomes []push.Outcome `json:"outcomes" jsonschema_description:"One for each device and iPB. Empty when there is nothing to send to."`
+	Outcomes []push.Outcome `json:"outcomes" jsonschema_description:"One for each device, Pushover and iPB. Empty when there is nothing to send to."`
 }
 
 // testNotifications waits for the answers, which is what makes a refusal
@@ -100,17 +210,21 @@ type testReply struct {
 //
 // @route("POST /api/notifications/test", summary="Send yourself a test",
 //     tag="Notifications",
-//     description="Sends to every device you added and to iPB, and says how each one went.",
+//     description="Sends to every device you added, to Pushover and to iPB, or only the one named, and says how each one went.",
 //     mcp="notifications_test",
 // )
-func ( handlers *Handlers ) testNotifications( c fiber.Ctx , in *apidoc.None ) ( reply *testReply , err error ) {
+func ( handlers *Handlers ) testNotifications( c fiber.Ctx , in *testRequest ) ( reply *testReply , err error ) {
+	wants := func( channel string ) ( result bool ) {
+		result = in.Channel == "" || in.Channel == channel
+		return
+	}
 	outcomes , err := handlers.Notifier.Deliver( handlers.store( c ) , security.UserFrom( c ).ID , push.Message{
 		Title: handlers.Language.Get( "alerts.test_title" ),
 		Body:  handlers.Language.Get( "alerts.test_body" ),
 		Path:  "/notifications",
 		Tag:   "test",
 		Until: time.Now().Add( testFor ),
-	} , true , true )
+	} , push.Ways{ Push: wants( push.ChannelPush ) , Pushover: wants( push.ChannelPushover ) , IPB: wants( push.ChannelIPB ) } )
 	if err != nil { return }
 	reply = &testReply{ Outcomes: outcomes }
 	return

@@ -729,13 +729,22 @@
                     <button id="shared-map-import" type="button" class="btn btn-sm btn-primary" data-write><i class="bi bi-download me-1" aria-hidden="true"></i><span data-i18n="shared_map.import_button"></span></button>
                     <button id="shared-map-close" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="shared_map.close_button"></button>
                   </div>
-                  <div class="d-flex flex-wrap align-items-center gap-2" data-own>
+                  <div class="d-flex align-items-center gap-2">
                     <label for="maps-select" class="visually-hidden" data-i18n="maps.select_label"></label>
-                    <select id="maps-select" class="form-select form-select-sm map-select me-auto"></select>
-                    <button id="maps-share" type="button" class="btn btn-sm btn-outline-secondary" aria-expanded="false" aria-controls="maps-share-box" data-write hidden><i class="bi bi-share me-1" aria-hidden="true"></i><span id="maps-share-label"></span></button>
-                    <button id="maps-edit" type="button" class="btn btn-sm btn-outline-secondary" data-write hidden><i class="bi bi-pencil me-1" aria-hidden="true"></i><span data-i18n="maps.edit_button"></span></button>
-                    <button id="maps-delete" type="button" class="btn btn-sm btn-outline-danger" data-write hidden><i class="bi bi-trash me-1" aria-hidden="true"></i><span data-i18n="maps.delete_button"></span></button>
-                    <button id="maps-new" type="button" class="btn btn-sm btn-primary" data-write><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><span data-i18n="maps.new_button"></span></button>
+                    <select id="maps-select" class="form-select map-select" data-own></select>
+                    <div class="dropdown ms-auto">
+                      <button type="button" class="btn btn-outline-secondary row-menu-toggle" data-bs-toggle="dropdown" aria-expanded="false" data-i18n-attr="aria-label:map.more_button,title:map.more_button"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                      <div class="dropdown-menu dropdown-menu-end">
+                        <div data-own data-write>
+                          <button id="maps-new" type="button" class="dropdown-item"><i class="bi bi-plus-lg me-2" aria-hidden="true"></i><span data-i18n="maps.new_button"></span></button>
+                          <button id="maps-edit" type="button" class="dropdown-item" hidden><i class="bi bi-pencil me-2" aria-hidden="true"></i><span data-i18n="maps.edit_button"></span></button>
+                          <button id="maps-share" type="button" class="dropdown-item" aria-expanded="false" aria-controls="maps-share-box" hidden><i class="bi bi-share me-2" aria-hidden="true"></i><span id="maps-share-label"></span></button>
+                          <button id="maps-delete" type="button" class="dropdown-item text-danger" hidden><i class="bi bi-trash me-2" aria-hidden="true"></i><span data-i18n="maps.delete_button"></span></button>
+                          <hr class="dropdown-divider" />
+                        </div>
+                        <button id="map-paths" type="button" class="dropdown-item" aria-pressed="true"><i id="map-paths-mark" class="bi bi-check-square me-2" aria-hidden="true"></i><span data-i18n="map.paths_button"></span></button>
+                      </div>
+                    </div>
                   </div>
                   <!-- Whether the chosen map is being watched, and Go: js/maps.js. -->
                   <div id="maps-watch" class="alert d-flex flex-wrap align-items-center gap-2 py-2 mb-0" data-own hidden>
@@ -756,23 +765,16 @@
                     <button id="maps-share-start" type="button" class="btn btn-sm btn-primary" data-i18n="maps.share_start"></button>
                     <button id="maps-share-stop" type="button" class="btn btn-sm btn-outline-danger" data-i18n="maps.share_stop"></button>
                   </div>
-                  <div class="d-flex flex-wrap align-items-center gap-2">
-                    <span id="map-status" class="small text-body-secondary me-auto" role="status"></span>
-                    <button id="map-paths" type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="true"><i class="bi bi-bezier2 me-1" aria-hidden="true"></i><span data-i18n="map.paths_button"></span></button>
-                    <button id="map-fit" type="button" class="btn btn-sm btn-outline-secondary" data-own><i class="bi bi-bounding-box me-1" aria-hidden="true"></i><span data-i18n="map.fit_button"></span></button>
-                    <button id="follow-start" type="button" class="btn btn-sm btn-outline-primary" data-own data-write><i class="bi bi-crosshair me-1" aria-hidden="true"></i><span data-i18n="map.follow_start"></span></button>
-                    <button id="follow-stop" type="button" class="btn btn-sm btn-primary" data-write hidden><i class="bi bi-crosshair me-1" aria-hidden="true"></i><span data-i18n="map.follow_stop"></span></button>
-                  </div>
-                  <p id="zone-draw-hint" class="alert alert-info py-2 mb-0" role="status" hidden></p>
                   <p id="map-google-failed" class="alert alert-warning py-2 mb-0" role="status" hidden><span data-i18n="map.google_failed"></span> <a href="/address-search" data-i18n="nav.place_providers"></a></p>
-                  <div id="flyover-map" class="flyover-map" role="application" data-i18n-attr="aria-label:map.heading"></div>
-                  <details>
-                    <summary data-i18n="map.key_heading"></summary>
-                    <p class="small text-body-secondary mt-2 mb-2" data-i18n="map.key_colors"></p>
-                    <p class="small text-body-secondary mb-2" data-i18n="map.key_paths"></p>
-                    <ul id="aircraft-key" class="aircraft-key list-unstyled small mb-0"></ul>
-                  </details>
-                  <p id="map-credits" class="small text-body-secondary mb-0"></p>
+                  <div id="map-frame" class="map-frame">
+                    <div id="flyover-map" class="flyover-map" role="application" data-i18n-attr="aria-label:map.heading"></div>
+                    <div class="map-tools">
+                      <button id="map-fit" type="button" class="btn map-tool" data-own data-i18n-attr="aria-label:map.fit_button,title:map.fit_button"><i class="bi bi-bounding-box" aria-hidden="true"></i></button>
+                      <button id="follow-start" type="button" class="btn map-tool" data-own data-write data-i18n-attr="aria-label:map.follow_start,title:map.follow_start"><i class="bi bi-crosshair" aria-hidden="true"></i></button>
+                      <button id="follow-stop" type="button" class="btn map-tool is-on" data-write hidden data-i18n-attr="aria-label:map.follow_stop,title:map.follow_stop"><i class="bi bi-crosshair" aria-hidden="true"></i></button>
+                    </div>
+                  </div>
+                  <p id="map-status" class="small text-body-secondary mb-0" role="status"></p>
                 </div>
               </section>
             </div>
@@ -820,16 +822,40 @@
                       </div>
                     </div>
                     <div id="maps-ways" class="d-flex flex-column gap-3">
-                      <div>
-                        <div class="form-check form-switch">
-                          <input id="maps-push" class="form-check-input" type="checkbox" role="switch" />
-                          <label for="maps-push" class="form-check-label" data-i18n="zones.push_label"></label>
+                      <div class="d-flex flex-column gap-1">
+                        <p class="fw-semibold mb-1" data-i18n="ways.heading"></p>
+                        <div id="maps-push-row" class="d-flex align-items-center gap-2">
+                          <div class="form-check form-switch me-auto mb-0">
+                            <input id="maps-push" class="form-check-input" type="checkbox" role="switch" />
+                            <label for="maps-push" class="form-check-label" data-i18n="ways.push"></label>
+                          </div>
+                          <a id="maps-push-setup" class="small" href="/notifications/devices" data-i18n="ways.set_up" hidden></a>
                         </div>
-                        <div class="form-check form-switch">
-                          <input id="maps-ipb" class="form-check-input" type="checkbox" role="switch" />
-                          <label for="maps-ipb" class="form-check-label" data-i18n="zones.ipb_label"></label>
+                        <div id="maps-pushover-row" class="d-flex align-items-center gap-2">
+                          <div class="form-check form-switch me-auto mb-0">
+                            <input id="maps-pushover" class="form-check-input" type="checkbox" role="switch" />
+                            <label for="maps-pushover" class="form-check-label" data-i18n="ways.pushover"></label>
+                          </div>
+                          <a id="maps-pushover-setup" class="small" href="/notifications/pushover" data-i18n="ways.set_up" hidden></a>
                         </div>
-                        <p class="form-text mb-0"><a href="/notifications" data-i18n="zones.channels_help"></a></p>
+                        <div id="maps-ipb-row" class="d-flex align-items-center gap-2">
+                          <div class="form-check form-switch me-auto mb-0">
+                            <input id="maps-ipb" class="form-check-input" type="checkbox" role="switch" />
+                            <label for="maps-ipb" class="form-check-label" data-i18n="ways.ipb"></label>
+                          </div>
+                          <a id="maps-ipb-setup" class="small" href="/notifications/ipb" data-i18n="ways.set_up" hidden></a>
+                        </div>
+                        <div id="maps-urgency-field">
+                          <label for="maps-urgency" class="form-label mt-2" data-i18n="ways.urgency_label"></label>
+                          <select id="maps-urgency" class="form-select" aria-describedby="maps-urgency-help">
+                            <option value="quiet" data-i18n="ways.urgency_quiet"></option>
+                            <option value="normal" data-i18n="ways.urgency_normal"></option>
+                            <option value="high" data-i18n="ways.urgency_high"></option>
+                            <option value="emergency" data-i18n="ways.urgency_emergency"></option>
+                          </select>
+                          <div id="maps-urgency-help" class="form-text"></div>
+                        </div>
+                        <p id="maps-silent" class="alert alert-warning py-2 mb-0 mt-2" role="status" data-i18n="ways.silent" hidden></p>
                       </div>
                       <div>
                         <div class="form-check form-switch">
@@ -859,95 +885,148 @@
 
               <section class="card" id="zone-form-card" hidden>
                 <div class="card-body">
-                  <h3 class="card-title" id="zone-form-title"></h3>
-                  <form id="zone-form" class="d-flex flex-column gap-3">
-                    <div>
-                      <label for="zone-name" class="form-label" data-i18n="zones.name_label"></label>
-                      <input id="zone-name" class="form-control" type="text" maxlength="80" required autocomplete="off" />
-                    </div>
-                    <div id="zone-radius-field">
-                      <label for="zone-radius" class="form-label" id="zone-radius-label"></label>
-                      <input id="zone-radius" class="form-control" type="number" min="0.05" max="80" step="any" inputmode="decimal" />
-                    </div>
-                    <fieldset>
-                      <legend class="form-label fs-6" data-i18n="zones.mode_label"></legend>
-                      <div class="form-check">
-                        <input class="form-check-input" type="radio" name="zone-mode" id="zone-mode-hearing" value="hearing" />
-                        <label class="form-check-label" for="zone-mode-hearing"><span data-i18n="zones.mode_hearing"></span><span class="form-text d-block mt-0" data-i18n="zones.mode_hearing_help"></span></label>
+                  <div class="d-flex align-items-baseline justify-content-between gap-2">
+                    <h3 class="card-title" id="zone-form-title"></h3>
+                    <span id="zone-step-count" class="small text-body-secondary text-nowrap" role="status"></span>
+                  </div>
+                  <form id="zone-form" class="d-flex flex-column gap-3" novalidate>
+                    <fieldset id="zone-step-1" class="d-flex flex-column gap-3">
+                      <legend class="fs-6 fw-semibold mb-0" data-i18n="zones.step_where"></legend>
+                      <p id="zone-draw-hint" class="mb-0" role="status"></p>
+                      <div id="zone-place-buttons" class="d-flex flex-wrap gap-2">
+                        <button id="zone-use-location" type="button" class="btn btn-sm btn-outline-primary"><i class="bi bi-crosshair me-1" aria-hidden="true"></i><span data-i18n="zones.use_location"></span></button>
+                        <button id="zone-find-address" type="button" class="btn btn-sm btn-outline-primary"><i class="bi bi-search me-1" aria-hidden="true"></i><span data-i18n="zones.find_address"></span></button>
                       </div>
-                      <div class="form-check">
-                        <input class="form-check-input" type="radio" name="zone-mode" id="zone-mode-overhead" value="overhead" />
-                        <label class="form-check-label" for="zone-mode-overhead"><span data-i18n="zones.mode_overhead"></span><span class="form-text d-block mt-0" data-i18n="zones.mode_overhead_help"></span></label>
+                      <div id="zone-radius-field">
+                        <label for="zone-radius" class="form-label" id="zone-radius-label"></label>
+                        <div class="d-flex align-items-center gap-3">
+                          <input id="zone-size" class="form-range" type="range" min="0" max="100" step="1" data-i18n-attr="aria-label:zones.size_label" />
+                          <input id="zone-radius" class="form-control zone-radius" type="number" min="0.03" max="80" step="any" required inputmode="decimal" />
+                        </div>
                       </div>
-                      <div class="form-check">
-                        <input class="form-check-input" type="radio" name="zone-mode" id="zone-mode-military" value="military" />
-                        <label class="form-check-label" for="zone-mode-military"><span data-i18n="zones.mode_military"></span><span class="form-text d-block mt-0" data-i18n="zones.mode_military_help"></span></label>
+                      <div id="zone-shapes" class="d-flex flex-wrap column-gap-3">
+                        <button id="zone-shape-circle" type="button" class="btn btn-link btn-sm p-0" data-i18n="zones.shape_circle"></button>
+                        <button id="zone-shape-polygon" type="button" class="btn btn-link btn-sm p-0" data-i18n="zones.shape_polygon"></button>
+                        <button id="zone-shape-follow" type="button" class="btn btn-link btn-sm p-0" data-i18n="zones.shape_follow"></button>
                       </div>
                     </fieldset>
-                    <div id="zone-sensitivity-field">
-                      <label for="zone-sensitivity" class="form-label" data-i18n="zones.sensitivity_label"></label>
-                      <input id="zone-sensitivity" class="form-range" type="range" min="1" max="5" step="1" aria-describedby="zone-sensitivity-text" />
-                      <div id="zone-sensitivity-text" class="form-text mt-0"></div>
-                    </div>
-                    <div>
-                      <label for="zone-lead" class="form-label" data-i18n="zones.lead_label"></label>
-                      <input id="zone-lead" class="form-range" type="range" min="1" max="10" step="1" aria-describedby="zone-lead-text" />
-                      <div id="zone-lead-text" class="form-text mt-0"></div>
-                    </div>
-                    <div id="zone-map-field">
-                      <label for="zone-map" class="form-label" data-i18n="zones.map_label"></label>
-                      <select id="zone-map" class="form-select"></select>
-                      <div id="zone-map-alerts-field" class="form-check form-switch pt-2">
-                        <input id="zone-map-alerts" class="form-check-input" type="checkbox" role="switch" />
-                        <label for="zone-map-alerts" class="form-check-label" data-i18n="zones.map_alerts_label"></label>
-                      </div>
-                    </div>
-                    <div id="zone-ways">
-                      <div class="form-check form-switch">
-                        <input id="zone-push" class="form-check-input" type="checkbox" role="switch" />
-                        <label for="zone-push" class="form-check-label" data-i18n="zones.push_label"></label>
-                      </div>
-                      <div class="form-check form-switch">
-                        <input id="zone-ipb" class="form-check-input" type="checkbox" role="switch" />
-                        <label for="zone-ipb" class="form-check-label" data-i18n="zones.ipb_label"></label>
-                      </div>
-                      <p class="form-text mb-0"><a href="/notifications" data-i18n="zones.channels_help"></a></p>
-                    </div>
-                    <details>
-                      <summary data-i18n="zones.more_heading"></summary>
-                      <div class="d-flex flex-column gap-3 pt-3">
-                        <div>
-                          <label for="zone-ceiling" class="form-label" id="zone-ceiling-label"></label>
-                          <input id="zone-ceiling" class="form-control" type="number" min="0" max="100000" step="any" inputmode="decimal" />
-                          <div class="form-text" data-i18n="zones.ceiling_help"></div>
+                    <fieldset id="zone-step-2" class="d-flex flex-column gap-3">
+                      <legend class="fs-6 fw-semibold mb-0" data-i18n="zones.mode_label"></legend>
+                      <div>
+                        <div class="form-check">
+                          <input class="form-check-input" type="radio" name="zone-mode" id="zone-mode-hearing" value="hearing" />
+                          <label class="form-check-label" for="zone-mode-hearing"><span data-i18n="zones.mode_hearing"></span><span class="form-text d-block mt-0" data-i18n="zones.mode_hearing_help"></span></label>
                         </div>
-                        <div id="zone-elevation-field">
-                          <label for="zone-elevation" class="form-label" id="zone-elevation-label"></label>
-                          <input id="zone-elevation" class="form-control" type="number" min="-1500" max="30000" step="any" />
-                          <div class="form-text" data-i18n="zones.elevation_help"></div>
+                        <div class="form-check">
+                          <input class="form-check-input" type="radio" name="zone-mode" id="zone-mode-overhead" value="overhead" />
+                          <label class="form-check-label" for="zone-mode-overhead"><span data-i18n="zones.mode_overhead"></span><span class="form-text d-block mt-0" data-i18n="zones.mode_overhead_help"></span></label>
                         </div>
-                        <div id="zone-quiet-field">
-                          <div class="form-check form-switch">
-                            <input id="zone-quiet" class="form-check-input" type="checkbox" role="switch" />
-                            <label for="zone-quiet" class="form-check-label" data-i18n="zones.quiet_label"></label>
-                          </div>
-                          <div id="zone-quiet-times" class="row g-2 pt-1" hidden>
-                            <div class="col-6">
-                              <label for="zone-quiet-from" class="form-label small" data-i18n="zones.quiet_from"></label>
-                              <input id="zone-quiet-from" class="form-control" type="time" />
+                        <div class="form-check">
+                          <input class="form-check-input" type="radio" name="zone-mode" id="zone-mode-military" value="military" />
+                          <label class="form-check-label" for="zone-mode-military"><span data-i18n="zones.mode_military"></span><span class="form-text d-block mt-0" data-i18n="zones.mode_military_help"></span></label>
+                        </div>
+                      </div>
+                      <div>
+                        <label for="zone-lead" class="form-label" data-i18n="zones.lead_label"></label>
+                        <input id="zone-lead" class="form-range" type="range" min="1" max="10" step="1" aria-describedby="zone-lead-text" />
+                        <div id="zone-lead-text" class="form-text mt-0"></div>
+                      </div>
+                    </fieldset>
+                    <fieldset id="zone-step-3" class="d-flex flex-column gap-3">
+                      <legend class="visually-hidden" data-i18n="zones.step_notify"></legend>
+                      <div>
+                        <label for="zone-name" class="form-label fw-semibold" data-i18n="zones.name_label"></label>
+                        <input id="zone-name" class="form-control" type="text" maxlength="80" required autocomplete="off" />
+                      </div>
+                      <div class="d-flex flex-column gap-1">
+                        <p class="fw-semibold mb-1" data-i18n="ways.heading"></p>
+                        <div id="zone-map-alerts-field" class="form-check form-switch">
+                          <input id="zone-map-alerts" class="form-check-input" type="checkbox" role="switch" aria-describedby="zone-map-alerts-text" />
+                          <label for="zone-map-alerts" id="zone-map-alerts-label" class="form-check-label text-break"></label>
+                          <div id="zone-map-alerts-text" class="form-text mt-0"></div>
+                        </div>
+                        <div id="zone-ways" class="d-flex flex-column gap-1">
+                          <div id="zone-push-row" class="d-flex align-items-center gap-2">
+                            <div class="form-check form-switch me-auto mb-0">
+                              <input id="zone-push" class="form-check-input" type="checkbox" role="switch" />
+                              <label for="zone-push" class="form-check-label" data-i18n="ways.push"></label>
                             </div>
-                            <div class="col-6">
-                              <label for="zone-quiet-to" class="form-label small" data-i18n="zones.quiet_to"></label>
-                              <input id="zone-quiet-to" class="form-control" type="time" />
-                            </div>
+                            <a id="zone-push-setup" class="small" href="/notifications/devices" data-i18n="ways.set_up" hidden></a>
                           </div>
-                          <div class="form-text" data-i18n="zones.quiet_help"></div>
+                          <div id="zone-pushover-row" class="d-flex align-items-center gap-2">
+                            <div class="form-check form-switch me-auto mb-0">
+                              <input id="zone-pushover" class="form-check-input" type="checkbox" role="switch" />
+                              <label for="zone-pushover" class="form-check-label" data-i18n="ways.pushover"></label>
+                            </div>
+                            <a id="zone-pushover-setup" class="small" href="/notifications/pushover" data-i18n="ways.set_up" hidden></a>
+                          </div>
+                          <div id="zone-ipb-row" class="d-flex align-items-center gap-2">
+                            <div class="form-check form-switch me-auto mb-0">
+                              <input id="zone-ipb" class="form-check-input" type="checkbox" role="switch" />
+                              <label for="zone-ipb" class="form-check-label" data-i18n="ways.ipb"></label>
+                            </div>
+                            <a id="zone-ipb-setup" class="small" href="/notifications/ipb" data-i18n="ways.set_up" hidden></a>
+                          </div>
+                          <div id="zone-urgency-field">
+                            <label for="zone-urgency" class="form-label mt-2" data-i18n="ways.urgency_label"></label>
+                            <select id="zone-urgency" class="form-select" aria-describedby="zone-urgency-help">
+                              <option value="quiet" data-i18n="ways.urgency_quiet"></option>
+                              <option value="normal" data-i18n="ways.urgency_normal"></option>
+                              <option value="high" data-i18n="ways.urgency_high"></option>
+                              <option value="emergency" data-i18n="ways.urgency_emergency"></option>
+                            </select>
+                            <div id="zone-urgency-help" class="form-text"></div>
+                          </div>
+                          <p id="zone-silent" class="alert alert-warning py-2 mb-0 mt-2" role="status" data-i18n="ways.silent" hidden></p>
                         </div>
                       </div>
-                    </details>
-                    <div class="d-flex flex-wrap gap-2">
-                      <button type="submit" class="btn btn-primary" data-i18n="zones.save_button"></button>
-                      <button id="zone-cancel" type="button" class="btn btn-outline-secondary" data-i18n="ui.cancel"></button>
+                      <details id="zone-more">
+                        <summary data-i18n="zones.more_heading"></summary>
+                        <div class="d-flex flex-column gap-3 pt-3">
+                          <div id="zone-map-field">
+                            <label for="zone-map" class="form-label" data-i18n="zones.map_label"></label>
+                            <select id="zone-map" class="form-select"></select>
+                          </div>
+                          <div id="zone-sensitivity-field">
+                            <label for="zone-sensitivity" class="form-label" data-i18n="zones.sensitivity_label"></label>
+                            <input id="zone-sensitivity" class="form-range" type="range" min="1" max="5" step="1" aria-describedby="zone-sensitivity-text" />
+                            <div id="zone-sensitivity-text" class="form-text mt-0"></div>
+                          </div>
+                          <div>
+                            <label for="zone-ceiling" class="form-label" id="zone-ceiling-label"></label>
+                            <input id="zone-ceiling" class="form-control" type="number" min="0" max="100000" step="any" inputmode="decimal" />
+                            <div class="form-text" data-i18n="zones.ceiling_help"></div>
+                          </div>
+                          <div id="zone-elevation-field">
+                            <label for="zone-elevation" class="form-label" id="zone-elevation-label"></label>
+                            <input id="zone-elevation" class="form-control" type="number" min="-1500" max="30000" step="any" />
+                            <div class="form-text" data-i18n="zones.elevation_help"></div>
+                          </div>
+                          <div id="zone-quiet-field">
+                            <div class="form-check form-switch">
+                              <input id="zone-quiet" class="form-check-input" type="checkbox" role="switch" />
+                              <label for="zone-quiet" class="form-check-label" data-i18n="zones.quiet_label"></label>
+                            </div>
+                            <div id="zone-quiet-times" class="row g-2 pt-1" hidden>
+                              <div class="col-6">
+                                <label for="zone-quiet-from" class="form-label small" data-i18n="zones.quiet_from"></label>
+                                <input id="zone-quiet-from" class="form-control" type="time" />
+                              </div>
+                              <div class="col-6">
+                                <label for="zone-quiet-to" class="form-label small" data-i18n="zones.quiet_to"></label>
+                                <input id="zone-quiet-to" class="form-control" type="time" />
+                              </div>
+                            </div>
+                            <div class="form-text" data-i18n="zones.quiet_help"></div>
+                          </div>
+                        </div>
+                      </details>
+                    </fieldset>
+                    <div class="zone-buttons d-flex flex-wrap gap-2">
+                      <button id="zone-back" type="button" class="btn btn-outline-secondary" data-i18n="zones.back_button"></button>
+                      <button id="zone-next" type="button" class="btn btn-primary" data-i18n="zones.next_button"></button>
+                      <button id="zone-save" type="submit" class="btn btn-primary" data-i18n="zones.save_button"></button>
+                      <button id="zone-cancel" type="button" class="btn btn-outline-secondary ms-auto" data-i18n="ui.cancel"></button>
                     </div>
                   </form>
                 </div>
@@ -960,9 +1039,7 @@
                   <ul id="zones-list" class="list-unstyled d-flex flex-column gap-3 mb-0"></ul>
                   <p id="zones-empty" class="text-body-secondary mb-0" data-i18n="zones.empty"></p>
                   <div class="d-flex flex-wrap gap-2 pt-3" data-write>
-                    <button id="zone-add-circle" type="button" class="btn btn-sm btn-primary"><i class="bi bi-circle me-1" aria-hidden="true"></i><span data-i18n="zones.add_circle"></span></button>
-                    <button id="zone-add-polygon" type="button" class="btn btn-sm btn-outline-primary"><i class="bi bi-pentagon me-1" aria-hidden="true"></i><span data-i18n="zones.add_polygon"></span></button>
-                    <button id="zone-add-follow" type="button" class="btn btn-sm btn-outline-primary"><i class="bi bi-crosshair me-1" aria-hidden="true"></i><span data-i18n="zones.add_follow"></span></button>
+                    <button id="zone-add" type="button" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><span data-i18n="zones.add_button"></span></button>
                   </div>
                 </div>
               </section>
@@ -974,6 +1051,15 @@
                   <p id="coming-empty" class="text-body-secondary mb-0" data-i18n="map.coming_empty"></p>
                 </div>
               </section>
+            </div>
+            <div class="col-12 d-flex flex-column gap-2">
+              <details>
+                <summary data-i18n="map.key_heading"></summary>
+                <p class="small text-body-secondary mt-2 mb-2" data-i18n="map.key_colors"></p>
+                <p class="small text-body-secondary mb-2" data-i18n="map.key_paths"></p>
+                <ul id="aircraft-key" class="aircraft-key list-unstyled small mb-0"></ul>
+              </details>
+              <p id="map-credits" class="small text-body-secondary mb-0"></p>
             </div>
           </div>
         </section>
@@ -1021,16 +1107,88 @@
               </ol>
             </div>
           </section>
-          <section class="card">
+          <p class="view-description" data-i18n="notifications.description"></p>
+          <section class="card" data-path="/notifications/devices">
             <div class="card-body">
-              <h3 class="card-title" data-i18n="notifications.device_heading"></h3>
-              <p id="notify-status" class="card-text" role="status"></p>
+              <div class="d-flex align-items-baseline gap-2">
+                <h3 class="card-title" data-i18n="ways.push"></h3>
+                <span id="push-badge" class="badge"></span>
+              </div>
+              <p id="push-status" class="card-text" role="status"></p>
               <div class="d-flex flex-wrap gap-2" data-write>
                 <button id="notify-enable" type="button" class="btn btn-primary" data-i18n="notifications.enable_button" hidden></button>
                 <button id="notify-disable" type="button" class="btn btn-outline-secondary" data-i18n="notifications.disable_button" hidden></button>
-                <button id="notify-test" type="button" class="btn btn-outline-primary" data-i18n="notifications.test_button"></button>
               </div>
-              <ul id="notify-result" class="list-unstyled small mt-3 mb-0" role="status" hidden></ul>
+              <div id="push-offer" class="alert alert-info d-flex flex-wrap align-items-center gap-2 py-2 mt-3 mb-0" data-write hidden>
+                <span id="push-offer-text" class="me-auto"></span>
+                <button id="push-offer-button" type="button" class="btn btn-sm btn-primary" data-i18n="notifications.offer_button"></button>
+              </div>
+              <div class="d-flex flex-wrap align-items-center gap-2" data-write>
+                <button id="push-test" type="button" class="btn btn-outline-primary mt-3" data-i18n="notifications.test_button"></button>
+                <ul id="push-result" class="list-unstyled small mb-0 mt-3" role="status" hidden></ul>
+              </div>
+            </div>
+          </section>
+          <section class="card" data-path="/notifications/pushover">
+            <div class="card-body">
+              <div class="d-flex align-items-baseline gap-2">
+                <h3 class="card-title" data-i18n="ways.pushover"></h3>
+                <span id="pushover-badge" class="badge"></span>
+              </div>
+              <p id="pushover-status" class="card-text" role="status"></p>
+              <form id="pushover-form" class="d-flex flex-column gap-3" data-write hidden>
+                <div>
+                  <label for="pushover-key" class="form-label" data-i18n="notifications.pushover_key_label"></label>
+                  <input id="pushover-key" class="form-control" type="password" maxlength="200" autocomplete="off" aria-describedby="pushover-key-help" />
+                  <div id="pushover-key-help" class="form-text" data-i18n="notifications.pushover_key_help"></div>
+                </div>
+                <details id="pushover-own">
+                  <summary data-i18n="notifications.pushover_own_heading"></summary>
+                  <div class="pt-2">
+                    <label for="pushover-token" class="form-label" data-i18n="notifications.pushover_token_label"></label>
+                    <input id="pushover-token" class="form-control" type="password" maxlength="200" autocomplete="off" aria-describedby="pushover-token-help" />
+                    <div id="pushover-token-help" class="form-text" data-i18n="notifications.pushover_token_help"></div>
+                    <button id="pushover-token-remove" type="button" class="btn btn-link btn-sm p-0" data-i18n="notifications.pushover_token_remove" hidden></button>
+                  </div>
+                </details>
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="submit" class="btn btn-primary" data-i18n="notifications.key_save"></button>
+                  <button id="pushover-remove" type="button" class="btn btn-outline-danger" data-i18n="notifications.key_remove" hidden></button>
+                </div>
+              </form>
+              <div id="pushover-offer" class="alert alert-info d-flex flex-wrap align-items-center gap-2 py-2 mt-3 mb-0" data-write hidden>
+                <span id="pushover-offer-text" class="me-auto"></span>
+                <button id="pushover-offer-button" type="button" class="btn btn-sm btn-primary" data-i18n="notifications.offer_button"></button>
+              </div>
+              <div class="d-flex flex-wrap align-items-center gap-2" data-write>
+                <button id="pushover-test" type="button" class="btn btn-outline-primary mt-3" data-i18n="notifications.test_button"></button>
+                <ul id="pushover-result" class="list-unstyled small mb-0 mt-3" role="status" hidden></ul>
+              </div>
+            </div>
+          </section>
+          <section class="card" data-path="/notifications/ipb">
+            <div class="card-body">
+              <div class="d-flex align-items-baseline gap-2">
+                <h3 class="card-title" data-i18n="ways.ipb"></h3>
+                <span id="ipb-badge" class="badge"></span>
+              </div>
+              <p id="ipb-status" class="card-text" role="status"></p>
+              <form id="ipb-form" data-write hidden>
+                <label for="ipb-key" class="form-label" data-i18n="notifications.ipb_label"></label>
+                <input id="ipb-key" class="form-control" type="password" maxlength="200" autocomplete="off" />
+                <div class="d-flex flex-wrap gap-2 pt-3">
+                  <button type="submit" class="btn btn-primary" data-i18n="notifications.key_save"></button>
+                  <button id="ipb-remove" type="button" class="btn btn-outline-danger" data-i18n="notifications.key_remove" hidden></button>
+                </div>
+              </form>
+              <div id="ipb-offer" class="alert alert-info d-flex flex-wrap align-items-center gap-2 py-2 mt-3 mb-0" data-write hidden>
+                <span id="ipb-offer-text" class="me-auto"></span>
+                <button id="ipb-offer-button" type="button" class="btn btn-sm btn-primary" data-i18n="notifications.offer_button"></button>
+              </div>
+              <div class="d-flex flex-wrap align-items-center gap-2" data-write>
+                <button id="ipb-test" type="button" class="btn btn-outline-primary mt-3" data-i18n="notifications.test_button"></button>
+                <ul id="ipb-result" class="list-unstyled small mb-0 mt-3" role="status" hidden></ul>
+              </div>
             </div>
           </section>
           <section class="card">
@@ -1048,20 +1206,6 @@
                   <tbody></tbody>
                 </table>
               </div>
-            </div>
-          </section>
-          <section class="card" data-write>
-            <div class="card-body">
-              <h3 class="card-title" data-i18n="notifications.ipb_heading"></h3>
-              <p id="ipb-status" class="card-text" role="status"></p>
-              <form id="ipb-form" hidden>
-                <label for="ipb-key" class="form-label" data-i18n="notifications.ipb_label"></label>
-                <input id="ipb-key" class="form-control" type="password" maxlength="200" autocomplete="off" />
-                <div class="d-flex flex-wrap gap-2 pt-3">
-                  <button type="submit" class="btn btn-primary" data-i18n="notifications.ipb_save"></button>
-                  <button id="ipb-remove" type="button" class="btn btn-outline-danger" data-i18n="notifications.ipb_remove" hidden></button>
-                </div>
-              </form>
             </div>
           </section>
           <section class="card" data-write>
@@ -1275,6 +1419,24 @@
                 <div class="d-flex flex-wrap gap-2 pt-3">
                   <button type="submit" class="btn btn-primary" data-i18n="sources.key_save"></button>
                   <button id="server-places-cancel" type="button" class="btn btn-outline-secondary" data-i18n="ui.cancel"></button>
+                </div>
+              </form>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="sources.pushover_heading"></h3>
+              <p class="card-text"><span data-i18n="sources.pushover_description"></span> <a href="https://pushover.net/apps/build" target="_blank" rel="noopener" data-i18n="sources.pushover_link"></a></p>
+              <p id="sources-pushover-off" class="text-body-secondary mb-0" data-i18n="sources.pushover_off" hidden></p>
+              <form id="sources-pushover-form" class="row g-3">
+                <div class="col-md-6">
+                  <label for="sources-pushover-token" class="form-label" data-i18n="sources.ipb_token"></label>
+                  <input id="sources-pushover-token" class="form-control" type="password" maxlength="200" required autocomplete="off" />
+                  <div id="sources-pushover-token-help" class="form-text" data-i18n="sources.pushover_saved" hidden></div>
+                </div>
+                <div class="col-12 d-flex flex-wrap gap-2">
+                  <button type="submit" class="btn btn-primary" data-i18n="sources.ipb_save"></button>
+                  <button id="sources-pushover-remove" type="button" class="btn btn-outline-danger" data-i18n="sources.key_remove" hidden></button>
                 </div>
               </form>
             </div>
@@ -2095,6 +2257,7 @@
   <script src="/js/zones.js"></script>
   <script src="/js/follow.js"></script>
   <script src="/js/alerts.js"></script>
+  <script src="/js/ways.js"></script>
   <script src="/js/notifications.js"></script>
   <script src="/js/sources.js"></script>
   <script src="/js/source_keys.js"></script>

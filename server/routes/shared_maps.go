@@ -108,7 +108,7 @@ func ( handlers *Handlers ) getSharedMap( c fiber.Ctx , in *mapAddressRequest ) 
 
 // @route("POST /api/shared-maps/{address}/import", summary="Copy a shared map to your own",
 //     tag="Flyovers", status=201, errors=(404,409),
-//     description="Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through iPB if you use it. Later changes to either one do not reach the other.",
+//     description="Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through Pushover and iPB if you use them. Later changes to either one do not reach the other.",
 //     mcp="shared_maps_import",
 // )
 func ( handlers *Handlers ) importSharedMap( c fiber.Ctx , in *mapAddressRequest ) ( reply *mapRow , err error ) {
@@ -117,14 +117,14 @@ func ( handlers *Handlers ) importSharedMap( c fiber.Ctx , in *mapAddressRequest
 	user_id := security.UserFrom( c ).ID
 	prefs , err := models.GetFlyoverPrefs( handlers.store( c ) , user_id )
 	if err != nil { return }
-	settings := models.MapSettings{ Name: found.Name , Center: found.Center , Zoom: found.Zoom , Alerts: true , Push: true , IPB: prefs.IPBKey != "" }
+	settings := models.MapSettings{ Name: found.Name , Center: found.Center , Zoom: found.Zoom , Alerts: true , Push: true , IPB: prefs.IPBKey != "" , Pushover: prefs.PushoverKey != "" }
 	copies := []models.ZoneSettings{}
 	for _ , zone := range zones {
 		copies = append( copies , models.ZoneSettings{
 			Name: zone.Name , Shape: zone.Shape , Center: zone.Center , RadiusM: zone.RadiusM , Points: zone.Points,
 			Mode: zone.Mode , Sensitivity: zone.Sensitivity , LeadMinutes: zone.LeadMinutes,
 			MaxAltitudeFt: zone.MaxAltitudeFt , ElevationFt: zone.ElevationFt,
-			Enabled: true , Push: settings.Push , IPB: settings.IPB,
+			Enabled: true , Push: settings.Push , IPB: settings.IPB , Pushover: settings.Pushover,
 		} )
 	}
 	made , import_err := models.ImportMap( handlers.store( c ) , user_id , settings , copies )

@@ -43,8 +43,10 @@ type zoneFields struct {
 	Enabled       bool        `json:"enabled"`
 	Push          bool        `json:"push" jsonschema_description:"Send to your own devices."`
 	IPB           bool        `json:"ipb" jsonschema_description:"Send through iPB."`
+	Pushover      *bool       `json:"pushover,omitempty" jsonschema_description:"Send through Pushover. Left out of a change, it stays as it was."`
+	Urgency       *string     `json:"urgency,omitempty" jsonschema:"enum=quiet,enum=normal,enum=high,enum=emergency" jsonschema_description:"How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was."`
 	MapID         *string     `json:"map_id,omitempty" jsonschema_description:"The saved map the zone is in, from GET /api/maps, or empty for none. Left out of a change, the zone stays where it is, and so does use_map_alerts."`
-	UseMapAlerts  bool        `json:"use_map_alerts,omitempty" jsonschema_description:"Use the map's push, ipb and quiet hours in place of the zone's own."`
+	UseMapAlerts  bool        `json:"use_map_alerts,omitempty" jsonschema_description:"Use the map's push, pushover, ipb, urgency and quiet hours in place of the zone's own."`
 }
 
 func ( fields *zoneFields ) settings() ( settings models.ZoneSettings , refused *refusal ) {
@@ -55,6 +57,8 @@ func ( fields *zoneFields ) settings() ( settings models.ZoneSettings , refused 
 		QuietFrom: fields.QuietFrom , QuietTo: fields.QuietTo , TimeZone: fields.TimeZone,
 		Enabled: fields.Enabled , Push: fields.Push , IPB: fields.IPB,
 	}
+	if fields.Pushover != nil { settings.Pushover = *fields.Pushover }
+	if fields.Urgency != nil { settings.Urgency = *fields.Urgency }
 	if fields.MapID != nil { settings.MapID , settings.UseMapAlerts = *fields.MapID , fields.UseMapAlerts }
 	if fields.Shape == models.ShapeCircle {
 		if fields.Center == nil {
@@ -85,8 +89,10 @@ type zoneRow struct {
 	Enabled       bool        `json:"enabled"`
 	Push          bool        `json:"push"`
 	IPB           bool        `json:"ipb"`
+	Pushover      bool        `json:"pushover"`
+	Urgency       string      `json:"urgency" jsonschema:"enum=quiet,enum=normal,enum=high,enum=emergency"`
 	MapID         string      `json:"map_id" jsonschema_description:"The saved map it is in, empty for none."`
-	UseMapAlerts  bool        `json:"use_map_alerts" jsonschema_description:"True when the map's push, ipb and quiet hours are used in place of the zone's own."`
+	UseMapAlerts  bool        `json:"use_map_alerts" jsonschema_description:"True when the map's push, pushover, ipb, urgency and quiet hours are used in place of the zone's own."`
 	CreatedAt     time.Time   `json:"created_at"`
 	// Waiting is a zone that follows and does not know where.
 	Waiting bool `json:"waiting" jsonschema_description:"True for a follow zone with no position from the last 10 minutes: it is watching nothing."`
@@ -100,7 +106,7 @@ func newZoneRow( zone *models.Zone , located bool ) ( row zoneRow ) {
 		Mode: zone.Mode , Sensitivity: zone.Sensitivity , LeadMinutes: zone.LeadMinutes,
 		MaxAltitudeFt: zone.MaxAltitudeFt , ElevationFt: zone.ElevationFt,
 		QuietFrom: zone.QuietFrom , QuietTo: zone.QuietTo , TimeZone: zone.TimeZone,
-		Enabled: zone.Enabled , Push: zone.Push , IPB: zone.IPB , MapID: zone.MapID , UseMapAlerts: zone.UseMapAlerts , CreatedAt: zone.CreatedAt,
+		Enabled: zone.Enabled , Push: zone.Push , IPB: zone.IPB , Pushover: zone.Pushover , Urgency: models.UrgencyOr( zone.Urgency ) , MapID: zone.MapID , UseMapAlerts: zone.UseMapAlerts , CreatedAt: zone.CreatedAt,
 		Waiting: zone.Shape == models.ShapeFollow && located == false,
 	}
 	if row.Points == nil { row.Points = []geo.Point{} }
@@ -210,7 +216,7 @@ type updateZoneRequest struct {
 
 // @route("POST /api/zones/{zone_id}", summary="Change a zone",
 //     tag="Flyovers", errors=(404,),
-//     description="Replaces every setting of the zone, so send them all.",
+//     description="Replaces every setting of the zone, so send them all. Left out, pushover, urgency and map_id stay as they were.",
 //     mcp="zones_update",
 // )
 func ( handlers *Handlers ) updateZone( c fiber.Ctx , in *updateZoneRequest ) ( reply *zoneRow , err error ) {
@@ -219,7 +225,7 @@ func ( handlers *Handlers ) updateZone( c fiber.Ctx , in *updateZoneRequest ) ( 
 		err = refused
 		return
 	}
-	zone , update_err := models.UpdateZone( handlers.store( c ) , security.UserFrom( c ).ID , in.ZoneID , settings , in.MapID == nil )
+	zone , update_err := models.UpdateZone( handlers.store( c ) , security.UserFrom( c ).ID , in.ZoneID , settings , models.Keep{ Map: in.MapID == nil , Pushover: in.Pushover == nil , Urgency: in.Urgency == nil } )
 	if update_err != nil {
 		err = zoneRefusal( update_err )
 		return

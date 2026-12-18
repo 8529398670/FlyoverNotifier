@@ -1010,7 +1010,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.createMap , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/maps/{map_id}" , apidoc.Op{
 		Summary: "Change a saved map",
-		Description: "Replaces its name, view and notifications, so send them all. Its zones stay.",
+		Description: "Replaces its name, view and notifications, so send them all. Left out, pushover and urgency stay as they were. Its zones stay.",
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 403 , 404 },
 	} , handlers.updateMap , handlers.Guard.RequireLogin )
@@ -1062,7 +1062,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.getMe , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "GET" , "/api/notifications" , apidoc.Op{
 		Summary: "How alerts reach you",
-		Description: "Your devices, your units, and whether iPB is set up.",
+		Description: "Your devices, your units, and whether Pushover and iPB are set up.",
 		Tag: "Notifications",
 		Errors: []int{ 401 },
 	} , handlers.getNotifications , handlers.Guard.RequireLogin )
@@ -1078,9 +1078,15 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Tag: "Notifications",
 		Errors: []int{ 400 , 401 , 403 },
 	} , handlers.setIPBKey , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/notifications/pushover" , apidoc.Op{
+		Summary: "Set up Pushover",
+		Description: "Where Pushover sends your alerts. What you send is checked with Pushover first, stored encrypted and never shown again.",
+		Tag: "Notifications",
+		Errors: []int{ 400 , 401 , 403 },
+	} , handlers.setPushover , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/notifications/test" , apidoc.Op{
 		Summary: "Send yourself a test",
-		Description: "Sends to every device you added and to iPB, and says how each one went.",
+		Description: "Sends to every device you added, to Pushover and to iPB, or only the one named, and says how each one went.",
 		Tag: "Notifications",
 		Errors: []int{ 400 , 401 , 403 },
 	} , handlers.testNotifications , handlers.Guard.RequireLogin )
@@ -1090,6 +1096,12 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Tag: "Notifications",
 		Errors: []int{ 400 , 401 , 403 },
 	} , handlers.setUnits , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/notifications/use-everywhere" , apidoc.Op{
+		Summary: "Switch a way to send on or off for all your zones",
+		Description: "For every zone and saved map you have, or only those named. Says which ones it changed, so that sending those back with the opposite undoes it.",
+		Tag: "Notifications",
+		Errors: []int{ 400 , 401 , 403 },
+	} , handlers.useEverywhere , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/owner/control" , apidoc.Op{
 		Summary: "Go back to the Instances screen",
 		Tag: "Instances",
@@ -1344,6 +1356,13 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Feature: "api_keys",
 		Errors: []int{ 400 , 403 , 404 },
 	} , handlers.setPortalOwnerSignIn , handlers.featureGuards()[ "api_keys" ] , handlers.Guard.RequireOwner , handlers.RequirePortal )
+	apidoc.Mount( app , "POST" , "/api/owner/pushover" , apidoc.Op{
+		Summary: "Set the Pushover app token",
+		Tag: "Owner",
+		Access: apidoc.SessionOnly,
+		Role: apidoc.Owner,
+		Errors: []int{ 400 , 403 , 404 },
+	} , handlers.setOwnerPushover , handlers.Guard.RequireOwner )
 	apidoc.Mount( app , "GET" , "/api/owner/settings" , apidoc.Op{
 		Summary: "config.yaml, as a form",
 		Tag: "Owner",
@@ -1585,7 +1604,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.getSharedMap , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/shared-maps/{address}/import" , apidoc.Op{
 		Summary: "Copy a shared map to your own",
-		Description: "Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through iPB if you use it. Later changes to either one do not reach the other.",
+		Description: "Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through Pushover and iPB if you use them. Later changes to either one do not reach the other.",
 		Tag: "Flyovers",
 		Status: 201,
 		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
@@ -1642,7 +1661,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.createZone , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/zones/{zone_id}" , apidoc.Op{
 		Summary: "Change a zone",
-		Description: "Replaces every setting of the zone, so send them all.",
+		Description: "Replaces every setting of the zone, so send them all. Left out, pushover, urgency and map_id stay as they were.",
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 403 , 404 },
 	} , handlers.updateZone , handlers.Guard.RequireLogin )
@@ -2190,7 +2209,7 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	server.Register( mcp.ForRoute( "POST /api/maps/{map_id}" , handlers.updateMap , mcp.Tool{
 		Name: "maps_update",
 		Title: "Change a saved map",
-		Description: "Replaces its name, view and notifications, so send them all. Its zones stay.",
+		Description: "Replaces its name, view and notifications, so send them all. Left out, pushover and urgency stay as they were. Its zones stay.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/maps/{map_id}/watch" , handlers.watchMap , mcp.Tool{
 		Name: "maps_watch",
@@ -2212,7 +2231,7 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	server.Register( mcp.ForRoute( "GET /api/notifications" , handlers.getNotifications , mcp.Tool{
 		Name: "notifications_get",
 		Title: "How alerts reach you",
-		Description: "Your devices, your units, and whether iPB is set up.",
+		Description: "Your devices, your units, and whether Pushover and iPB are set up.",
 		ReadOnly: true,
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/notifications/devices/{device_id}/delete" , handlers.deleteDevice , mcp.Tool{
@@ -2226,6 +2245,11 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Title: "Set your iPB key",
 		Description: "Where iPB sends your alerts. It is stored encrypted and never shown again.",
 	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/notifications/pushover" , handlers.setPushover , mcp.Tool{
+		Name: "notifications_set_pushover",
+		Title: "Set up Pushover",
+		Description: "Where Pushover sends your alerts. What you send is checked with Pushover first, stored encrypted and never shown again.",
+	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/notifications/units" , handlers.setUnits , mcp.Tool{
 		Name: "notifications_set_units",
 		Title: "Choose miles or kilometers",
@@ -2234,7 +2258,12 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	server.Register( mcp.ForRoute( "POST /api/notifications/test" , handlers.testNotifications , mcp.Tool{
 		Name: "notifications_test",
 		Title: "Send yourself a test",
-		Description: "Sends to every device you added and to iPB, and says how each one went.",
+		Description: "Sends to every device you added, to Pushover and to iPB, or only the one named, and says how each one went.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/notifications/use-everywhere" , handlers.useEverywhere , mcp.Tool{
+		Name: "notifications_use_everywhere",
+		Title: "Switch a way to send on or off for all your zones",
+		Description: "For every zone and saved map you have, or only those named. Says which ones it changed, so that sending those back with the opposite undoes it.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/places/history" , handlers.listPastSearches , mcp.Tool{
 		Name: "places_history",
@@ -2328,7 +2357,7 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	server.Register( mcp.ForRoute( "POST /api/shared-maps/{address}/import" , handlers.importSharedMap , mcp.Tool{
 		Name: "shared_maps_import",
 		Title: "Copy a shared map to your own",
-		Description: "Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through iPB if you use it. Later changes to either one do not reach the other.",
+		Description: "Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through Pushover and iPB if you use them. Later changes to either one do not reach the other.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/sources" , handlers.listMySources , mcp.Tool{
 		Name: "sources_list",
@@ -2382,6 +2411,6 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	server.Register( mcp.ForRoute( "POST /api/zones/{zone_id}" , handlers.updateZone , mcp.Tool{
 		Name: "zones_update",
 		Title: "Change a zone",
-		Description: "Replaces every setting of the zone, so send them all.",
+		Description: "Replaces every setting of the zone, so send them all. Left out, pushover, urgency and map_id stay as they were.",
 	} , nil ) )
 }

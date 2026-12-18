@@ -1,5 +1,5 @@
 // The owner's Aircraft sources screen: each ADS-B service, its key and how it
-// is doing, and the iPB connection. Only in the owner's own session, not
+// is doing, the iPB connection and the Pushover token. Only in the owner's own session, not
 // inside an instance: these belong to the whole server.
 const Sources = {
   keyFor: "",
@@ -13,6 +13,11 @@ const Sources = {
     } );
     Dom.get( "source-key-cancel" ).addEventListener( "click" , () => this.closeKey() );
     Dom.onSubmit( Dom.get( "sources-ipb-form" ) , ( event ) => this.saveIPB( event ) );
+    Dom.onSubmit( Dom.get( "sources-pushover-form" ) , async ( event ) => {
+      event.preventDefault();
+      await this.savePushover( Dom.get( "sources-pushover-token" ).value.trim() );
+    } );
+    Dom.onPress( Dom.get( "sources-pushover-remove" ) , () => this.savePushover( "" ) );
     window.addEventListener( "nav" , ( event ) => {
       if ( event.detail.screen === "sources" ) this.refresh();
     } );
@@ -96,6 +101,19 @@ const Sources = {
     const address = Dom.get( "sources-ipb-url" );
     if ( document.activeElement !== address ) address.value = payload.ipb_url;
     Dom.show( Dom.get( "sources-ipb-token-help" ) , payload.ipb_token_set );
+    Dom.show( Dom.get( "sources-pushover-form" ) , payload.pushover_on );
+    Dom.show( Dom.get( "sources-pushover-off" ) , !payload.pushover_on );
+    Dom.show( Dom.get( "sources-pushover-token-help" ) , payload.pushover_token_set );
+    Dom.show( Dom.get( "sources-pushover-remove" ) , payload.pushover_token_set );
+  },
+
+  async savePushover( token ) {
+    try {
+      await Api.post( "/api/owner/pushover" , { token } );
+      Dom.get( "sources-pushover-token" ).value = "";
+      await this.refresh();
+      Dom.toast( I18n.get( "ui.saved" ) , "ok" );
+    } catch ( error ) { App.showError( error.message ); }
   },
 
   async saveIPB( event ) {

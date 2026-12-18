@@ -370,6 +370,9 @@ flyover:
   # someone opens an aircraft on the map: a copy of
   # https://github.com/vradarserver/standing-data. Empty switches it off.
   routes_url: "https://raw.githubusercontent.com/vradarserver/standing-data/main" # [live]
+  # Where Pushover takes alerts, for whoever has set it up. Empty switches it
+  # off for everyone.
+  pushover_url: "https://api.pushover.net"                   # [live]
   # How push services can reach whoever runs this: empty uses the server's
   # own address, else a mailto: address or an https:// URL. Set it if the
   # server has no https address, because Apple refuses a localhost subject.

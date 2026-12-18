@@ -3117,8 +3117,15 @@
             "type": "string"
           },
           "push": {
-            "description": "Send to your own devices. This, ipb and the quiet hours are for the zones with use_map_alerts.",
+            "description": "Send to your own devices. This, pushover, ipb, urgency and the quiet hours are for the zones with use_map_alerts.",
             "type": "boolean"
+          },
+          "pushover": {
+            "description": "Send through Pushover. Left out of a change, it stays as it was.",
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "quiet_from": {
             "description": "HH:MM. Alerts from here to quiet_to are kept in the history and not sent.",
@@ -3131,6 +3138,19 @@
           "time_zone": {
             "description": "The time zone of the quiet hours and windows, such as America/New_York.",
             "type": "string"
+          },
+          "urgency": {
+            "description": "How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was.",
+            "enum": [
+              "quiet",
+              "normal",
+              "high",
+              "emergency"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "windows": {
             "description": "Alert only for aircraft that reach a zone in one of these times, at most 10. Empty is any time.",
@@ -3316,7 +3336,7 @@
         "readOnlyHint": false,
         "title": "Change a saved map"
       },
-      "description": "Replaces its name, view and notifications, so send them all. Its zones stay.",
+      "description": "Replaces its name, view and notifications, so send them all. Left out, pushover and urgency stay as they were. Its zones stay.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -3354,8 +3374,15 @@
             "type": "string"
           },
           "push": {
-            "description": "Send to your own devices. This, ipb and the quiet hours are for the zones with use_map_alerts.",
+            "description": "Send to your own devices. This, pushover, ipb, urgency and the quiet hours are for the zones with use_map_alerts.",
             "type": "boolean"
+          },
+          "pushover": {
+            "description": "Send through Pushover. Left out of a change, it stays as it was.",
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "quiet_from": {
             "description": "HH:MM. Alerts from here to quiet_to are kept in the history and not sent.",
@@ -3368,6 +3395,19 @@
           "time_zone": {
             "description": "The time zone of the quiet hours and windows, such as America/New_York.",
             "type": "string"
+          },
+          "urgency": {
+            "description": "How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was.",
+            "enum": [
+              "quiet",
+              "normal",
+              "high",
+              "emergency"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "windows": {
             "description": "Alert only for aircraft that reach a zone in one of these times, at most 10. Empty is any time.",
@@ -3522,7 +3562,7 @@
         "readOnlyHint": true,
         "title": "How alerts reach you"
       },
-      "description": "Your devices, your units, and whether iPB is set up.",
+      "description": "Your devices, your units, and whether Pushover and iPB are set up.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {},
@@ -3591,6 +3631,41 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Set up Pushover"
+      },
+      "description": "Where Pushover sends your alerts. What you send is checked with Pushover first, stored encrypted and never shown again.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "Your user key or a group key, from pushover.net. Empty removes it; left out, the saved one stays.",
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "token": {
+            "description": "An app token of your own, to use in place of the server's. Empty removes it; left out, the saved one stays.",
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "notifications_set_pushover",
+      "route": "POST /api/notifications/pushover",
+      "title": "Set up Pushover"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Choose miles or kilometers"
       },
       "description": "The units your alerts and the web page are written in.",
@@ -3623,15 +3698,75 @@
         "readOnlyHint": false,
         "title": "Send yourself a test"
       },
-      "description": "Sends to every device you added and to iPB, and says how each one went.",
+      "description": "Sends to every device you added, to Pushover and to iPB, or only the one named, and says how each one went.",
       "inputSchema": {
         "additionalProperties": false,
-        "properties": {},
+        "properties": {
+          "channel": {
+            "description": "Try only this one. Left out, all of them.",
+            "enum": [
+              "push",
+              "pushover",
+              "ipb"
+            ],
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "name": "notifications_test",
       "route": "POST /api/notifications/test",
       "title": "Send yourself a test"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Switch a way to send on or off for all your zones"
+      },
+      "description": "For every zone and saved map you have, or only those named. Says which ones it changed, so that sending those back with the opposite undoes it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "enum": [
+              "push",
+              "pushover",
+              "ipb"
+            ],
+            "type": "string"
+          },
+          "map_ids": {
+            "description": "Only these maps.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "zone_ids": {
+            "description": "Only these zones. With map_ids left out too, all your zones and maps.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "channel",
+          "on"
+        ],
+        "type": "object"
+      },
+      "name": "notifications_use_everywhere",
+      "route": "POST /api/notifications/use-everywhere",
+      "title": "Switch a way to send on or off for all your zones"
     },
     {
       "adminOnly": false,
@@ -4328,7 +4463,7 @@
         "readOnlyHint": false,
         "title": "Copy a shared map to your own"
       },
-      "description": "Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through iPB if you use it. Later changes to either one do not reach the other.",
+      "description": "Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through Pushover and iPB if you use them. Later changes to either one do not reach the other.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -4575,6 +4710,13 @@
             "description": "Send to your own devices.",
             "type": "boolean"
           },
+          "pushover": {
+            "description": "Send through Pushover. Left out of a change, it stays as it was.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "quiet_from": {
             "description": "HH:MM. Alerts from here to quiet_to are kept in the history and not sent.",
             "type": "string"
@@ -4608,8 +4750,21 @@
             "description": "The quiet hours' time zone, such as America/New_York.",
             "type": "string"
           },
+          "urgency": {
+            "description": "How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was.",
+            "enum": [
+              "quiet",
+              "normal",
+              "high",
+              "emergency"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "use_map_alerts": {
-            "description": "Use the map's push, ipb and quiet hours in place of the zone's own.",
+            "description": "Use the map's push, pushover, ipb, urgency and quiet hours in place of the zone's own.",
             "type": "boolean"
           }
         },
@@ -4720,7 +4875,7 @@
         "readOnlyHint": false,
         "title": "Change a zone"
       },
-      "description": "Replaces every setting of the zone, so send them all.",
+      "description": "Replaces every setting of the zone, so send them all. Left out, pushover, urgency and map_id stay as they were.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -4817,6 +4972,13 @@
             "description": "Send to your own devices.",
             "type": "boolean"
           },
+          "pushover": {
+            "description": "Send through Pushover. Left out of a change, it stays as it was.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "quiet_from": {
             "description": "HH:MM. Alerts from here to quiet_to are kept in the history and not sent.",
             "type": "string"
@@ -4850,8 +5012,21 @@
             "description": "The quiet hours' time zone, such as America/New_York.",
             "type": "string"
           },
+          "urgency": {
+            "description": "How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was.",
+            "enum": [
+              "quiet",
+              "normal",
+              "high",
+              "emergency"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "use_map_alerts": {
-            "description": "Use the map's push, ipb and quiet hours in place of the zone's own.",
+            "description": "Use the map's push, pushover, ipb, urgency and quiet hours in place of the zone's own.",
             "type": "boolean"
           },
           "zone_id": {

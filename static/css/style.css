@@ -580,8 +580,26 @@ html { scrollbar-gutter: stable; overflow-anchor: auto; }
 
 /* The map (js/flyover_map.js). Leaflet stacks its panes up to 1000, so the map
    gets a stacking context of its own, under the navbar and the toasts. */
-.flyover-map { height: 60vh; min-height: 20rem; isolation: isolate; border-radius: var(--app-radius); background: var(--app-nested); }
-@media (min-width: 992px) { .flyover-map { height: calc(100vh - var(--app-navbar-height) - 16.5rem); } }
+.flyover-map { height: 52vh; min-height: 18rem; isolation: isolate; border-radius: var(--app-radius); background: var(--app-nested); }
+/* While a zone is being made, the step under the map has to fit beside it. */
+.is-placing .flyover-map { height: 34vh; min-height: 13rem; }
+@media (min-width: 992px) { .flyover-map, .is-placing .flyover-map { height: calc(100vh - var(--app-navbar-height) - 15rem); } }
+/* Buttons over the map's corner. They sit on its tiles, which are light in
+   every theme, so they bring a surface of their own. */
+/* Next and Save stay in reach on a phone, however long the step is. */
+.zone-buttons { position: sticky; bottom: 0; z-index: 1; padding: 0.5rem 0 max(0.5rem, env(safe-area-inset-bottom)); background: var(--app-surface); }
+/* And clear of a toast. */
+body:has(.view-active #zone-form-card:not([hidden])) .toast-container { margin-bottom: calc(4.25rem + env(safe-area-inset-bottom)); }
+@media (min-width: 992px) {
+  .zone-buttons { position: static; }
+  body:has(.view-active #zone-form-card:not([hidden])) .toast-container { margin-bottom: env(safe-area-inset-bottom); }
+}
+.map-frame { position: relative; scroll-margin-top: calc(var(--app-navbar-height) + 0.5rem); }
+.map-tools { position: absolute; z-index: 1; top: 0.625rem; right: 0.625rem; display: grid; gap: 0.5rem; }
+.map-tool { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--app-border); background: var(--app-surface); color: var(--app-text); box-shadow: var(--app-shadow); }
+.map-tool:is(:hover, :active) { border-color: var(--app-border); background: var(--app-nested); color: var(--app-text); }
+.map-tool.is-on { background: var(--bs-primary); color: #ffffff; }
+.zone-radius { flex: none; width: 6.5rem; }
 /* The place search over the map. What it found lies over what is under it. */
 .places { position: relative; }
 .places-found { position: absolute; z-index: 5; top: 100%; left: 0; right: 0; margin-top: 0.25rem; padding: 0.5rem; border: 1px solid var(--app-border); border-radius: var(--app-radius); background: var(--app-surface); box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.2); }
@@ -598,9 +616,13 @@ html { scrollbar-gutter: stable; overflow-anchor: auto; }
 /* Someone else's shared map is open: the person's own zones step aside
    (js/shared_map.js). */
 .is-shared [data-own] { display: none !important; }
-.map-select { width: auto; min-width: 12rem; max-width: 100%; }
+.map-select { flex: 1 1 auto; width: auto; min-width: 0; max-width: 28rem; }
 .flyover-map .leaflet-control-attribution { font-size: 0.7rem; }
+/* Placing a zone: what is on the map is faint, and a tap goes through it to
+   the map. The zone's own dots stay under the finger. */
 .flyover-map.is-drawing { cursor: crosshair; }
+.flyover-map.is-drawing .aircraft-icon { opacity: 0.35; }
+.flyover-map.is-drawing :is(.aircraft-icon, .leaflet-overlay-pane .leaflet-interactive) { pointer-events: none !important; }
 .leaflet-container { font: inherit; }
 .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--app-surface); color: var(--app-text); }
 /* An aircraft's popup (popupParts in js/flyover_map.js). Its width is fixed

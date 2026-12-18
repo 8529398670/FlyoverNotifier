@@ -14,8 +14,8 @@ import (
 	models "flyovernotifier/server/models"
 )
 
-// The owner's Sources screen: the ADS-B services and the iPB connection. Both
-// belong to the whole server, so they are read from control.db whichever
+// The owner's Sources screen: the ADS-B services, the iPB connection and
+// the Pushover app token. All belong to the whole server, so they are read from control.db whichever
 // database the request is bound to.
 
 type sourceRow struct {
@@ -43,6 +43,8 @@ type sourcesReply struct {
 	Sources     []sourceRow `json:"sources"`
 	IPBURL      string      `json:"ipb_url"`
 	IPBTokenSet bool        `json:"ipb_token_set"`
+	PushoverOn       bool   `json:"pushover_on" jsonschema_description:"False when flyover.pushover_url is empty, which switches Pushover off."`
+	PushoverTokenSet bool   `json:"pushover_token_set"`
 }
 
 // @route("GET /api/owner/sources", summary="Where aircraft come from", tag="Owner", role=OWNER)
@@ -66,6 +68,9 @@ func ( handlers *Handlers ) listSources( c fiber.Ctx , in *apidoc.None ) ( reply
 	address , token , err := models.GetIPB( control )
 	if err != nil { return }
 	reply.IPBURL , reply.IPBTokenSet = address , token != ""
+	pushover , err := models.GetPushoverToken( control )
+	if err != nil { return }
+	reply.PushoverOn , reply.PushoverTokenSet = handlers.cfg().Flyover.PushoverURL != "" , pushover != ""
 	return
 }
 
@@ -167,6 +172,23 @@ func ( handlers *Handlers ) setIPB( c fiber.Ctx , in *ipbRequest ) ( reply *okRe
 	}
 	if err = models.SetIPB( control , address , token ); err != nil { return }
 	handlers.audit( c , logs.KindAdmin , "ipb connection set" , fiber.Map{ "removed": address == "" } )
+	reply = &okReply{ Ok: true }
+	return
+}
+
+type ownerPushoverRequest struct {
+	Token string `json:"token" jsonschema:"maxLength=200" jsonschema_description:"An app token from pushover.net/apps/build. Stored encrypted and never shown again. Empty removes it." error:"the Pushover app token is not valid"`
+}
+
+// @route("POST /api/owner/pushover", summary="Set the Pushover app token", tag="Owner", role=OWNER)
+func ( handlers *Handlers ) setOwnerPushover( c fiber.Ctx , in *ownerPushoverRequest ) ( reply *okReply , err error ) {
+	token := strings.TrimSpace( in.Token )
+	if pushoverCode( token ) == false {
+		err = refuse( fiber.StatusBadRequest , "the Pushover app token is not valid" )
+		return
+	}
+	if err = models.SetPushoverToken( handlers.Instances.Control() , token ); err != nil { return }
+	handlers.audit( c , logs.KindAdmin , "pushover app token set" , fiber.Map{ "removed": token == "" } )
 	reply = &okReply{ Ok: true }
 	return
 }

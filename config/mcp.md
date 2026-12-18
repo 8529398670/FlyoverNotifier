@@ -94,8 +94,10 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`notifications_get`](#notifications_get) | [`GET /api/notifications`](api.md#get-apinotifications) | any key | How alerts reach you |
 | [`notifications_remove_device`](#notifications_remove_device) | [`POST /api/notifications/devices/{device_id}/delete`](api.md#post-apinotificationsdevicesdevice_iddelete) | any key | Stop alerts to a device |
 | [`notifications_set_ipb_key`](#notifications_set_ipb_key) | [`POST /api/notifications/ipb-key`](api.md#post-apinotificationsipb-key) | any key | Set your iPB key |
+| [`notifications_set_pushover`](#notifications_set_pushover) | [`POST /api/notifications/pushover`](api.md#post-apinotificationspushover) | any key | Set up Pushover |
 | [`notifications_set_units`](#notifications_set_units) | [`POST /api/notifications/units`](api.md#post-apinotificationsunits) | any key | Choose miles or kilometers |
 | [`notifications_test`](#notifications_test) | [`POST /api/notifications/test`](api.md#post-apinotificationstest) | any key | Send yourself a test |
+| [`notifications_use_everywhere`](#notifications_use_everywhere) | [`POST /api/notifications/use-everywhere`](api.md#post-apinotificationsuse-everywhere) | any key | Switch a way to send on or off for all your zones |
 | [`places_history`](#places_history) | [`GET /api/places/history`](api.md#get-apiplaceshistory) | any key | Your past searches |
 | [`places_history_clear`](#places_history_clear) | [`POST /api/places/history/clear`](api.md#post-apiplaceshistoryclear) | any key | Forget your past searches |
 | [`places_providers`](#places_providers) | [`GET /api/places/providers`](api.md#get-apiplacesproviders) | any key | Who finds places for you |
@@ -1418,10 +1420,12 @@ A named view with its own zones and notifications. Add zones to it with map_id i
 | `center.lon` | number | yes |  |  |
 | `ipb` | boolean | yes |  | Send through iPB. |
 | `name` | string | yes | 1 to 80 characters |  |
-| `push` | boolean | yes |  | Send to your own devices. This, ipb and the quiet hours are for the zones with use_map_alerts. |
+| `push` | boolean | yes |  | Send to your own devices. This, pushover, ipb, urgency and the quiet hours are for the zones with use_map_alerts. |
+| `pushover` | boolean or null | no |  | Send through Pushover. Left out of a change, it stays as it was. |
 | `quiet_from` | string | no |  | HH:MM. Alerts from here to quiet_to are kept in the history and not sent. |
 | `quiet_to` | string | no |  | HH:MM, which may be the next morning. |
 | `time_zone` | string | no |  | The time zone of the quiet hours and windows, such as America/New_York. |
+| `urgency` | string or null | no | one of `quiet`, `normal`, `high`, `emergency` | How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was. |
 | `windows` | array of object | no |  | Alert only for aircraft that reach a zone in one of these times, at most 10. Empty is any time. |
 | `windows[].days` | array of integer | yes |  | The days it starts on: 0 is Sunday, 6 Saturday. |
 | `windows[].from` | string | yes |  | HH:MM. |
@@ -1498,7 +1502,7 @@ Shared, anyone signed in on this server who has its address can see its name, vi
 
 ## maps_update
 
-Replaces its name, view and notifications, so send them all. Its zones stay.
+Replaces its name, view and notifications, so send them all. Left out, pushover and urgency stay as they were. Its zones stay.
 
 |  |  |
 |---|---|
@@ -1517,10 +1521,12 @@ Replaces its name, view and notifications, so send them all. Its zones stay.
 | `ipb` | boolean | yes |  | Send through iPB. |
 | `map_id` | string | yes |  | The map's id, from GET /api/maps (maps_list over MCP). |
 | `name` | string | yes | 1 to 80 characters |  |
-| `push` | boolean | yes |  | Send to your own devices. This, ipb and the quiet hours are for the zones with use_map_alerts. |
+| `push` | boolean | yes |  | Send to your own devices. This, pushover, ipb, urgency and the quiet hours are for the zones with use_map_alerts. |
+| `pushover` | boolean or null | no |  | Send through Pushover. Left out of a change, it stays as it was. |
 | `quiet_from` | string | no |  | HH:MM. Alerts from here to quiet_to are kept in the history and not sent. |
 | `quiet_to` | string | no |  | HH:MM, which may be the next morning. |
 | `time_zone` | string | no |  | The time zone of the quiet hours and windows, such as America/New_York. |
+| `urgency` | string or null | no | one of `quiet`, `normal`, `high`, `emergency` | How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was. |
 | `windows` | array of object | no |  | Alert only for aircraft that reach a zone in one of these times, at most 10. Empty is any time. |
 | `windows[].days` | array of integer | yes |  | The days it starts on: 0 is Sunday, 6 Saturday. |
 | `windows[].from` | string | yes |  | HH:MM. |
@@ -1579,7 +1585,7 @@ How many bytes your files use, and your quota (files.quota_bytes_per_user, alway
 
 ## notifications_get
 
-Your devices, your units, and whether iPB is set up.
+Your devices, your units, and whether Pushover and iPB are set up.
 
 |  |  |
 |---|---|
@@ -1624,6 +1630,23 @@ Where iPB sends your alerts. It is stored encrypted and never shown again.
 |---|---|---|---|---|
 | `key` | string | yes | at most 200 characters | Your user key or a group key, from iPB. Empty removes it. |
 
+## notifications_set_pushover
+
+Where Pushover sends your alerts. What you send is checked with Pushover first, stored encrypted and never shown again.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/notifications/pushover`](api.md#post-apinotificationspushover) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `key` | string or null | no | at most 200 characters | Your user key or a group key, from pushover.net. Empty removes it; left out, the saved one stays. |
+| `token` | string or null | no | at most 200 characters | An app token of your own, to use in place of the server's. Empty removes it; left out, the saved one stays. |
+
 ## notifications_set_units
 
 The units your alerts and the web page are written in.
@@ -1642,7 +1665,7 @@ The units your alerts and the web page are written in.
 
 ## notifications_test
 
-Sends to every device you added and to iPB, and says how each one went.
+Sends to every device you added, to Pushover and to iPB, or only the one named, and says how each one went.
 
 |  |  |
 |---|---|
@@ -1654,6 +1677,26 @@ Sends to every device you added and to iPB, and says how each one went.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `channel` | string | no | one of `push`, `pushover`, `ipb` | Try only this one. Left out, all of them. |
+
+## notifications_use_everywhere
+
+For every zone and saved map you have, or only those named. Says which ones it changed, so that sending those back with the opposite undoes it.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/notifications/use-everywhere`](api.md#post-apinotificationsuse-everywhere) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `channel` | string | yes | one of `push`, `pushover`, `ipb` |  |
+| `map_ids` | array of string | no |  | Only these maps. |
+| `on` | boolean | yes |  |  |
+| `zone_ids` | array of string | no |  | Only these zones. With map_ids left out too, all your zones and maps. |
 
 ## places_history
 
@@ -1952,7 +1995,7 @@ A shared map and its zones as they are now, from any instance on this server. No
 
 ## shared_maps_import
 
-Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through iPB if you use it. Later changes to either one do not reach the other.
+Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through Pushover and iPB if you use them. Later changes to either one do not reach the other.
 
 |  |  |
 |---|---|
@@ -2075,13 +2118,15 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 | `points[].lat` | number | yes |  |  |
 | `points[].lon` | number | yes |  |  |
 | `push` | boolean | yes |  | Send to your own devices. |
+| `pushover` | boolean or null | no |  | Send through Pushover. Left out of a change, it stays as it was. |
 | `quiet_from` | string | no |  | HH:MM. Alerts from here to quiet_to are kept in the history and not sent. |
 | `quiet_to` | string | no |  | HH:MM, which may be the next morning. |
 | `radius_m` | number | no | 0 to 80000 | Meters, 50 to 80000. How large the place is, not how far to look: aircraft are looked for as far out as the warning time needs. |
 | `sensitivity` | integer | yes | 1 to 5 | For hearing and military: 1 only what is loud, 3 normal, 5 anything that might be made out. |
 | `shape` | string | yes | one of `circle`, `polygon`, `follow` | circle needs center and radius_m, polygon needs points, follow needs radius_m and goes where POST /api/location says you are. |
 | `time_zone` | string | no |  | The quiet hours' time zone, such as America/New_York. |
-| `use_map_alerts` | boolean | no |  | Use the map's push, ipb and quiet hours in place of the zone's own. |
+| `urgency` | string or null | no | one of `quiet`, `normal`, `high`, `emergency` | How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was. |
+| `use_map_alerts` | boolean | no |  | Use the map's push, pushover, ipb, urgency and quiet hours in place of the zone's own. |
 
 ## zones_delete
 
@@ -2134,7 +2179,7 @@ Undoes a delete from the last 10 minutes.
 
 ## zones_update
 
-Replaces every setting of the zone, so send them all.
+Replaces every setting of the zone, so send them all. Left out, pushover, urgency and map_id stay as they were.
 
 |  |  |
 |---|---|
@@ -2161,13 +2206,15 @@ Replaces every setting of the zone, so send them all.
 | `points[].lat` | number | yes |  |  |
 | `points[].lon` | number | yes |  |  |
 | `push` | boolean | yes |  | Send to your own devices. |
+| `pushover` | boolean or null | no |  | Send through Pushover. Left out of a change, it stays as it was. |
 | `quiet_from` | string | no |  | HH:MM. Alerts from here to quiet_to are kept in the history and not sent. |
 | `quiet_to` | string | no |  | HH:MM, which may be the next morning. |
 | `radius_m` | number | no | 0 to 80000 | Meters, 50 to 80000. How large the place is, not how far to look: aircraft are looked for as far out as the warning time needs. |
 | `sensitivity` | integer | yes | 1 to 5 | For hearing and military: 1 only what is loud, 3 normal, 5 anything that might be made out. |
 | `shape` | string | yes | one of `circle`, `polygon`, `follow` | circle needs center and radius_m, polygon needs points, follow needs radius_m and goes where POST /api/location says you are. |
 | `time_zone` | string | no |  | The quiet hours' time zone, such as America/New_York. |
-| `use_map_alerts` | boolean | no |  | Use the map's push, ipb and quiet hours in place of the zone's own. |
+| `urgency` | string or null | no | one of `quiet`, `normal`, `high`, `emergency` | How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was. |
+| `use_map_alerts` | boolean | no |  | Use the map's push, pushover, ipb, urgency and quiet hours in place of the zone's own. |
 | `zone_id` | string | yes |  | The zone's id, from GET /api/zones (zones_list over MCP). |
 
 ## HTTP only

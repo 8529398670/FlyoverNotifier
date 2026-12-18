@@ -73,9 +73,13 @@ type ZoneSettings struct {
 	Enabled   bool   `json:"enabled"`
 	Push      bool   `json:"push"`
 	IPB       bool   `json:"ipb"`
+	Pushover  bool   `json:"pushover,omitempty"`
+	// Urgency is for Pushover and iPB. Empty is from before there was a
+	// choice, and means high: see UrgencyOr.
+	Urgency   string `json:"urgency,omitempty"`
 	// MapID is the saved map the zone is in, "" for none. UseMapAlerts is
-	// whether that map's Push, IPB and quiet hours stand in for the zone's
-	// own (see Under).
+	// whether that map's ways to send, urgency and quiet hours stand in for
+	// the zone's own (see Under).
 	MapID        string `json:"map_id,omitempty"`
 	UseMapAlerts bool   `json:"use_map_alerts,omitempty"`
 }
@@ -223,9 +227,9 @@ func CreateZone( store *db.Store , user_id uint64 , settings ZoneSettings ) ( zo
 }
 
 // UpdateZone replaces the settings of one of the person's own zones. Anyone
-// else's is db.ErrNotFound. keep_map leaves it in the map it is in, with the
-// map's notifications or its own as before, whatever settings say.
-func UpdateZone( store *db.Store , user_id uint64 , zone_id string , settings ZoneSettings , keep_map bool ) ( zone *Zone , err error ) {
+// else's is db.ErrNotFound. What keep names stays as it was, whatever settings
+// say.
+func UpdateZone( store *db.Store , user_id uint64 , zone_id string , settings ZoneSettings , keep Keep ) ( zone *Zone , err error ) {
 	err = store.Write( func( tx *db.Tx ) ( tx_err error ) {
 		found := &Zone{}
 		if tx_err = tx.Get( db.BucketZones , []byte( zone_id ) , found ); tx_err != nil { return }
@@ -233,7 +237,9 @@ func UpdateZone( store *db.Store , user_id uint64 , zone_id string , settings Zo
 			tx_err = db.ErrNotFound
 			return
 		}
-		if keep_map {
+		if keep.Pushover { settings.Pushover = found.Pushover }
+		if keep.Urgency { settings.Urgency = found.Urgency }
+		if keep.Map {
 			settings.MapID , settings.UseMapAlerts = found.MapID , found.UseMapAlerts
 		} else if settings.MapID != "" {
 			if _ , tx_err = getMapTx( tx , user_id , settings.MapID ); tx_err != nil { return }

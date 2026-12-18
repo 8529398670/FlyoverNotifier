@@ -40,6 +40,14 @@ const Maps = {
       this.windows.push( this.newWindow() );
       this.paintWindows();
     } );
+    Ways.init( "maps" );
+    // Before the item's own click, for the reasons in Dom.rowMenu.
+    const menu = Dom.get( "maps-new" ).closest( ".dropdown-menu" );
+    const toggle = menu.parentElement.querySelector( "[data-bs-toggle]" );
+    menu.addEventListener( "click" , () => {
+      bootstrap.Dropdown.getOrCreateInstance( toggle ).hide();
+      toggle.focus( { preventScroll: true } );
+    } , true );
     [ "maps-when" , "maps-quiet" ].forEach( ( id ) => Dom.get( id ).addEventListener( "change" , () => this.paintForm() ) );
   },
 
@@ -165,7 +173,6 @@ const Maps = {
     if ( zones.length === 0 ) return I18n.get( "maps.watch_no_zones" );
     if ( this.watched( row ) ) return I18n.get( "maps.watch_on" ).replace( "{time}" , () => this.untilText( row.watch_until ) );
     if ( !row.alerts ) return I18n.get( "maps.watch_off" );
-    if ( row.windows.length === 0 ) return I18n.get( "maps.watch_any" );
     const times = row.windows.map( ( each ) => I18n.get( "maps.watch_time" )
       .replace( "{days}" , () => each.days.length === 7 ? I18n.get( "maps.watch_every_day" ) : each.days.map( ( day ) => this.dayName( day ) ).join( ", " ) )
       .replace( "{from}" , each.from ).replace( "{to}" , each.to ) );
@@ -175,15 +182,16 @@ const Maps = {
   paintWatch() {
     window.clearTimeout( this.watchTimer );
     const row = this.current();
-    Dom.show( Dom.get( "maps-watch" ) , Boolean( row ) );
-    if ( !row ) return;
+    const on = Boolean( row ) && this.watched( row );
+    // A map that always alerts has nothing to start, so nothing to say here.
+    const starts = Boolean( row ) && ( !row.alerts || row.windows.length > 0 );
+    Dom.show( Dom.get( "maps-watch" ) , on || starts );
+    if ( !on && !starts ) return;
     const zones = Zones.rows.filter( ( zone ) => zone.map_id === row.id && zone.enabled );
-    const on = this.watched( row );
     Dom.get( "maps-watch" ).classList.toggle( "alert-success" , on && zones.length > 0 );
     Dom.get( "maps-watch" ).classList.toggle( "alert-secondary" , !on || zones.length === 0 );
     Dom.text( Dom.get( "maps-watch-text" ) , this.watchText( row , zones ) );
-    // A map that always alerts has nothing to start.
-    Dom.show( Dom.get( "maps-watch-start" ) , !on && zones.length > 0 && ( !row.alerts || row.windows.length > 0 ) );
+    Dom.show( Dom.get( "maps-watch-start" ) , !on && zones.length > 0 );
     Dom.show( Dom.get( "maps-watch-stop" ) , on );
     const select = Dom.get( "maps-watch-length" );
     if ( select.options.length === 0 ) {
@@ -250,10 +258,8 @@ const Maps = {
 
   // How a map's zones alert, in a line.
   summary( row ) {
-    const ways = [];
-    if ( row.push ) ways.push( I18n.get( "maps.summary_push" ) );
-    if ( row.ipb ) ways.push( I18n.get( "maps.summary_ipb" ) );
-    const line = ways.length === 0 ? I18n.get( "maps.summary_silent" ) : I18n.get( "maps.summary_on" ).replace( "{ways}" , ways.join( ", " ) );
+    const silent = !Ways.names.some( ( name ) => row[ name ] );
+    const line = silent ? I18n.get( "maps.summary_silent" ) : I18n.get( "maps.summary_on" ).replace( "{ways}" , Ways.summary( row ) );
     if ( !row.quiet_from ) return line;
     return line + " " + I18n.get( "maps.summary_quiet" ).replace( "{from}" , row.quiet_from ).replace( "{to}" , row.quiet_to );
   },
@@ -279,15 +285,14 @@ const Maps = {
   open( row ) {
     Zones.close();
     this.editing = row ? row.id : "";
-    const start = row || { name: Places.nameInSight() , alerts: true , windows: [] , push: true , ipb: Notifications.ipbKeySet , quiet_from: "" , quiet_to: "" };
+    const start = row || { name: Places.nameInSight() , alerts: true , windows: [] , ...Ways.defaults() , quiet_from: "" , quiet_to: "" };
     Dom.text( Dom.get( "maps-form-title" ) , I18n.get( row ? "maps.edit_title" : "maps.new_title" ) );
     Dom.get( "maps-name" ).value = start.name;
     Dom.get( "maps-when" ).value = !start.alerts ? "started" : start.windows.length > 0 ? "times" : "any";
     // A copy: the saved row must not change under the form.
     this.windows = start.alerts && start.windows.length > 0 ? JSON.parse( JSON.stringify( start.windows ) ) : [ this.newWindow() ];
     this.paintWindows();
-    Dom.get( "maps-push" ).checked = start.push;
-    Dom.get( "maps-ipb" ).checked = start.ipb;
+    Ways.fill( "maps" , start );
     Dom.get( "maps-quiet" ).checked = start.quiet_from !== "";
     Dom.get( "maps-quiet-from" ).value = start.quiet_from || "22:00";
     Dom.get( "maps-quiet-to" ).value = start.quiet_to || "07:00";
@@ -363,7 +368,7 @@ const Maps = {
 
   settingsOf( row ) {
     const settings = {};
-    [ "name" , "center" , "zoom" , "alerts" , "windows" , "push" , "ipb" , "quiet_from" , "quiet_to" , "time_zone" ].forEach( ( field ) => { settings[ field ] = row[ field ]; } );
+    [ "name" , "center" , "zoom" , "alerts" , "windows" , "push" , "pushover" , "ipb" , "urgency" , "quiet_from" , "quiet_to" , "time_zone" ].forEach( ( field ) => { settings[ field ] = row[ field ]; } );
     return settings;
   },
 
@@ -400,8 +405,7 @@ const Maps = {
       name: Dom.get( "maps-name" ).value.trim(),
       alerts: when !== "started",
       windows: JSON.parse( JSON.stringify( windows ) ),
-      push: Dom.get( "maps-push" ).checked,
-      ipb: Dom.get( "maps-ipb" ).checked,
+      ...Ways.read( "maps" ),
       quiet_from: quiet ? Dom.get( "maps-quiet-from" ).value : "",
       quiet_to: quiet ? Dom.get( "maps-quiet-to" ).value : "",
       time_zone: quiet || windows.length > 0 ? Intl.DateTimeFormat().resolvedOptions().timeZone : "",

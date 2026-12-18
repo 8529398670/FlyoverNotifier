@@ -75,6 +75,10 @@ type FlyoverPrefs struct {
 	UserID uint64 `json:"user_id"`
 	Units  string `json:"units"`
 	IPBKey string `json:"ipb_key,omitempty"`
+	// PushoverKey is who Pushover sends to. PushoverToken is the person's own
+	// app token, used in place of the owner's. Both are sealed, as above.
+	PushoverKey   string `json:"pushover_key,omitempty"`
+	PushoverToken string `json:"pushover_token,omitempty"`
 	// SourcesOff is the aircraft sources this person does not want. Those not
 	// named are wanted, and so is one added later.
 	SourcesOff []string `json:"sources_off,omitempty"`
@@ -97,6 +101,14 @@ func GetFlyoverPrefs( store *db.Store , user_id uint64 ) ( prefs *FlyoverPrefs ,
 // OpenIPBKey is the person's iPB user key, "" when they have not set one.
 func ( prefs *FlyoverPrefs ) OpenIPBKey( store *db.Store ) ( key string , err error ) {
 	key , err = openFlyover( store , prefs.IPBKey )
+	return
+}
+
+// OpenPushover is the person's Pushover user key and own app token, each ""
+// when they have not set it.
+func ( prefs *FlyoverPrefs ) OpenPushover( store *db.Store ) ( key string , token string , err error ) {
+	if key , err = openFlyover( store , prefs.PushoverKey ); err != nil { return }
+	token , err = openFlyover( store , prefs.PushoverToken )
 	return
 }
 
@@ -136,6 +148,17 @@ func SetIPBKey( store *db.Store , user_id uint64 , key string ) ( err error ) {
 	sealed , err := sealFlyover( store , key )
 	if err != nil { return }
 	err = changePrefs( store , user_id , func( prefs *FlyoverPrefs ) { prefs.IPBKey = sealed } )
+	return
+}
+
+// SetPushover stores the person's Pushover user key and own app token; ""
+// removes one.
+func SetPushover( store *db.Store , user_id uint64 , key string , token string ) ( err error ) {
+	sealed_key , err := sealFlyover( store , key )
+	if err != nil { return }
+	sealed_token , err := sealFlyover( store , token )
+	if err != nil { return }
+	err = changePrefs( store , user_id , func( prefs *FlyoverPrefs ) { prefs.PushoverKey , prefs.PushoverToken = sealed_key , sealed_token } )
 	return
 }
 

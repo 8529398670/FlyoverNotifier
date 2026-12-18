@@ -177,7 +177,8 @@ const FlyoverMap = {
   paintPaths() {
     const button = Dom.get( "map-paths" );
     button.setAttribute( "aria-pressed" , String( this.allPaths ) );
-    button.classList.toggle( "active" , this.allPaths );
+    Dom.get( "map-paths-mark" ).classList.toggle( "bi-check-square" , this.allPaths );
+    Dom.get( "map-paths-mark" ).classList.toggle( "bi-square" , !this.allPaths );
   },
 
   // Far out, the icons are drawn smaller so they do not hide each other.

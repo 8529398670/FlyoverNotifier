@@ -1832,6 +1832,7 @@
           "channel": {
             "enum": [
               "push",
+              "pushover",
               "ipb"
             ],
             "type": "string"
@@ -2294,6 +2295,9 @@
           "push": {
             "type": "boolean"
           },
+          "pushover": {
+            "type": "boolean"
+          },
           "quiet_from": {
             "type": "string"
           },
@@ -2305,6 +2309,15 @@
             "type": "boolean"
           },
           "time_zone": {
+            "type": "string"
+          },
+          "urgency": {
+            "enum": [
+              "quiet",
+              "normal",
+              "high",
+              "emergency"
+            ],
             "type": "string"
           },
           "watch_until": {
@@ -2358,10 +2371,12 @@
           "ipb",
           "name",
           "push",
+          "pushover",
           "quiet_from",
           "quiet_to",
           "shared",
           "time_zone",
+          "urgency",
           "watch_until",
           "windows",
           "zoom"
@@ -3429,6 +3444,9 @@
           "push": {
             "type": "boolean"
           },
+          "pushover": {
+            "type": "boolean"
+          },
           "quiet_from": {
             "type": "string"
           },
@@ -3452,8 +3470,17 @@
           "time_zone": {
             "type": "string"
           },
+          "urgency": {
+            "enum": [
+              "quiet",
+              "normal",
+              "high",
+              "emergency"
+            ],
+            "type": "string"
+          },
           "use_map_alerts": {
-            "description": "True when the map's push, ipb and quiet hours are used in place of the zone's own.",
+            "description": "True when the map's push, pushover, ipb, urgency and quiet hours are used in place of the zone's own.",
             "type": "boolean"
           },
           "waiting": {
@@ -3475,12 +3502,14 @@
           "name",
           "points",
           "push",
+          "pushover",
           "quiet_from",
           "quiet_to",
           "radius_m",
           "sensitivity",
           "shape",
           "time_zone",
+          "urgency",
           "use_map_alerts",
           "waiting"
         ],
@@ -15488,8 +15517,15 @@
                     "type": "string"
                   },
                   "push": {
-                    "description": "Send to your own devices. This, ipb and the quiet hours are for the zones with use_map_alerts.",
+                    "description": "Send to your own devices. This, pushover, ipb, urgency and the quiet hours are for the zones with use_map_alerts.",
                     "type": "boolean"
+                  },
+                  "pushover": {
+                    "description": "Send through Pushover. Left out of a change, it stays as it was.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
                   },
                   "quiet_from": {
                     "description": "HH:MM. Alerts from here to quiet_to are kept in the history and not sent.",
@@ -15502,6 +15538,19 @@
                   "time_zone": {
                     "description": "The time zone of the quiet hours and windows, such as America/New_York.",
                     "type": "string"
+                  },
+                  "urgency": {
+                    "description": "How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was.",
+                    "enum": [
+                      "quiet",
+                      "normal",
+                      "high",
+                      "emergency"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "windows": {
                     "description": "Alert only for aircraft that reach a zone in one of these times, at most 10. Empty is any time.",
@@ -15611,7 +15660,7 @@
     },
     "/api/maps/{map_id}": {
       "post": {
-        "description": "Replaces its name, view and notifications, so send them all. Its zones stay.",
+        "description": "Replaces its name, view and notifications, so send them all. Left out, pushover and urgency stay as they were. Its zones stay.",
         "operationId": "post_api_maps_map_id",
         "parameters": [
           {
@@ -15664,8 +15713,15 @@
                     "type": "string"
                   },
                   "push": {
-                    "description": "Send to your own devices. This, ipb and the quiet hours are for the zones with use_map_alerts.",
+                    "description": "Send to your own devices. This, pushover, ipb, urgency and the quiet hours are for the zones with use_map_alerts.",
                     "type": "boolean"
+                  },
+                  "pushover": {
+                    "description": "Send through Pushover. Left out of a change, it stays as it was.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
                   },
                   "quiet_from": {
                     "description": "HH:MM. Alerts from here to quiet_to are kept in the history and not sent.",
@@ -15678,6 +15734,19 @@
                   "time_zone": {
                     "description": "The time zone of the quiet hours and windows, such as America/New_York.",
                     "type": "string"
+                  },
+                  "urgency": {
+                    "description": "How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was.",
+                    "enum": [
+                      "quiet",
+                      "normal",
+                      "high",
+                      "emergency"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "windows": {
                     "description": "Alert only for aircraft that reach a zone in one of these times, at most 10. Empty is any time.",
@@ -16243,7 +16312,7 @@
     },
     "/api/notifications": {
       "get": {
-        "description": "Your devices, your units, and whether iPB is set up.",
+        "description": "Your devices, your units, and whether Pushover and iPB are set up.",
         "operationId": "get_api_notifications",
         "responses": {
           "200": {
@@ -16265,6 +16334,26 @@
                       "description": "The owner has connected an iPB server.",
                       "type": "boolean"
                     },
+                    "pushover_key_set": {
+                      "description": "You have saved your Pushover user key. It is never shown again.",
+                      "type": "boolean"
+                    },
+                    "pushover_on": {
+                      "description": "False when Pushover is switched off on this server.",
+                      "type": "boolean"
+                    },
+                    "pushover_ready": {
+                      "description": "Alerts can be sent to you through Pushover.",
+                      "type": "boolean"
+                    },
+                    "pushover_server_token": {
+                      "description": "The owner has set an app token, so your user key is all you need.",
+                      "type": "boolean"
+                    },
+                    "pushover_token_set": {
+                      "description": "You have saved an app token of your own, which is used in place of the server's.",
+                      "type": "boolean"
+                    },
                     "units": {
                       "enum": [
                         "us",
@@ -16277,6 +16366,11 @@
                     "devices",
                     "ipb_key_set",
                     "ipb_ready",
+                    "pushover_key_set",
+                    "pushover_on",
+                    "pushover_ready",
+                    "pushover_server_token",
+                    "pushover_token_set",
                     "units"
                   ],
                   "type": "object"
@@ -16471,9 +16565,100 @@
         ]
       }
     },
+    "/api/notifications/pushover": {
+      "post": {
+        "description": "Where Pushover sends your alerts. What you send is checked with Pushover first, stored encrypted and never shown again.",
+        "operationId": "post_api_notifications_pushover",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "key": {
+                    "description": "Your user key or a group key, from pushover.net. Empty removes it; left out, the saved one stays.",
+                    "maxLength": 200,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "token": {
+                    "description": "An app token of your own, to use in place of the server's. Empty removes it; left out, the saved one stays.",
+                    "maxLength": 200,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "checked": {
+                      "description": "Pushover confirmed the key and token. False when it could not be asked, or there was nothing to ask about.",
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "checked",
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Set up Pushover",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
     "/api/notifications/test": {
       "post": {
-        "description": "Sends to every device you added and to iPB, and says how each one went.",
+        "description": "Sends to every device you added, to Pushover and to iPB, or only the one named, and says how each one went.",
         "operationId": "post_api_notifications_test",
         "requestBody": {
           "content": {
@@ -16481,6 +16666,15 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "channel": {
+                    "description": "Try only this one. Left out, all of them.",
+                    "enum": [
+                      "push",
+                      "pushover",
+                      "ipb"
+                    ],
+                    "type": "string"
+                  },
                   "csrf_token": {
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
@@ -16499,7 +16693,7 @@
                 "schema": {
                   "properties": {
                     "outcomes": {
-                      "description": "One for each device and iPB. Empty when there is nothing to send to.",
+                      "description": "One for each device, Pushover and iPB. Empty when there is nothing to send to.",
                       "items": {
                         "$ref": "#/components/schemas/NotificationOutcome"
                       },
@@ -16621,6 +16815,119 @@
           }
         ],
         "summary": "Choose miles or kilometers",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/notifications/use-everywhere": {
+      "post": {
+        "description": "For every zone and saved map you have, or only those named. Says which ones it changed, so that sending those back with the opposite undoes it.",
+        "operationId": "post_api_notifications_use_everywhere",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "channel": {
+                    "enum": [
+                      "push",
+                      "pushover",
+                      "ipb"
+                    ],
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "map_ids": {
+                    "description": "Only these maps.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 50,
+                    "type": "array"
+                  },
+                  "on": {
+                    "type": "boolean"
+                  },
+                  "zone_ids": {
+                    "description": "Only these zones. With map_ids left out too, all your zones and maps.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "channel",
+                  "on"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "map_ids": {
+                      "description": "The maps this changed.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "zone_ids": {
+                      "description": "The zones this changed.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "map_ids",
+                    "zone_ids"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Switch a way to send on or off for all your zones",
         "tags": [
           "Notifications"
         ]
@@ -19167,6 +19474,81 @@
       },
       "x-feature": "api_keys"
     },
+    "/api/owner/pushover": {
+      "post": {
+        "operationId": "post_api_owner_pushover",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "token": {
+                    "description": "An app token from pushover.net/apps/build. Stored encrypted and never shown again. Empty removes it.",
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Set the Pushover app token",
+        "tags": [
+          "Owner"
+        ],
+        "x-required-role": "owner"
+      }
+    },
     "/api/owner/settings": {
       "get": {
         "operationId": "get_api_owner_settings",
@@ -19290,6 +19672,13 @@
                     "ipb_url": {
                       "type": "string"
                     },
+                    "pushover_on": {
+                      "description": "False when flyover.pushover_url is empty, which switches Pushover off.",
+                      "type": "boolean"
+                    },
+                    "pushover_token_set": {
+                      "type": "boolean"
+                    },
                     "sources": {
                       "items": {
                         "$ref": "#/components/schemas/AircraftSource"
@@ -19300,6 +19689,8 @@
                   "required": [
                     "ipb_token_set",
                     "ipb_url",
+                    "pushover_on",
+                    "pushover_token_set",
                     "sources"
                   ],
                   "type": "object"
@@ -21820,7 +22211,7 @@
     },
     "/api/shared-maps/{address}/import": {
       "post": {
-        "description": "Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through iPB if you use it. Later changes to either one do not reach the other.",
+        "description": "Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through Pushover and iPB if you use them. Later changes to either one do not reach the other.",
         "operationId": "post_api_shared_maps_address_import",
         "parameters": [
           {
@@ -22600,6 +22991,13 @@
                     "description": "Send to your own devices.",
                     "type": "boolean"
                   },
+                  "pushover": {
+                    "description": "Send through Pushover. Left out of a change, it stays as it was.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
                   "quiet_from": {
                     "description": "HH:MM. Alerts from here to quiet_to are kept in the history and not sent.",
                     "type": "string"
@@ -22633,8 +23031,21 @@
                     "description": "The quiet hours' time zone, such as America/New_York.",
                     "type": "string"
                   },
+                  "urgency": {
+                    "description": "How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was.",
+                    "enum": [
+                      "quiet",
+                      "normal",
+                      "high",
+                      "emergency"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "use_map_alerts": {
-                    "description": "Use the map's push, ipb and quiet hours in place of the zone's own.",
+                    "description": "Use the map's push, pushover, ipb, urgency and quiet hours in place of the zone's own.",
                     "type": "boolean"
                   }
                 },
@@ -22703,7 +23114,7 @@
     },
     "/api/zones/{zone_id}": {
       "post": {
-        "description": "Replaces every setting of the zone, so send them all.",
+        "description": "Replaces every setting of the zone, so send them all. Left out, pushover, urgency and map_id stay as they were.",
         "operationId": "post_api_zones_zone_id",
         "parameters": [
           {
@@ -22819,6 +23230,13 @@
                     "description": "Send to your own devices.",
                     "type": "boolean"
                   },
+                  "pushover": {
+                    "description": "Send through Pushover. Left out of a change, it stays as it was.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
                   "quiet_from": {
                     "description": "HH:MM. Alerts from here to quiet_to are kept in the history and not sent.",
                     "type": "string"
@@ -22852,8 +23270,21 @@
                     "description": "The quiet hours' time zone, such as America/New_York.",
                     "type": "string"
                   },
+                  "urgency": {
+                    "description": "How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was.",
+                    "enum": [
+                      "quiet",
+                      "normal",
+                      "high",
+                      "emergency"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "use_map_alerts": {
-                    "description": "Use the map's push, ipb and quiet hours in place of the zone's own.",
+                    "description": "Use the map's push, pushover, ipb, urgency and quiet hours in place of the zone's own.",
                     "type": "boolean"
                   }
                 },

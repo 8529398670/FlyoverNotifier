@@ -22,7 +22,8 @@ plain http on your own machine, first set `server.secure_cookies: false` in
 
 The owner signs in to the server itself, not to a place with zones:
 
-1. **Aircraft sources**: add keys, and connect iPB if you use it.
+1. **Aircraft sources**: add keys, and a Pushover app token or your iPB
+   server if you use them.
 2. **Instances**: open the instance, then **Users**: make an account for
    yourself and for each person, and send them their login links.
 
@@ -32,6 +33,16 @@ over https.
 
 ## Zones
 
+**Add a zone**, on the Map screen, asks three things:
+
+1. **Where**: use your location, find an address or tap the map, then set the
+   size. You can draw a shape instead, or have the zone go where you go.
+2. **What to tell you about**, and how far ahead.
+3. **A name, and how to notify you.** The height limit, ground height, quiet
+   hours and which map it belongs to are under **More options**.
+
+**Change** on a zone shows all three at once.
+
 | Setting | Meaning |
 |---|---|
 | Anything I could hear | Probably loud enough to hear at the zone's nearest edge, judged by kind of aircraft and distance |
@@ -39,8 +50,9 @@ over https.
 | Only military | Like the first, for military aircraft only |
 | Warn me | 1 to 10 minutes ahead, when it can be seen coming that early |
 
-**Around me** zones follow a phone while the page is open and **Follow my
-location** is on. The position is kept in memory only, and forgotten after 10
+A zone that goes where you go (**Go where I go instead**) follows a phone while
+the page is open and **Follow my location** is on. Every other zone is watched
+with the page closed. The position is kept in memory only, and forgotten after 10
 minutes. An API key can send it too: `POST /api/location`.
 
 ## The map
@@ -48,7 +60,7 @@ minutes. An API key can send it too: `POST /api/location`.
 Aircraft show wherever the map is scrolled, with or without a zone there. A
 place nobody is looking at yet takes a few seconds to fill in. Zoomed out past
 about 1,000 miles across, only aircraft around the middle of the map are found,
-and the line above it says so.
+and the line below it says so.
 
 - Each aircraft is drawn as what it is: airliner, small propeller plane,
   helicopter, fighter, tanker and so on, 30 in all. **What the icons mean**,
@@ -73,7 +85,8 @@ and the line above it says so.
 - Each moving aircraft has a line for where it is expected to go in the next 4
   minutes. A thick red line is due an alert. A dashed purple one crosses a zone or
   comes near you but is not due an alert, or not yet: it turns red once it is.
-  **All paths** switches between every line and only those two.
+  **Show every path**, in the **⋯** menu, switches between every line and only
+  those two.
 - A dot marks each place a line crosses a zone's edge: filled going in, hollow
   coming out. Every crossing is marked, even one that would not alert, such as
   an aircraft above the zone's height limit.
@@ -84,8 +97,8 @@ and the line above it says so.
 Type a country, city or address in the box above the map. Places you searched
 for before show at once, marked with a clock, and nothing is asked again for
 them. After 3 letters, suggestions follow. Pick one to go there, or press Enter
-for a full search. From there, **Save as a map** starts a map of it, with the
-name filled in. A chosen map that does not cover the place is let go, so a new
+for a full search. From there, **Save as a map**, in the **⋯** menu, starts a map
+of it, with the name filled in. A chosen map that does not cover the place is let go, so a new
 zone does not end up in it.
 
 **Address search** is where each person picks who finds places for them:
@@ -115,10 +128,10 @@ zone does not end up in it.
 notifications of its own. Pick one from the list above the map, or **All my
 zones** for everything.
 
-- Circles, shapes and **Around me** zones added while a map is open go in it. A
-  zone can be moved to another map from its own form.
-- A map's notifications apply to its zones: this device, iPB, and quiet hours. A
-  zone can keep its own instead.
+- Zones added while a map is open go in it. A zone can be moved to another
+  map from its own form.
+- A map's notifications apply to its zones: which ways to notify you,
+  how urgently, and quiet hours. A zone can keep its own instead.
 - Its zones alert whether or not the map is open, when the map says: see below.
 - Deleting a map deletes its zones too. Undo brings both back, for 10 minutes.
 - Each map has its own address, which the address bar shows while it is open.
@@ -136,14 +149,14 @@ zones** for everything.
 For the last two, **Go** over the map watches it for as long as you choose, from
 15 minutes to 24 hours, starting now, and then it goes back to its settings. The
 server does the watching, so you can press Go, close the page and drive. Go also
-overrides the map's and its zones' quiet hours. **Around me** zones still need the
-page open, to know where you are.
+overrides the map's and its zones' quiet hours. A zone that goes where you go
+still needs the page open, to know where you are.
 
 Over the API: `POST /api/maps/{map_id}/watch` with `minutes`, 0 to stop.
 
 ### Sharing a map
 
-**Share** on an open map gives a link to it. Until then, only you can open the
+**Share**, in an open map's **⋯** menu, gives a link to it. Until then, only you can open the
 address.
 
 - Anyone signed in on this server who has the link can open it, in any instance.
@@ -156,10 +169,33 @@ address.
 
 ## Alerts
 
-- **This device**: turn it on under Notifications. On an iPhone or iPad, add
-  the site to the Home Screen first.
-- **iPB**: the owner sets its address and app token, and each person adds their
-  own iPB user key.
+Set these up under **Notifications**, each with its own **Send a test**, then
+choose in each zone or map which ones it uses:
+
+- **My devices**: turned on from each device. On an iPhone or iPad, add the site
+  to the Home Screen first.
+- **Pushover**: each person adds their user key. Alerts are sent with the
+  server's app token, which the owner sets under **Aircraft sources**, or with
+  the person's own if they add one. If their own stops working, the server's is
+  not used in its place.
+- **iPB**: the owner sets its address and app token under **Aircraft sources**,
+  and each person adds their own iPB user key. The address has to be one this
+  server can reach.
+
+A zone made before one of these was set up does not use it. **Use for all of
+them**, beside it under Notifications, switches it on everywhere.
+
+Each zone or map also has an urgency for Pushover and iPB:
+
+| Urgency | Pushover priority | What it does |
+|---|---|---|
+| Quiet | -1 | Shows up without a sound |
+| Normal | 0 | Like any other notification |
+| High, used at first | 1 | Gets through quiet hours set in Pushover |
+| Emergency | 2 | Repeats every 30 seconds until acknowledged, or the aircraft has passed |
+
+`flyover.pushover_url` in `config/config.yaml` is where Pushover messages go.
+Empty switches Pushover off.
 
 An aircraft alerts once per zone, and again only after 15 minutes away.
 

@@ -15,7 +15,7 @@ var rekeyFields = map[string]map[string]string{
 	db.BucketWebhooks: { "secret": encryption.PurposeWebhooks },
 	db.BucketFiles:    { "key": encryption.PurposeFiles },
 	db.BucketSources:      { "key": encryption.PurposeFlyover },
-	db.BucketFlyoverPrefs: { "ipb_key": encryption.PurposeFlyover },
+	db.BucketFlyoverPrefs: { "ipb_key": encryption.PurposeFlyover , "pushover_key": encryption.PurposeFlyover , "pushover_token": encryption.PurposeFlyover },
 	db.BucketPushKeys:     { "private_key": encryption.PurposeFlyover },
 }
 

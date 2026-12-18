@@ -149,6 +149,7 @@ undo:
   place_provider: "address search change"
   zone_add: "zone added"
   zone_change: "zone changed"
+  use_everywhere: "switched on for all zones"
   zone_delete: "zone deleted"
   undone: "Undone:"
   redone: "Redone:"
@@ -1000,10 +1001,12 @@ instances:
 # The map (static/js/flyover_map.js, follow.js).
 map:
   heading: "Map"
+  # A menu button beside the map picker.
+  more_button: "More for this map"
   fit_button: "Show my zones"
   # A switch: lines for every aircraft, or only for those that will reach a
   # zone or come near the reader.
-  paths_button: "All paths"
+  paths_button: "Show every path"
   follow_start: "Follow my location"
   follow_stop: "Following you: stop"
   # {count} is a number.
@@ -1172,7 +1175,6 @@ maps:
   watch_hours: "{count} hours"
   # {time} is a time of day, with the day when that is not today.
   watch_on: "Watching until {time}. The server does it, so you can close this page."
-  watch_any: "Always watching, even with this page closed. To watch only when you press Go, use Edit."
   watch_times: "Watches {times}."
   # One set time in that line. {days} is names of days, or the one after it.
   watch_time: "{days} {from} to {to}"
@@ -1183,10 +1185,8 @@ maps:
   zones_heading: "Zones in {map}"
   # Under that heading.
   summary_silent: "Alerts are only kept under Past alerts."
-  # {ways} is one or both of the two after it.
+  # {ways} is names from ways below.
   summary_on: "Alerts go to {ways}."
-  summary_push: "your devices"
-  summary_ipb: "iPB"
   summary_quiet: "Quiet {from} to {to}."
 
 # A map someone else shared, opened from its link (static/js/shared_map.js).
@@ -1204,16 +1204,28 @@ shared_map:
 zones:
   heading: "Your zones"
   empty: "No zones here yet. Add a place to watch."
-  add_circle: "Circle"
-  add_polygon: "Shape"
-  add_follow: "Around me"
+  add_button: "Add a zone"
   new_title: "New zone"
+  # Making a zone, a step at a time.
+  step_count: "Step {step} of {steps}"
+  step_where: "Where is it?"
+  step_notify: "Name and notifications"
+  next_button: "Next"
+  back_button: "Back"
+  use_location: "Use my location"
+  find_address: "Find an address"
+  location_failed: "Your location could not be found just now. Tap the map instead."
+  size_label: "Size"
+  # What kind of zone to make instead of the one showing.
+  shape_circle: "Use a circle instead"
+  shape_polygon: "Draw a shape instead"
+  shape_follow: "Go where I go instead"
   edit_title: "Change zone"
   default_name: "Home"
   default_name_follow: "Around me"
-  draw_circle: "Tap the map where the zone should be. Drag the dot to move it."
+  draw_circle: "Tap the map, or use one of these. Drag the dot to move it."
   draw_polygon: "Tap the map to add corners. Drag a corner to move it, or tap it to remove it."
-  draw_follow: "This zone goes where you go while the map is open on your phone and following is on."
+  draw_follow: "This zone moves with you, but only while this page is open on your phone. Any other zone is watched even with the page closed."
   need_center: "Tap the map to choose where the zone is."
   need_corners: "Tap at least three corners on the map."
   name_label: "Name"
@@ -1234,9 +1246,6 @@ zones:
   sensitivity_5: "Anything that might be made out"
   lead_label: "Warn me"
   lead_text: "About {count} min before, when it can be seen coming that early"
-  push_label: "Notify my devices"
-  ipb_label: "Send through iPB"
-  channels_help: "Set up notifications"
   more_heading: "More options"
   ceiling_label: "Ignore aircraft above ({unit})"
   ceiling_help: "Above sea level. Leave empty for no limit."
@@ -1259,10 +1268,32 @@ zones:
   summary_overhead: "Overhead"
   summary_military: "Military"
   summary: "{mode}, {count} min warning"
-  summary_own: "own notifications"
   map_label: "Map"
   map_none: "Not in a map"
-  map_alerts_label: "Use the map's notifications"
+  # {map} is its name.
+  map_alerts_label: "Use the notifications of {map}"
+
+# The ways an alert can be sent, in a zone's form and a map's
+# (static/js/ways.js), and as names wherever one is mentioned.
+ways:
+  heading: "Notify me with"
+  push: "My devices"
+  pushover: "Pushover"
+  ipb: "iPB"
+  # A link beside one that is not ready to use.
+  set_up: "Set up"
+  silent: "Nothing here can reach you yet, so alerts will only be kept under Past alerts."
+  # In place of the names, under a zone.
+  summary_none: "not sent"
+  urgency_label: "Pushover and iPB urgency"
+  urgency_quiet: "Quiet"
+  urgency_normal: "Normal"
+  urgency_high: "High"
+  urgency_emergency: "Emergency"
+  urgency_quiet_help: "Shows up without a sound."
+  urgency_normal_help: "Like any other notification."
+  urgency_high_help: "Gets through the quiet hours you set in Pushover."
+  urgency_emergency_help: "Repeats every 30 seconds until you acknowledge it or the aircraft has passed."
 
 # Past alerts (static/js/alerts.js), and the words of an alert
 # (server/flyover/message.go). {aircraft} is a name and a type, such as
@@ -1304,12 +1335,14 @@ alerts:
 # How alerts reach a person (static/js/notifications.js).
 notifications:
   heading: "Notifications"
+  description: "Set up any of these, then choose in each zone which ones it uses. They all work with this page closed."
+  badge_on: "On"
+  badge_off: "Off"
   install_heading: "On an iPhone or iPad, add this to your Home Screen first"
   install_intro: "Apple only allows notifications from web apps on the Home Screen."
   install_step_share: "Tap the Share button in Safari."
   install_step_add: "Tap Add to Home Screen."
   install_step_open: "Open the new icon and come back to this screen."
-  device_heading: "This device"
   status_on: "Alerts are on for this device."
   status_off: "Alerts are off for this device."
   status_denied: "Notifications are blocked for this site. Allow them in the browser's or phone's settings."
@@ -1318,11 +1351,11 @@ notifications:
   enable_button: "Turn on alerts"
   disable_button: "Turn off alerts"
   test_button: "Send a test"
-  test_none: "There is nothing to send to yet. Turn on alerts, or add your iPB key."
+  test_none_push: "There is no device to send to. Turn on alerts first."
+  test_none_pushover: "Pushover is not set up yet."
+  test_none_ipb: "iPB is not set up yet."
   test_ok: "{channel}: sent"
   test_failed: "{channel}: failed, {reason}"
-  channel_push: "Device"
-  channel_ipb: "iPB"
   devices_heading: "Your devices"
   devices_empty: "No devices yet."
   table_device: "Device"
@@ -1331,13 +1364,27 @@ notifications:
   device_unknown: "Browser"
   device_remove: "Remove"
   device_remove_confirm: "Stop alerts to this device? They can be turned on again from the device itself."
-  ipb_heading: "iPB"
-  ipb_unavailable: "iPB is not connected on this server. Its owner can connect it under Aircraft sources."
+  ipb_unavailable: "iPB is not connected on this server yet. Its owner can connect it under Aircraft sources, and then you add your key here."
   ipb_on: "Your iPB key is saved. Zones with iPB switched on use it."
   ipb_off: "Add your iPB user key to get alerts through iPB too."
   ipb_label: "Your iPB user key"
-  ipb_save: "Save key"
-  ipb_remove: "Remove key"
+  key_save: "Save"
+  key_remove: "Remove"
+  pushover_unavailable: "Pushover is switched off on this server."
+  pushover_on: "Your Pushover key is saved. Zones with Pushover switched on use it."
+  pushover_on_own: "Your Pushover key is saved, and alerts are sent with your own app token. Zones with Pushover switched on use it."
+  pushover_off: "Add your Pushover user key to get alerts there."
+  pushover_need_token: "This server has no Pushover app token yet. Its owner can add one under Aircraft sources, or you can use your own below."
+  pushover_key_label: "Your Pushover user key"
+  pushover_key_help: "On the front page of pushover.net once you sign in. Leave empty to keep a saved one."
+  pushover_own_heading: "Use my own app token"
+  pushover_token_label: "Your app token"
+  pushover_token_help: "From pushover.net/apps/build. It is used in place of this server's. Leave empty to keep a saved one."
+  pushover_token_remove: "Stop using my own token"
+  pushover_unchecked: "Saved, but Pushover could not be reached to check it. Send a test to be sure."
+  # For zones and maps made before this was set up. Both are counts.
+  offer: "Not used yet by {zones} of your zones and {maps} of your maps."
+  offer_button: "Use for all of them"
   units_heading: "Units"
   units_us: "Miles and feet"
   units_metric: "Kilometers and meters"
@@ -1426,6 +1473,12 @@ sources:
   key_pair_help: "Enter the client id and secret as id:secret."
   key_help: "Stored encrypted, and never shown again."
   key_save: "Save key"
+  pushover_heading: "Pushover"
+  pushover_description: "One app token sends alerts for everyone here who adds their own Pushover user key. Anyone can use a token of their own instead."
+  # A link after it.
+  pushover_link: "Get a token"
+  pushover_saved: "Saved. Enter another to replace it."
+  pushover_off: "Switched off: flyover.pushover_url is empty in config.yaml."
   ipb_heading: "iPB"
   ipb_description: "Your iPB server sends alerts for anyone who adds their own iPB key. Clear the address to disconnect it."
   ipb_url: "iPB address"

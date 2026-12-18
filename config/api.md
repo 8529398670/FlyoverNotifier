@@ -3428,6 +3428,7 @@ Accounts matching a name
 | POST | [`/api/owner/portal/connect`](#post-apiownerportalconnect) | Connect ProjectPortal | browser session only, the owner |
 | POST | [`/api/owner/portal/disconnect`](#post-apiownerportaldisconnect) | Disconnect ProjectPortal | browser session only, the owner |
 | POST | [`/api/owner/portal/owner-sign-in`](#post-apiownerportalowner-sign-in) | Let ProjectPortal sign you in | browser session only, the owner |
+| POST | [`/api/owner/pushover`](#post-apiownerpushover) | Set the Pushover app token | browser session only, the owner |
 | GET | [`/api/owner/settings`](#get-apiownersettings) | config.yaml, as a form | browser session only, the owner |
 | POST | [`/api/owner/settings`](#post-apiownersettings) | Save settings | browser session only, the owner |
 | GET | [`/api/owner/sources`](#get-apiownersources) | Where aircraft come from | browser session only, the owner |
@@ -3819,6 +3820,28 @@ on true lets the service account user_id make one-time, 15-minute login links fo
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
 
+### POST /api/owner/pushover
+
+Set the Pushover app token
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `token` | string | yes | at most 200 characters | An app token from pushover.net/apps/build. Stored encrypted and never shown again. Empty removes it. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
 ### GET /api/owner/settings
 
 config.yaml, as a form
@@ -3868,6 +3891,8 @@ Where aircraft come from
 |---|---|---|---|---|
 | `ipb_token_set` | boolean | yes |  |  |
 | `ipb_url` | string | yes |  |  |
+| `pushover_on` | boolean | yes |  | False when flyover.pushover_url is empty, which switches Pushover off. |
+| `pushover_token_set` | boolean | yes |  |  |
 | `sources` | array of [`AircraftSource`](#aircraftsource) | yes |  |  |
 
 ### POST /api/owner/sources/{name}/enabled
@@ -4838,10 +4863,12 @@ A named view with its own zones and notifications. Add zones to it with map_id i
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `ipb` | boolean | yes |  | Send through iPB. |
 | `name` | string | yes | 1 to 80 characters |  |
-| `push` | boolean | yes |  | Send to your own devices. This, ipb and the quiet hours are for the zones with use_map_alerts. |
+| `push` | boolean | yes |  | Send to your own devices. This, pushover, ipb, urgency and the quiet hours are for the zones with use_map_alerts. |
+| `pushover` | boolean or null | no |  | Send through Pushover. Left out of a change, it stays as it was. |
 | `quiet_from` | string | no |  | HH:MM. Alerts from here to quiet_to are kept in the history and not sent. |
 | `quiet_to` | string | no |  | HH:MM, which may be the next morning. |
 | `time_zone` | string | no |  | The time zone of the quiet hours and windows, such as America/New_York. |
+| `urgency` | string or null | no | one of `quiet`, `normal`, `high`, `emergency` | How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was. |
 | `windows` | array of object | no |  | Alert only for aircraft that reach a zone in one of these times, at most 10. Empty is any time. |
 | `windows[].days` | array of integer | yes |  | The days it starts on: 0 is Sunday, 6 Saturday. |
 | `windows[].from` | string | yes |  | HH:MM. |
@@ -4857,7 +4884,7 @@ A named view with its own zones and notifications. Add zones to it with map_id i
 
 Change a saved map
 
-Replaces its name, view and notifications, so send them all. Its zones stay.
+Replaces its name, view and notifications, so send them all. Left out, pushover and urgency stay as they were. Its zones stay.
 
 |  |  |
 |---|---|
@@ -4882,10 +4909,12 @@ Replaces its name, view and notifications, so send them all. Its zones stay.
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `ipb` | boolean | yes |  | Send through iPB. |
 | `name` | string | yes | 1 to 80 characters |  |
-| `push` | boolean | yes |  | Send to your own devices. This, ipb and the quiet hours are for the zones with use_map_alerts. |
+| `push` | boolean | yes |  | Send to your own devices. This, pushover, ipb, urgency and the quiet hours are for the zones with use_map_alerts. |
+| `pushover` | boolean or null | no |  | Send through Pushover. Left out of a change, it stays as it was. |
 | `quiet_from` | string | no |  | HH:MM. Alerts from here to quiet_to are kept in the history and not sent. |
 | `quiet_to` | string | no |  | HH:MM, which may be the next morning. |
 | `time_zone` | string | no |  | The time zone of the quiet hours and windows, such as America/New_York. |
+| `urgency` | string or null | no | one of `quiet`, `normal`, `high`, `emergency` | How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was. |
 | `windows` | array of object | no |  | Alert only for aircraft that reach a zone in one of these times, at most 10. Empty is any time. |
 | `windows[].days` | array of integer | yes |  | The days it starts on: 0 is Sunday, 6 Saturday. |
 | `windows[].from` | string | yes |  | HH:MM. |
@@ -5240,7 +5269,7 @@ A shared map and its zones as they are now, from any instance on this server. No
 
 Copy a shared map to your own
 
-Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through iPB if you use it. Later changes to either one do not reach the other.
+Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through Pushover and iPB if you use them. Later changes to either one do not reach the other.
 
 |  |  |
 |---|---|
@@ -5329,13 +5358,15 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 | `points[].lat` | number | yes |  |  |
 | `points[].lon` | number | yes |  |  |
 | `push` | boolean | yes |  | Send to your own devices. |
+| `pushover` | boolean or null | no |  | Send through Pushover. Left out of a change, it stays as it was. |
 | `quiet_from` | string | no |  | HH:MM. Alerts from here to quiet_to are kept in the history and not sent. |
 | `quiet_to` | string | no |  | HH:MM, which may be the next morning. |
 | `radius_m` | number | no | 0 to 80000 | Meters, 50 to 80000. How large the place is, not how far to look: aircraft are looked for as far out as the warning time needs. |
 | `sensitivity` | integer | yes | 1 to 5 | For hearing and military: 1 only what is loud, 3 normal, 5 anything that might be made out. |
 | `shape` | string | yes | one of `circle`, `polygon`, `follow` | circle needs center and radius_m, polygon needs points, follow needs radius_m and goes where POST /api/location says you are. |
 | `time_zone` | string | no |  | The quiet hours' time zone, such as America/New_York. |
-| `use_map_alerts` | boolean | no |  | Use the map's push, ipb and quiet hours in place of the zone's own. |
+| `urgency` | string or null | no | one of `quiet`, `normal`, `high`, `emergency` | How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was. |
+| `use_map_alerts` | boolean | no |  | Use the map's push, pushover, ipb, urgency and quiet hours in place of the zone's own. |
 
 **Reply 201**: Success
 
@@ -5345,7 +5376,7 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 
 Change a zone
 
-Replaces every setting of the zone, so send them all.
+Replaces every setting of the zone, so send them all. Left out, pushover, urgency and map_id stay as they were.
 
 |  |  |
 |---|---|
@@ -5379,13 +5410,15 @@ Replaces every setting of the zone, so send them all.
 | `points[].lat` | number | yes |  |  |
 | `points[].lon` | number | yes |  |  |
 | `push` | boolean | yes |  | Send to your own devices. |
+| `pushover` | boolean or null | no |  | Send through Pushover. Left out of a change, it stays as it was. |
 | `quiet_from` | string | no |  | HH:MM. Alerts from here to quiet_to are kept in the history and not sent. |
 | `quiet_to` | string | no |  | HH:MM, which may be the next morning. |
 | `radius_m` | number | no | 0 to 80000 | Meters, 50 to 80000. How large the place is, not how far to look: aircraft are looked for as far out as the warning time needs. |
 | `sensitivity` | integer | yes | 1 to 5 | For hearing and military: 1 only what is loud, 3 normal, 5 anything that might be made out. |
 | `shape` | string | yes | one of `circle`, `polygon`, `follow` | circle needs center and radius_m, polygon needs points, follow needs radius_m and goes where POST /api/location says you are. |
 | `time_zone` | string | no |  | The quiet hours' time zone, such as America/New_York. |
-| `use_map_alerts` | boolean | no |  | Use the map's push, ipb and quiet hours in place of the zone's own. |
+| `urgency` | string or null | no | one of `quiet`, `normal`, `high`, `emergency` | How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was. |
+| `use_map_alerts` | boolean | no |  | Use the map's push, pushover, ipb, urgency and quiet hours in place of the zone's own. |
 
 **Reply 200**: Success
 
@@ -5893,8 +5926,10 @@ The disk, and each instance's share
 | GET | [`/api/notifications`](#get-apinotifications) | How alerts reach you | browser session or API key, anyone signed in |
 | POST | [`/api/notifications/devices/{device_id}/delete`](#post-apinotificationsdevicesdevice_iddelete) | Stop alerts to a device | browser session or API key, anyone signed in |
 | POST | [`/api/notifications/ipb-key`](#post-apinotificationsipb-key) | Set your iPB key | browser session or API key, anyone signed in |
+| POST | [`/api/notifications/pushover`](#post-apinotificationspushover) | Set up Pushover | browser session or API key, anyone signed in |
 | POST | [`/api/notifications/test`](#post-apinotificationstest) | Send yourself a test | browser session or API key, anyone signed in |
 | POST | [`/api/notifications/units`](#post-apinotificationsunits) | Choose miles or kilometers | browser session or API key, anyone signed in |
+| POST | [`/api/notifications/use-everywhere`](#post-apinotificationsuse-everywhere) | Switch a way to send on or off for all your zones | browser session or API key, anyone signed in |
 | GET | [`/api/push/key`](#get-apipushkey) | The key a browser subscribes with | browser session only, anyone signed in |
 | POST | [`/api/push/subscribe`](#post-apipushsubscribe) | Add this browser | browser session only, anyone signed in |
 | POST | [`/api/push/unsubscribe`](#post-apipushunsubscribe) | Remove this browser | browser session only, anyone signed in |
@@ -5903,7 +5938,7 @@ The disk, and each instance's share
 
 How alerts reach you
 
-Your devices, your units, and whether iPB is set up.
+Your devices, your units, and whether Pushover and iPB are set up.
 
 |  |  |
 |---|---|
@@ -5918,6 +5953,11 @@ Your devices, your units, and whether iPB is set up.
 | `devices` | array of [`PushDevice`](#pushdevice) | yes |  |  |
 | `ipb_key_set` | boolean | yes |  | You have saved your iPB user key. It is never shown again. |
 | `ipb_ready` | boolean | yes |  | The owner has connected an iPB server. |
+| `pushover_key_set` | boolean | yes |  | You have saved your Pushover user key. It is never shown again. |
+| `pushover_on` | boolean | yes |  | False when Pushover is switched off on this server. |
+| `pushover_ready` | boolean | yes |  | Alerts can be sent to you through Pushover. |
+| `pushover_server_token` | boolean | yes |  | The owner has set an app token, so your user key is all you need. |
+| `pushover_token_set` | boolean | yes |  | You have saved an app token of your own, which is used in place of the server's. |
 | `units` | string | yes | one of `us`, `metric` |  |
 
 ### POST /api/notifications/devices/{device_id}/delete
@@ -5975,11 +6015,38 @@ Where iPB sends your alerts. It is stored encrypted and never shown again.
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
 
+### POST /api/notifications/pushover
+
+Set up Pushover
+
+Where Pushover sends your alerts. What you send is checked with Pushover first, stored encrypted and never shown again.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`notifications_set_pushover`](mcp.md#notifications_set_pushover) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `key` | string or null | no | at most 200 characters | Your user key or a group key, from pushover.net. Empty removes it; left out, the saved one stays. |
+| `token` | string or null | no | at most 200 characters | An app token of your own, to use in place of the server's. Empty removes it; left out, the saved one stays. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `checked` | boolean | yes |  | Pushover confirmed the key and token. False when it could not be asked, or there was nothing to ask about. |
+| `ok` | boolean | yes |  |  |
+
 ### POST /api/notifications/test
 
 Send yourself a test
 
-Sends to every device you added and to iPB, and says how each one went.
+Sends to every device you added, to Pushover and to iPB, or only the one named, and says how each one went.
 
 |  |  |
 |---|---|
@@ -5991,13 +6058,14 @@ Sends to every device you added and to iPB, and says how each one went.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `channel` | string | no | one of `push`, `pushover`, `ipb` | Try only this one. Left out, all of them. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 
 **Reply 200**: Success
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `outcomes` | array of [`NotificationOutcome`](#notificationoutcome) | yes |  | One for each device and iPB. Empty when there is nothing to send to. |
+| `outcomes` | array of [`NotificationOutcome`](#notificationoutcome) | yes |  | One for each device, Pushover and iPB. Empty when there is nothing to send to. |
 
 ### POST /api/notifications/units
 
@@ -6023,6 +6091,35 @@ The units your alerts and the web page are written in.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
+
+### POST /api/notifications/use-everywhere
+
+Switch a way to send on or off for all your zones
+
+For every zone and saved map you have, or only those named. Says which ones it changed, so that sending those back with the opposite undoes it.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`notifications_use_everywhere`](mcp.md#notifications_use_everywhere) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `channel` | string | yes | one of `push`, `pushover`, `ipb` |  |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `map_ids` | array of string | no |  | Only these maps. |
+| `on` | boolean | yes |  |  |
+| `zone_ids` | array of string | no |  | Only these zones. With map_ids left out too, all your zones and maps. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `map_ids` | array of string | yes |  | The maps this changed. |
+| `zone_ids` | array of string | yes |  | The zones this changed. |
 
 ### GET /api/push/key
 
@@ -6707,7 +6804,7 @@ One of these:
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `channel` | string | yes | one of `push`, `ipb` |  |
+| `channel` | string | yes | one of `push`, `pushover`, `ipb` |  |
 | `ok` | boolean | yes |  |  |
 | `reason` | string | no |  | Why it failed. |
 
@@ -6847,10 +6944,12 @@ One of these:
 | `ipb` | boolean | yes |  |  |
 | `name` | string | yes |  |  |
 | `push` | boolean | yes |  |  |
+| `pushover` | boolean | yes |  |  |
 | `quiet_from` | string | yes |  |  |
 | `quiet_to` | string | yes |  |  |
 | `shared` | boolean | yes |  | Anyone signed in on this server who has the address can open it. See POST /api/maps/{map_id}/share. |
 | `time_zone` | string | yes |  |  |
+| `urgency` | string | yes | one of `quiet`, `normal`, `high`, `emergency` |  |
 | `watch_until` | string (date-time) or null | yes |  | When the watch that is running ends, or null for none. |
 | `windows` | array of object | yes |  | The only times it alerts. Empty is any time. |
 | `windows[].days` | array of integer | yes |  | The days it starts on: 0 is Sunday, 6 Saturday. |
@@ -7112,11 +7211,13 @@ One of these:
 | `points[].lat` | number | yes |  |  |
 | `points[].lon` | number | yes |  |  |
 | `push` | boolean | yes |  |  |
+| `pushover` | boolean | yes |  |  |
 | `quiet_from` | string | yes |  |  |
 | `quiet_to` | string | yes |  |  |
 | `radius_m` | number | yes |  |  |
 | `sensitivity` | integer | yes |  |  |
 | `shape` | string | yes | one of `circle`, `polygon`, `follow` |  |
 | `time_zone` | string | yes |  |  |
-| `use_map_alerts` | boolean | yes |  | True when the map's push, ipb and quiet hours are used in place of the zone's own. |
+| `urgency` | string | yes | one of `quiet`, `normal`, `high`, `emergency` |  |
+| `use_map_alerts` | boolean | yes |  | True when the map's push, pushover, ipb, urgency and quiet hours are used in place of the zone's own. |
 | `waiting` | boolean | yes |  | True for a follow zone with no position from the last 10 minutes: it is watching nothing. |

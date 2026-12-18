@@ -1,9 +1,12 @@
-// How alerts reach a person: Web Push to their own devices, their iPB key, and
+// How alerts reach a person: Web Push to their own devices, Pushover, iPB, and
 // the units everything is written in. A subscription outlives a session, so
 // the devices list is how a lost phone stops getting alerts.
 const Notifications = {
   worker: null,
-  ipbKeySet: false,
+  // For each way to send: whether this server has it at all, and whether it
+  // can reach this person now. See ways.js.
+  offered: { push: true , pushover: false , ipb: false },
+  ready: { push: false , pushover: false , ipb: false },
 
   supported() {
     return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -27,7 +30,13 @@ const Notifications = {
     }
     Dom.onPress( Dom.get( "notify-enable" ) , () => this.enable() );
     Dom.onPress( Dom.get( "notify-disable" ) , () => this.disable() );
-    Dom.onPress( Dom.get( "notify-test" ) , () => this.test() );
+    Ways.names.forEach( ( way ) => {
+      Dom.onPress( Dom.get( way + "-test" ) , () => this.test( way ) );
+      Dom.onPress( Dom.get( way + "-offer-button" ) , () => this.useEverywhere( way ) );
+    } );
+    Dom.onSubmit( Dom.get( "pushover-form" ) , ( event ) => this.onPushover( event ) );
+    Dom.onPress( Dom.get( "pushover-remove" ) , () => this.savePushover( { key: "" , token: "" } ) );
+    Dom.onPress( Dom.get( "pushover-token-remove" ) , () => this.savePushover( { token: "" } ) );
     Dom.onSubmit( Dom.get( "ipb-form" ) , async ( event ) => {
       event.preventDefault();
       const value = Dom.get( "ipb-key" ).value.trim();
@@ -90,14 +99,14 @@ const Notifications = {
     await this.refresh();
   },
 
-  async test() {
-    const box = Dom.get( "notify-result" );
+  async test( channel ) {
+    const box = Dom.get( channel + "-result" );
     try {
-      const answer = await Api.post( "/api/notifications/test" );
+      const answer = await Api.post( "/api/notifications/test" , { channel } );
       const lines = answer.outcomes.map( ( outcome ) => I18n.get( outcome.ok ? "notifications.test_ok" : "notifications.test_failed" )
-        .replace( "{channel}" , I18n.get( "notifications.channel_" + outcome.channel ) )
+        .replace( "{channel}" , I18n.get( "ways." + outcome.channel ) )
         .replace( "{reason}" , () => outcome.reason || "" ) );
-      Dom.swap( box , ...( lines.length > 0 ? lines : [ I18n.get( "notifications.test_none" ) ] ).map( ( line ) => Dom.el( "li" , { text: line } ) ) );
+      Dom.swap( box , ...( lines.length > 0 ? lines : [ I18n.get( "notifications.test_none_" + channel ) ] ).map( ( line ) => Dom.el( "li" , { text: line } ) ) );
       Dom.show( box , true );
     } catch ( error ) {
       App.showError( error.message );
@@ -115,15 +124,91 @@ const Notifications = {
     Units.set( mine.units );
     Dom.get( "units-" + mine.units ).checked = true;
     const subscribed = ( await this.subscription() ) !== null;
-    Dom.text( Dom.get( "notify-status" ) , I18n.get( this.statusKey( subscribed ) ) );
+    Dom.text( Dom.get( "push-status" ) , I18n.get( this.statusKey( subscribed ) ) );
     Dom.show( Dom.get( "notify-enable" ) , this.supported() && Notification.permission !== "denied" && !subscribed );
     Dom.show( Dom.get( "notify-disable" ) , subscribed );
 
-    this.ipbKeySet = mine.ipb_ready && mine.ipb_key_set;
+    this.offered = { push: true , pushover: mine.pushover_on , ipb: mine.ipb_ready };
+    this.ready = { push: mine.devices.length > 0 , pushover: mine.pushover_ready , ipb: mine.ipb_ready && mine.ipb_key_set };
+    Ways.names.forEach( ( way ) => {
+      const badge = Dom.get( way + "-badge" );
+      // For the device card it is this device that counts, not another one.
+      const on = way === "push" ? subscribed : this.ready[ way ];
+      badge.classList.toggle( "text-bg-success" , on );
+      badge.classList.toggle( "text-bg-secondary" , !on );
+      Dom.text( badge , I18n.get( on ? "notifications.badge_on" : "notifications.badge_off" ) );
+      Dom.show( Dom.get( way + "-test" ) , this.ready[ way ] );
+      if ( !this.ready[ way ] ) Dom.show( Dom.get( way + "-result" ) , false );
+    } );
+
+    const needsToken = !mine.pushover_server_token && !mine.pushover_token_set;
+    Dom.show( Dom.get( "pushover-form" ) , mine.pushover_on );
+    Dom.show( Dom.get( "pushover-remove" ) , mine.pushover_key_set || mine.pushover_token_set );
+    Dom.show( Dom.get( "pushover-token-remove" ) , mine.pushover_token_set );
+    if ( needsToken ) Dom.get( "pushover-own" ).open = true;
+    Dom.text( Dom.get( "pushover-status" ) , I18n.get( "notifications.pushover_" + ( !mine.pushover_on ? "unavailable"
+      : mine.pushover_ready ? ( mine.pushover_token_set ? "on_own" : "on" )
+      : needsToken ? "need_token" : "off" ) ) );
     Dom.show( Dom.get( "ipb-form" ) , mine.ipb_ready );
     Dom.show( Dom.get( "ipb-remove" ) , mine.ipb_key_set );
     Dom.text( Dom.get( "ipb-status" ) , I18n.get( !mine.ipb_ready ? "notifications.ipb_unavailable" : mine.ipb_key_set ? "notifications.ipb_on" : "notifications.ipb_off" ) );
     this.renderDevices( mine.devices );
+    this.paintOffers();
+    // A form left open to come here and set one of them up.
+    [ "zone" , "maps" ].forEach( ( prefix ) => Ways.paint( prefix ) );
+  },
+
+  // Zones made before a way was set up do not use it, which is easy to miss.
+  paintOffers() {
+    Ways.names.forEach( ( way ) => {
+      const zones = Zones.rows.filter( ( zone ) => !zone[ way ] ).length;
+      const maps = Maps.rows.filter( ( row ) => !row[ way ] ).length;
+      Dom.show( Dom.get( way + "-offer" ) , this.ready[ way ] && zones + maps > 0 );
+      Dom.text( Dom.get( way + "-offer-text" ) , I18n.get( "notifications.offer" ).replace( "{zones}" , String( zones ) ).replace( "{maps}" , String( maps ) ) );
+    } );
+  },
+
+  async useEverywhere( channel ) {
+    let changed = null;
+    const send = async ( body ) => {
+      const answer = await Api.post( "/api/notifications/use-everywhere" , Object.assign( { channel } , body ) );
+      await Zones.refresh();
+      return answer;
+    };
+    try {
+      await Undo.run( {
+        label: I18n.get( "undo.use_everywhere" ) , toast: true,
+        do: async () => { changed = await send( Object.assign( { on: true } , changed ) ); },
+        undo: () => send( { on: false , zone_ids: changed.zone_ids , map_ids: changed.map_ids } ),
+      } );
+    } catch ( error ) { App.showError( error.message ); }
+  },
+
+  async onPushover( event ) {
+    event.preventDefault();
+    const body = {};
+    [ "key" , "token" ].forEach( ( field ) => {
+      const value = Dom.get( "pushover-" + field ).value.trim();
+      if ( value !== "" ) body[ field ] = value;
+    } );
+    if ( Object.keys( body ).length === 0 ) {
+      Dom.get( "pushover-key" ).focus();
+      return;
+    }
+    await this.savePushover( body );
+  },
+
+  // Not undoable, like the iPB key below.
+  async savePushover( body ) {
+    try {
+      const answer = await Api.post( "/api/notifications/pushover" , body );
+      [ "pushover-key" , "pushover-token" ].forEach( ( id ) => { Dom.get( id ).value = ""; } );
+      await this.refresh();
+      // An earlier refusal would read as if this one had failed too.
+      Dom.show( Dom.get( "error-banner" ) , false );
+      const setting = Boolean( body.key || body.token );
+      Dom.toast( I18n.get( setting && !answer.checked ? "notifications.pushover_unchecked" : "ui.saved" ) , "ok" );
+    } catch ( error ) { App.showError( error.message ); }
   },
 
   deviceName( userAgent ) {

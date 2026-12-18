@@ -452,7 +452,7 @@ func proxyHeader( cfg *config.Config ) ( result string ) {
 // their zone says.
 func sendAlert( manager *instances.Manager , notifier *push.Notifier , lang *language.Language ) ( send flyover.Alerter ) {
 	send = func( scope string , zone *models.Zone , alert *models.FlyoverAlert ) {
-		if zone.Push == false && zone.IPB == false { return }
+		if zone.Push == false && zone.Pushover == false && zone.IPB == false { return }
 		units := models.UnitsUS
 		if store , release , err := manager.Acquire( scope ); err == nil {
 			if prefs , prefs_err := models.GetFlyoverPrefs( store , zone.UserID ); prefs_err == nil { units = prefs.Units }
@@ -467,7 +467,8 @@ func sendAlert( manager *instances.Manager , notifier *push.Notifier , lang *lan
 			Path:  page,
 			Tag:   zone.ID + "-" + alert.Hex,
 			Until: alert.PassAt,
-		} , zone.Push , zone.IPB )
+			Urgency: zone.Urgency,
+		} , push.Ways{ Push: zone.Push , Pushover: zone.Pushover , IPB: zone.IPB } )
 	}
 	return
 }

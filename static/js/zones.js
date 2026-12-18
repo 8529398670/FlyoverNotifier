@@ -10,28 +10,44 @@ const Zones = {
   layer: null,
   // Set once the person types a ground height, so a lookup leaves it alone.
   elevationTyped: false,
+  // The same for its name, which a place that was searched for fills in.
+  nameTyped: false,
+  // Which step of a new zone is showing: 1 where, 2 what, 3 who to tell. 0 is
+  // a zone being changed, which has all three open.
+  step: 0,
+  steps: 3,
 
   async init() {
     this.layer = L.layerGroup().addTo( FlyoverMap.map );
+    Dom.get( "zone-add" ).addEventListener( "click" , () => this.add() );
     [ "circle" , "polygon" , "follow" ].forEach( ( shape ) => {
-      Dom.get( "zone-add-" + shape ).addEventListener( "click" , () => this.add( shape ) );
+      Dom.get( "zone-shape-" + shape ).addEventListener( "click" , () => this.setShape( shape ) );
     } );
+    Dom.onPress( Dom.get( "zone-use-location" ) , () => this.useLocation() );
+    Dom.get( "zone-find-address" ).addEventListener( "click" , () => {
+      Dom.reveal( Dom.get( "places" ) , "center" );
+      Dom.get( "places-query" ).focus( { preventScroll: true } );
+    } );
+    Dom.get( "zone-back" ).addEventListener( "click" , () => this.showStep( this.step - 1 ) );
+    Dom.get( "zone-next" ).addEventListener( "click" , () => this.next() );
+    Dom.get( "zone-name" ).addEventListener( "input" , () => { this.nameTyped = true; } );
+    Ways.init( "zone" );
     FlyoverMap.map.on( "click" , ( event ) => this.onMapClick( event.latlng ) );
     Dom.onSubmit( Dom.get( "zone-form" ) , ( event ) => this.onSave( event ) );
     Dom.get( "zone-cancel" ).addEventListener( "click" , () => this.close() );
-    Dom.get( "zone-radius" ).addEventListener( "input" , () => {
-      const meters = Units.farToMeters( Number( Dom.get( "zone-radius" ).value ) );
-      if ( this.draft && meters > 0 ) {
-        this.draft.radius_m = meters;
-        this.drawDraft();
-      }
-    } );
+    Dom.get( "zone-radius" ).addEventListener( "input" , () => this.resize( Units.farToMeters( Number( Dom.get( "zone-radius" ).value ) ) , "zone-size" ) );
+    Dom.get( "zone-size" ).addEventListener( "input" , () => this.resize( this.sizeMeters( Number( Dom.get( "zone-size" ).value ) ) , "zone-radius" ) );
+    [ "zone-size" , "zone-radius" ].forEach( ( id ) => Dom.get( id ).addEventListener( "change" , () => this.showDraft() ) );
     Dom.all( "[name=zone-mode]" ).forEach( ( input ) => input.addEventListener( "change" , () => this.paintForm() ) );
     Dom.get( "zone-sensitivity" ).addEventListener( "input" , () => this.paintForm() );
     Dom.get( "zone-lead" ).addEventListener( "input" , () => this.paintForm() );
     [ "zone-map" , "zone-map-alerts" ].forEach( ( id ) => Dom.get( id ).addEventListener( "change" , () => this.paintForm() ) );
     Dom.get( "zone-quiet" ).addEventListener( "change" , () => this.paintForm() );
     Dom.get( "zone-elevation" ).addEventListener( "input" , () => { this.elevationTyped = true; } );
+    // Back from setting up a way to notify: to the step that was left open.
+    window.addEventListener( "nav" , ( event ) => {
+      if ( event.detail.screen === "map" && this.draft ) this.showStep( this.step );
+    } );
     Changes.watch( "zones" , { screen: "map" , refresh: () => this.refresh() } );
     await this.refresh();
   },
@@ -58,6 +74,8 @@ const Zones = {
     FlyoverMap.showHere( this.position );
     Dom.show( Dom.get( "zones-empty" ) , shown.length === 0 );
     Dom.swap( Dom.get( "zones-list" ) , ...shown.map( ( zone ) => this.row( zone ) ) );
+    Dom.show( Dom.get( "zone-add" ) , !this.draft );
+    Notifications.paintOffers();
   },
 
   row( zone ) {
@@ -67,7 +85,7 @@ const Zones = {
     else if ( zone.waiting ) name.appendChild( Dom.badge( I18n.get( "zones.badge_waiting" ) , "warning" ) );
     const details = [ I18n.get( "zones.summary" ).replace( "{mode}" , I18n.get( "zones.summary_" + zone.mode ) ).replace( "{count}" , String( zone.lead_minutes ) ) ];
     if ( !Maps.current() && Maps.find( zone.map_id ) ) details.push( Maps.find( zone.map_id ).name );
-    if ( Maps.find( zone.map_id ) && !zone.use_map_alerts ) details.push( I18n.get( "zones.summary_own" ) );
+    details.push( Ways.summary( Maps.find( zone.map_id ) && zone.use_map_alerts ? Maps.find( zone.map_id ) : zone ) );
     const button = ( key , look , click ) => Dom.el( "button" , { class: "btn btn-sm " + look , text: I18n.get( key ) , attrs: { type: "button" } , on: { click } } );
     const actions = Dom.rowActions( zone.name , [
       button( "zones.edit_button" , "btn-outline-secondary" , () => this.edit( zone ) ),
@@ -86,7 +104,7 @@ const Zones = {
   settingsOf( zone ) {
     const settings = {};
     [ "name" , "shape" , "radius_m" , "mode" , "sensitivity" , "lead_minutes" , "max_altitude_ft" , "elevation_ft" ,
-      "quiet_from" , "quiet_to" , "time_zone" , "enabled" , "push" , "ipb" , "map_id" , "use_map_alerts" ].forEach( ( field ) => { settings[ field ] = zone[ field ]; } );
+      "quiet_from" , "quiet_to" , "time_zone" , "enabled" , "push" , "pushover" , "ipb" , "urgency" , "map_id" , "use_map_alerts" ].forEach( ( field ) => { settings[ field ] = zone[ field ]; } );
     if ( zone.shape === "circle" ) settings.center = zone.center;
     if ( zone.shape === "polygon" ) settings.points = zone.points;
     return settings;
@@ -125,16 +143,14 @@ const Zones = {
 
   // ---- the form
 
-  add( shape ) {
+  add() {
     this.open( {
-      id: "" , name: I18n.get( shape === "follow" ? "zones.default_name_follow" : "zones.default_name" ) , shape,
+      id: "" , name: this.rows.length === 0 ? I18n.get( "zones.default_name" ) : "" , shape: "circle",
       center: null , radius_m: Units.farToMeters( Units.metric ? 1 : 0.5 ) , points: [],
       mode: "hearing" , sensitivity: 3 , lead_minutes: 3 , max_altitude_ft: 0 , elevation_ft: 0,
-      quiet_from: "" , quiet_to: "" , time_zone: "" , enabled: true , push: true , ipb: Notifications.ipbKeySet,
+      quiet_from: "" , quiet_to: "" , time_zone: "" , enabled: true , ...Ways.defaults(),
       map_id: Maps.current() ? Maps.chosen : "" , use_map_alerts: Boolean( Maps.current() ),
     } );
-    // Named after the first one only: a second Home would not say much.
-    if ( this.rows.length > 0 && shape !== "follow" ) Dom.get( "zone-name" ).value = "";
   },
 
   edit( zone ) {
@@ -153,12 +169,13 @@ const Zones = {
     // A copy: dragging a corner must not move the saved row under it.
     this.draft = JSON.parse( JSON.stringify( draft ) );
     this.elevationTyped = false;
+    this.nameTyped = draft.id !== "";
+    Dom.get( "zone-more" ).open = false;
     Dom.text( Dom.get( "zone-form-title" ) , I18n.get( draft.id ? "zones.edit_title" : "zones.new_title" ) );
     Dom.get( "zone-name" ).value = draft.name;
     Dom.text( Dom.get( "zone-radius-label" ) , I18n.get( "zones.radius_label" ).replace( "{unit}" , Units.far() ) );
     Dom.get( "zone-radius" ).value = Units.round( Units.metersToFar( draft.radius_m ) , 2 );
-    Dom.show( Dom.get( "zone-radius-field" ) , draft.shape !== "polygon" );
-    Dom.get( "zone-radius" ).disabled = draft.shape === "polygon";
+    Dom.get( "zone-size" ).value = this.sizeSlot( draft.radius_m );
     Dom.get( "zone-mode-" + draft.mode ).checked = true;
     Dom.get( "zone-sensitivity" ).value = draft.sensitivity;
     Dom.get( "zone-lead" ).value = draft.lead_minutes;
@@ -167,8 +184,7 @@ const Zones = {
     Dom.get( "zone-map" ).value = Maps.find( draft.map_id ) ? draft.map_id : "";
     Dom.show( Dom.get( "zone-map-field" ) , Maps.rows.length > 0 );
     Dom.get( "zone-map-alerts" ).checked = draft.use_map_alerts;
-    Dom.get( "zone-push" ).checked = draft.push;
-    Dom.get( "zone-ipb" ).checked = draft.ipb;
+    Ways.fill( "zone" , draft );
     Dom.text( Dom.get( "zone-ceiling-label" ) , I18n.get( "zones.ceiling_label" ).replace( "{unit}" , Units.near() ) );
     Dom.get( "zone-ceiling" ).value = draft.max_altitude_ft ? Units.round( Units.feetToNear( draft.max_altitude_ft ) , 0 ) : "";
     Dom.text( Dom.get( "zone-elevation-label" ) , I18n.get( "zones.elevation_label" ).replace( "{unit}" , Units.near() ) );
@@ -176,16 +192,13 @@ const Zones = {
     Dom.get( "zone-quiet" ).checked = draft.quiet_from !== "";
     Dom.get( "zone-quiet-from" ).value = draft.quiet_from || "22:00";
     Dom.get( "zone-quiet-to" ).value = draft.quiet_to || "07:00";
-    const hint = Dom.get( "zone-draw-hint" );
-    Dom.text( hint , I18n.get( "zones.draw_" + draft.shape ) );
-    Dom.show( hint , true );
     Dom.show( Dom.get( "zone-form-card" ) , true );
-    Dom.get( "flyover-map" ).classList.toggle( "is-drawing" , draft.shape !== "follow" );
+    Dom.get( "map-panel" ).classList.add( "is-placing" );
+    this.paintShape();
     this.paintForm();
-    this.drawDraft();
     this.paint();
     FlyoverMap.map.invalidateSize();
-    Dom.reveal( hint , "center" );
+    this.showStep( draft.id ? 0 : 1 );
   },
 
   close() {
@@ -196,10 +209,140 @@ const Zones = {
     this.draft = null;
     this.layer.clearLayers();
     Dom.show( Dom.get( "zone-form-card" ) , false );
-    Dom.show( Dom.get( "zone-draw-hint" ) , false );
+    Dom.get( "map-panel" ).classList.remove( "is-placing" );
     Dom.get( "flyover-map" ).classList.remove( "is-drawing" );
     FlyoverMap.map.invalidateSize();
     this.paint();
+  },
+
+  // ---- the steps
+
+  showStep( step ) {
+    this.step = step;
+    [ 1 , 2 , 3 ].forEach( ( each ) => Dom.show( Dom.get( "zone-step-" + each ) , step === 0 || each === step ) );
+    Dom.text( Dom.get( "zone-step-count" ) , step === 0 ? "" : I18n.get( "zones.step_count" ).replace( "{step}" , String( step ) ).replace( "{steps}" , String( this.steps ) ) );
+    Dom.show( Dom.get( "zone-back" ) , step > 1 );
+    Dom.show( Dom.get( "zone-next" ) , step > 0 && step < this.steps );
+    Dom.show( Dom.get( "zone-save" ) , step === 0 || step === this.steps );
+    this.paintDrawing();
+    this.drawDraft();
+    // The map is under the hand only while placing; after that it is the
+    // step that has to be in view.
+    if ( step < 2 ) this.revealMap();
+    else Dom.reveal( Dom.get( "zone-form-card" ) );
+  },
+
+  // Where the form is under the map, the map goes to the top to leave it
+  // room. On a wide screen they are side by side, and it only has to show.
+  revealMap() {
+    Dom.reveal( Dom.get( "map-frame" ) , window.matchMedia( "(min-width: 992px)" ).matches ? "nearest" : "start" );
+  },
+
+  // Whether a tap on the map moves the zone: not once its place is settled,
+  // when it is more likely a tap on an aircraft.
+  placing() {
+    return Boolean( this.draft ) && this.draft.shape !== "follow" && this.step < 2;
+  },
+
+  paintDrawing() {
+    Dom.get( "flyover-map" ).classList.toggle( "is-drawing" , this.placing() );
+  },
+
+  next() {
+    if ( this.step === 1 && !this.placeChosen() ) return;
+    if ( this.valid( Dom.get( "zone-step-" + this.step ) ) ) this.showStep( this.step + 1 );
+  },
+
+  // Says what is missing, and answers whether the zone has a place.
+  placeChosen() {
+    const draft = this.draft;
+    let missing = "";
+    if ( draft.shape === "circle" && !draft.center ) missing = "zones.need_center";
+    if ( draft.shape === "polygon" && draft.points.length < 3 ) missing = "zones.need_corners";
+    if ( missing ) App.showError( I18n.get( missing ) );
+    return missing === "";
+  },
+
+  // The form checks itself, a step at a time: the browser cannot point at a
+  // field in a step or a fold that is not open.
+  valid( part ) {
+    const wrong = Dom.all( "input" , part ).find( ( input ) => !input.closest( "[hidden]" ) && !input.checkValidity() );
+    if ( !wrong ) return true;
+    const fold = wrong.closest( "details" );
+    if ( fold ) fold.open = true;
+    wrong.reportValidity();
+    return false;
+  },
+
+  // ---- where it is
+
+  setShape( shape ) {
+    this.draft.shape = shape;
+    if ( !this.nameTyped ) {
+      const follow = I18n.get( "zones.default_name_follow" );
+      const name = Dom.get( "zone-name" );
+      if ( shape === "follow" ) name.value = follow;
+      else if ( name.value === follow ) name.value = this.rows.length === 0 ? I18n.get( "zones.default_name" ) : "";
+    }
+    this.paintShape();
+    this.paintDrawing();
+    this.drawDraft();
+  },
+
+  paintShape() {
+    const shape = this.draft.shape;
+    Dom.text( Dom.get( "zone-draw-hint" ) , I18n.get( "zones.draw_" + shape ) );
+    Dom.show( Dom.get( "zone-place-buttons" ) , shape === "circle" );
+    Dom.show( Dom.get( "zone-find-address" ) , !Dom.get( "places" ).hidden );
+    Dom.show( Dom.get( "zone-radius-field" ) , shape !== "polygon" );
+    Dom.show( Dom.get( "zone-shapes" ) , this.draft.id === "" );
+    [ "circle" , "polygon" , "follow" ].forEach( ( each ) => Dom.show( Dom.get( "zone-shape-" + each ) , each !== shape ) );
+  },
+
+  // The slider is finer for small zones: each step is the same share larger.
+  sizeMeters( slot ) {
+    return 50 * Math.pow( 1600 , slot / 100 );
+  },
+
+  sizeSlot( meters ) {
+    return Math.round( 100 * Math.log( Math.max( meters , 50 ) / 50 ) / Math.log( 1600 ) );
+  },
+
+  // other is the control that did not change, brought into line.
+  resize( meters , other ) {
+    if ( !this.draft || !( meters > 0 ) ) return;
+    this.draft.radius_m = meters;
+    Dom.get( other ).value = other === "zone-size" ? this.sizeSlot( meters ) : Units.round( Units.metersToFar( meters ) , 2 );
+    this.drawDraft();
+  },
+
+  // Once, and only for the zone: following is what keeps asking.
+  async useLocation() {
+    if ( !window.isSecureContext || !navigator.geolocation ) {
+      App.showError( I18n.get( "map.follow_insecure" ) );
+      return;
+    }
+    const draft = this.draft;
+    try {
+      const fix = await new Promise( ( resolve , reject ) => navigator.geolocation.getCurrentPosition( resolve , reject , { enableHighAccuracy: true , maximumAge: 30000 , timeout: 20000 } ) );
+      if ( this.draft !== draft || draft.shape !== "circle" ) return;
+      const point = this.point( L.latLng( fix.coords.latitude , fix.coords.longitude ) );
+      this.placed( point , "" );
+      this.showDraft();
+    } catch ( error ) {
+      App.showError( I18n.get( error.code === 1 ? "map.follow_denied" : "zones.location_failed" ) );
+    }
+  },
+
+  // A place someone picked, for the circle being made. Places.go calls it for
+  // every pick, so it does nothing when no circle is waiting for one.
+  placed( center , name ) {
+    if ( !this.placing() || this.draft.shape !== "circle" ) return;
+    this.draft.center = center;
+    if ( name && !this.nameTyped ) Dom.get( "zone-name" ).value = name.slice( 0 , 80 );
+    this.drawDraft();
+    this.lookUpElevation();
+    this.revealMap();
   },
 
   mode() {
@@ -210,7 +353,10 @@ const Zones = {
     Dom.show( Dom.get( "zone-sensitivity-field" ) , this.mode() !== "overhead" );
     Dom.text( Dom.get( "zone-sensitivity-text" ) , I18n.get( "zones.sensitivity_" + Dom.get( "zone-sensitivity" ).value ) );
     Dom.text( Dom.get( "zone-lead-text" ) , I18n.get( "zones.lead_text" ).replace( "{count}" , Dom.get( "zone-lead" ).value ) );
-    const inMap = Dom.get( "zone-map" ).value !== "";
+    const map = Maps.find( Dom.get( "zone-map" ).value );
+    const inMap = map !== null;
+    Dom.text( Dom.get( "zone-map-alerts-label" ) , inMap ? I18n.get( "zones.map_alerts_label" ).replace( "{map}" , () => map.name ) : "" );
+    Dom.text( Dom.get( "zone-map-alerts-text" ) , inMap ? Maps.summary( map ) : "" );
     const own = !inMap || !Dom.get( "zone-map-alerts" ).checked;
     Dom.show( Dom.get( "zone-map-alerts-field" ) , inMap );
     Dom.show( Dom.get( "zone-ways" ) , own );
@@ -227,14 +373,28 @@ const Zones = {
   },
 
   onMapClick( latlng ) {
-    if ( !this.draft || this.draft.shape === "follow" ) return;
+    if ( !this.placing() ) return;
+    const first = this.draft.shape === "circle" && !this.draft.center;
     if ( this.draft.shape === "circle" ) this.draft.center = this.point( latlng );
     else if ( this.draft.points.length < 100 ) this.draft.points.push( this.point( latlng ) );
     this.drawDraft();
+    if ( first ) this.showDraft();
     this.lookUpElevation();
   },
 
+  // Brings the circle being made into view when it is too small to see, or
+  // larger than the map.
+  showDraft() {
+    const draft = this.draft;
+    if ( !draft || draft.shape !== "circle" || !draft.center ) return;
+    const map = FlyoverMap.map;
+    const bounds = L.latLng( draft.center.lat , draft.center.lon ).toBounds( 2 * draft.radius_m );
+    const wide = map.latLngToContainerPoint( bounds.getNorthEast() ).x - map.latLngToContainerPoint( bounds.getSouthWest() ).x;
+    if ( wide < 60 || !map.getBounds().contains( bounds ) ) map.fitBounds( bounds.pad( 0.5 ) , { maxZoom: 16 } );
+  },
+
   handle( point , onMove , onTap ) {
+    if ( !this.placing() ) return;
     const marker = L.marker( [ point.lat , point.lon ] , {
       draggable: true,
       icon: L.divIcon( { className: "zone-corner" , iconSize: [ 20 , 20 ] } ),
@@ -296,9 +456,13 @@ const Zones = {
 
   async onSave( event ) {
     event.preventDefault();
+    // Enter in an earlier step moves on.
+    if ( this.step > 0 && this.step < this.steps ) {
+      this.next();
+      return;
+    }
     const draft = this.draft;
-    if ( draft.shape === "circle" && !draft.center ) return App.showError( I18n.get( "zones.need_center" ) );
-    if ( draft.shape === "polygon" && draft.points.length < 3 ) return App.showError( I18n.get( "zones.need_corners" ) );
+    if ( !this.placeChosen() || !this.valid( event.target ) ) return;
     const quiet = Dom.get( "zone-quiet" ).checked;
     Object.assign( draft , {
       name: Dom.get( "zone-name" ).value.trim(),
@@ -309,8 +473,7 @@ const Zones = {
       elevation_ft: Units.nearToFeet( Number( Dom.get( "zone-elevation" ).value ) ),
       map_id: Dom.get( "zone-map" ).value,
       use_map_alerts: Dom.get( "zone-map" ).value !== "" && Dom.get( "zone-map-alerts" ).checked,
-      push: Dom.get( "zone-push" ).checked,
-      ipb: Dom.get( "zone-ipb" ).checked,
+      ...Ways.read( "zone" ),
       quiet_from: quiet ? Dom.get( "zone-quiet-from" ).value : "",
       quiet_to: quiet ? Dom.get( "zone-quiet-to" ).value : "",
       time_zone: quiet ? Intl.DateTimeFormat().resolvedOptions().timeZone : "",
@@ -332,6 +495,5 @@ const Zones = {
     } catch ( error ) {
       App.showError( error.message );
     }
-    return undefined;
   },
 };

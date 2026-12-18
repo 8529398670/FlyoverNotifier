@@ -20,8 +20,9 @@ import (
 
 // The ways a message reaches someone.
 const (
-	ChannelPush = "push"
-	ChannelIPB  = "ipb"
+	ChannelPush     = models.WayPush
+	ChannelPushover = models.WayPushover
+	ChannelIPB      = models.WayIPB
 )
 
 const (
@@ -33,8 +34,13 @@ const (
 	retryMost  = 4
 	// atOnce bounds how many messages are being sent together.
 	atOnce = 16
-	// ipbPriority is iPB's "high": Urgency high, so it wakes the phone.
-	ipbPriority = 1
+	// Pushover asks for at least this between two tries.
+	pushoverRetryFirst = 5 * time.Second
+	// An emergency is repeated every so many seconds, for at most so many.
+	// Both are Pushover's own limits.
+	emergencyPriority = 2
+	emergencyEvery    = 30
+	emergencyMost     = 10800
 )
 
 // Message is one notification for one person. A flyover is no use once it has
@@ -47,33 +53,44 @@ type Message struct {
 	Path  string
 	Tag   string
 	Until time.Time
+	// Urgency is for Pushover and iPB: see models.UrgencyOr.
+	Urgency string
 }
 
-// Outcome is how one device, or iPB, took a message.
+// Ways is which of them to use.
+type Ways struct {
+	Push     bool
+	Pushover bool
+	IPB      bool
+}
+
+// Outcome is how one device, Pushover or iPB took a message.
 type Outcome struct {
-	Channel string `json:"channel" jsonschema:"enum=push,enum=ipb"`
+	Channel string `json:"channel" jsonschema:"enum=push,enum=pushover,enum=ipb"`
 	Ok      bool   `json:"ok"`
 	Reason  string `json:"reason,omitempty" jsonschema_description:"Why it failed."`
 }
 
 func ( Outcome ) APIName() ( name string ) { name = "NotificationOutcome"; return }
 
-// Notifier sends messages to people over Web Push and iPB.
+// Notifier sends messages to people over Web Push, Pushover and iPB.
 type Notifier struct {
 	manager  *instances.Manager
 	settings *config.Holder
 	client   *http.Client
 	slots    chan struct{}
 	sending  sync.WaitGroup
+	// pushoverWait is pushoverRetryFirst, but for a test.
+	pushoverWait time.Duration
 }
 
 func NewNotifier( manager *instances.Manager , settings *config.Holder ) ( notifier *Notifier ) {
-	notifier = &Notifier{ manager: manager , settings: settings , client: NewClient() , slots: make( chan struct{} , atOnce ) }
+	notifier = &Notifier{ manager: manager , settings: settings , client: NewClient() , slots: make( chan struct{} , atOnce ) , pushoverWait: pushoverRetryFirst }
 	return
 }
 
 // Send delivers in the background. Failures are logged without the message.
-func ( notifier *Notifier ) Send( scope string , user_id uint64 , message Message , push bool , ipb bool ) {
+func ( notifier *Notifier ) Send( scope string , user_id uint64 , message Message , ways Ways ) {
 	notifier.sending.Add( 1 )
 	go func() {
 		defer notifier.sending.Done()
@@ -85,7 +102,7 @@ func ( notifier *Notifier ) Send( scope string , user_id uint64 , message Messag
 			return
 		}
 		defer release()
-		outcomes , err := notifier.Deliver( store , user_id , message , push , ipb )
+		outcomes , err := notifier.Deliver( store , user_id , message , ways )
 		if err != nil { log.Printf( "[notify] user %d: %v" , user_id , err ) }
 		for _ , outcome := range outcomes {
 			if outcome.Ok == false { log.Printf( "[notify] user %d: %s: %s" , user_id , outcome.Channel , outcome.Reason ) }
@@ -106,22 +123,21 @@ func ( notifier *Notifier ) Wait( limit time.Duration ) {
 	}
 }
 
-// Deliver sends to every device of one person, and to their iPB, and says how
-// each went. Nothing to send to is an empty list.
-func ( notifier *Notifier ) Deliver( store *db.Store , user_id uint64 , message Message , push bool , ipb bool ) ( outcomes []Outcome , err error ) {
+// Deliver sends to one person the ways asked for, and says how each went. Nothing to send to is an empty list.
+func ( notifier *Notifier ) Deliver( store *db.Store , user_id uint64 , message Message , ways Ways ) ( outcomes []Outcome , err error ) {
 	lock , sending := sync.Mutex{} , sync.WaitGroup{}
 	outcomes = []Outcome{}
-	run := func( channel string , send func() ( reason string , again bool ) ) {
+	run := func( channel string , wait time.Duration , send func() ( reason string , again bool ) ) {
 		sending.Add( 1 )
 		go func() {
 			defer sending.Done()
-			reason := insist( message.Until , send )
+			reason := insist( message.Until , wait , send )
 			lock.Lock()
 			defer lock.Unlock()
 			outcomes = append( outcomes , Outcome{ Channel: channel , Ok: reason == "" , Reason: reason } )
 		}()
 	}
-	if push {
+	if ways.Push {
 		subscriptions , list_err := models.PushSubscriptionsFor( store , user_id )
 		err = errors.Join( err , list_err )
 		if len( subscriptions ) > 0 {
@@ -129,12 +145,19 @@ func ( notifier *Notifier ) Deliver( store *db.Store , user_id uint64 , message 
 			err = errors.Join( err , prepare_err )
 			if prepare_err == nil {
 				for _ , subscription := range subscriptions {
-					run( ChannelPush , func() ( string , bool ) { return sendPush( store , sender , subscription , payload , message.Until ) } )
+					run( ChannelPush , retryFirst , func() ( string , bool ) { return sendPush( store , sender , subscription , payload , message.Until ) } )
 				}
 			}
 		}
 	}
-	if ipb {
+	if ways.Pushover {
+		token , key , pushover_err := notifier.pushoverFor( store , user_id )
+		err = errors.Join( err , pushover_err )
+		if address := notifier.pushoverAddress( "/1/messages.json" ); address != "" && token != "" && key != "" {
+			run( ChannelPushover , notifier.pushoverWait , func() ( string , bool ) { return notifier.sendMessage( address , token , key , message , pushoverPasses ) } )
+		}
+	}
+	if ways.IPB {
 		address , token , ipb_err := models.GetIPB( notifier.manager.Control() )
 		err = errors.Join( err , ipb_err )
 		prefs , prefs_err := models.GetFlyoverPrefs( store , user_id )
@@ -143,7 +166,9 @@ func ( notifier *Notifier ) Deliver( store *db.Store , user_id uint64 , message 
 			key , key_err := prefs.OpenIPBKey( store )
 			err = errors.Join( err , key_err )
 			if key != "" {
-				run( ChannelIPB , func() ( string , bool ) { return notifier.sendIPB( address , token , key , message ) } )
+				run( ChannelIPB , retryFirst , func() ( string , bool ) {
+					return notifier.sendMessage( strings.TrimRight( address , "/" ) + "/api/v1/messages" , token , key , message , passing )
+				} )
 			}
 		}
 	}
@@ -151,9 +176,20 @@ func ( notifier *Notifier ) Deliver( store *db.Store , user_id uint64 , message 
 	return
 }
 
+// pushoverFor is what Pushover needs to reach one person. Their own app token
+// comes before the owner's, and is never swapped for it when it fails: the
+// person is told instead.
+func ( notifier *Notifier ) pushoverFor( store *db.Store , user_id uint64 ) ( token string , key string , err error ) {
+	prefs , err := models.GetFlyoverPrefs( store , user_id )
+	if err != nil { return }
+	key , token , err = prefs.OpenPushover( store )
+	if err != nil || token != "" { return }
+	token , err = models.GetPushoverToken( notifier.manager.Control() )
+	return
+}
+
 // insist tries again after a failure that may pass, until there is no point.
-func insist( until time.Time , send func() ( reason string , again bool ) ) ( reason string ) {
-	wait := retryFirst
+func insist( until time.Time , wait time.Duration , send func() ( reason string , again bool ) ) ( reason string ) {
 	for try := 1; ; try++ {
 		again := false
 		if reason , again = send(); reason == "" || again == false || try == retryMost { return }
@@ -196,41 +232,80 @@ func sendPush( store *db.Store , sender *Sender , subscription *models.PushSubsc
 	return
 }
 
-// sendIPB posts to the owner's iPB server (its POST /api/v1/messages, which
-// takes Pushover's field names).
-func ( notifier *Notifier ) sendIPB( address string , token string , key string , message Message ) ( reason string , again bool ) {
+// priorities is Pushover's number for each urgency. iPB takes the same ones.
+var priorities = map[ string ]int{ models.UrgencyQuiet: -1 , models.UrgencyNormal: 0 , models.UrgencyHigh: 1 , models.UrgencyEmergency: emergencyPriority }
+
+// sendMessage posts to Pushover, or to the owner's iPB server, which takes
+// Pushover's field names. endpoint is the whole address. passes says which
+// statuses are worth trying again after.
+func ( notifier *Notifier ) sendMessage( endpoint string , token string , key string , message Message , passes func( status int ) bool ) ( reason string , again bool ) {
+	left := int( max( time.Until( message.Until ) , ttlMin ).Seconds() )
 	fields := map[string]any{
 		"token":    token,
 		"user":     key,
 		"title":    cut( message.Title , 250 ),
 		"message":  cut( message.Body , 1024 ),
-		"priority": ipbPriority,
-		"ttl":      int( max( time.Until( message.Until ) , ttlMin ).Seconds() ),
+		"priority": priorities[ models.UrgencyOr( message.Urgency ) ],
+		"ttl":      left,
+	}
+	if fields[ "priority" ] == emergencyPriority {
+		// Repeated until it is acknowledged, or the aircraft has passed.
+		fields[ "retry" ] = emergencyEvery
+		fields[ "expire" ] = min( max( left , emergencyEvery ) , emergencyMost )
 	}
 	if base := strings.TrimRight( notifier.settings.Get().URL , "/" ); base != "" { fields[ "url" ] = base + message.Path }
-	body , err := json.Marshal( fields )
-	if err != nil {
-		reason = err.Error()
-		return
-	}
-	request , err := http.NewRequest( http.MethodPost , strings.TrimRight( address , "/" ) + "/api/v1/messages" , bytes.NewReader( body ) )
-	if err != nil {
-		reason = "the iPB address could not be used"
-		return
-	}
-	request.Header.Set( "Content-Type" , "application/json" )
-	response , err := notifier.client.Do( request )
+	status , errs , err := notifier.ask( endpoint , fields )
 	if err != nil {
 		reason , again = Cause( err ) , true
 		return
 	}
+	if status >= 300 { reason , again = strings.TrimSpace( fmt.Sprintf( "%d %s" , status , strings.Join( errs , ", " ) ) ) , passes( status ) }
+	return
+}
+
+// ask posts JSON and reads the answer's errors, which both services give as a
+// list.
+func ( notifier *Notifier ) ask( endpoint string , fields map[string]any ) ( status int , errs []string , err error ) {
+	body , err := json.Marshal( fields )
+	if err != nil { return }
+	request , err := http.NewRequest( http.MethodPost , endpoint , bytes.NewReader( body ) )
+	if err != nil { return }
+	request.Header.Set( "Content-Type" , "application/json" )
+	response , err := notifier.client.Do( request )
+	if err != nil { return }
 	defer response.Body.Close()
 	answer := struct {
 		Errors []string `json:"errors"`
 	}{}
 	json.NewDecoder( io.LimitReader( response.Body , 64 * 1024 ) ).Decode( &answer )
-	if response.StatusCode >= 300 {
-		reason , again = strings.TrimSpace( fmt.Sprintf( "%d %s" , response.StatusCode , strings.Join( answer.Errors , ", " ) ) ) , passing( response.StatusCode )
+	status , errs = response.StatusCode , answer.Errors
+	return
+}
+
+// pushoverPasses is which of Pushover's refusals to try again after. It asks
+// that no 4xx be repeated: a 429 there is a month's messages used up.
+func pushoverPasses( status int ) ( result bool ) {
+	result = status >= 500
+	return
+}
+
+func ( notifier *Notifier ) pushoverAddress( path string ) ( address string ) {
+	if base := strings.TrimRight( notifier.settings.Get().Flyover.PushoverURL , "/" ); base != "" { address = base + path }
+	return
+}
+
+// CheckPushover asks Pushover whether it knows the key and the token. refusal
+// is its own words when it does not. checked is false when it gave no clear
+// answer, which says nothing about either.
+func ( notifier *Notifier ) CheckPushover( token string , key string ) ( refusal string , checked bool ) {
+	status , errs , err := notifier.ask( notifier.pushoverAddress( "/1/users/validate.json" ) , map[string]any{ "token": token , "user": key } )
+	switch {
+	case err != nil || status == http.StatusTooManyRequests || status >= 500 || ( status >= 300 && status < 400 ):
+	case status >= 400:
+		checked , refusal = true , strings.Join( errs , ", " )
+		if refusal == "" { refusal = fmt.Sprintf( "status %d" , status ) }
+	default:
+		checked = true
 	}
 	return
 }

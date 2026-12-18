@@ -81,7 +81,7 @@ func SourcesWithKeys( store *db.Store ) ( records map[ uint64 ]map[ string ]*Sou
 	records = map[ uint64 ]map[ string ]*SourceRecord{}
 	err = store.ForEach( db.BucketSources , func() any { return &SourceRecord{} } , func( _ []byte , item any ) bool {
 		record := item.( *SourceRecord )
-		if record.Key == "" || record.Name == ipbRow || strings.HasPrefix( record.Name , PlaceRowPrefix ) { return true }
+		if record.Key == "" || record.Name == ipbRow || record.Name == pushoverRow || strings.HasPrefix( record.Name , PlaceRowPrefix ) { return true }
 		if records[ record.UserID ] == nil { records[ record.UserID ] = map[ string ]*SourceRecord{} }
 		records[ record.UserID ][ record.Name ] = record
 		return true
@@ -148,8 +148,12 @@ func SpendSource( store *db.Store , user_id uint64 , name string , cost int , da
 	return
 }
 
-// ipbRow is the one row in BucketSources that is not an ADS-B service.
-const ipbRow = "ipb"
+// The rows in BucketSources that are about sending alerts, not a service that
+// knows aircraft.
+const (
+	ipbRow      = "ipb"
+	pushoverRow = "pushover"
+)
 
 // IPBConnection is the owner's iPB server: where it is, and the app token
 // that alerts are sent with. Each person adds their own user key.
@@ -183,5 +187,20 @@ func SetIPB( control *db.Store , address string , token string ) ( err error ) {
 	sealed , err := sealFlyover( control , token )
 	if err != nil { return }
 	err = control.Put( db.BucketSources , []byte( ipbRow ) , &IPBConnection{ Name: ipbRow , URL: address , Key: sealed } )
+	return
+}
+
+// GetPushoverToken is the owner's Pushover app token, which alerts are sent
+// with for anyone who has not set their own. "" when there is none.
+func GetPushoverToken( control *db.Store ) ( token string , err error ) {
+	record , err := GetSource( control , 0 , pushoverRow )
+	if err != nil { return }
+	token , err = record.OpenKey( control )
+	return
+}
+
+// SetPushoverToken stores it; "" removes it.
+func SetPushoverToken( control *db.Store , token string ) ( err error ) {
+	err = SetSourceKey( control , 0 , pushoverRow , token )
 	return
 }

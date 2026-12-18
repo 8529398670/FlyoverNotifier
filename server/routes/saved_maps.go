@@ -27,8 +27,10 @@ type mapFields struct {
 	Zoom      float64   `json:"zoom" jsonschema:"minimum=3,maximum=18" jsonschema_description:"How far in it opens: 3 is a continent, 18 a street." error:"the zoom must be 3-18"`
 	Alerts    bool      `json:"alerts" jsonschema_description:"False pauses the alerts of every zone in the map, except while a watch from POST /api/maps/{map_id}/watch is running."`
 	Windows   []models.AlertWindow `json:"windows,omitempty" jsonschema_description:"Alert only for aircraft that reach a zone in one of these times, at most 10. Empty is any time."`
-	Push      bool      `json:"push" jsonschema_description:"Send to your own devices. This, ipb and the quiet hours are for the zones with use_map_alerts."`
+	Push      bool      `json:"push" jsonschema_description:"Send to your own devices. This, pushover, ipb, urgency and the quiet hours are for the zones with use_map_alerts."`
 	IPB       bool      `json:"ipb" jsonschema_description:"Send through iPB."`
+	Pushover  *bool     `json:"pushover,omitempty" jsonschema_description:"Send through Pushover. Left out of a change, it stays as it was."`
+	Urgency   *string   `json:"urgency,omitempty" jsonschema:"enum=quiet,enum=normal,enum=high,enum=emergency" jsonschema_description:"How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was."`
 	QuietFrom string    `json:"quiet_from,omitempty" jsonschema_description:"HH:MM. Alerts from here to quiet_to are kept in the history and not sent."`
 	QuietTo   string    `json:"quiet_to,omitempty" jsonschema_description:"HH:MM, which may be the next morning."`
 	TimeZone  string    `json:"time_zone,omitempty" jsonschema_description:"The time zone of the quiet hours and windows, such as America/New_York."`
@@ -40,6 +42,8 @@ func ( fields *mapFields ) settings() ( settings models.MapSettings , refused *r
 		Alerts: fields.Alerts , Windows: fields.Windows , Push: fields.Push , IPB: fields.IPB,
 		QuietFrom: fields.QuietFrom , QuietTo: fields.QuietTo , TimeZone: fields.TimeZone,
 	}
+	if fields.Pushover != nil { settings.Pushover = *fields.Pushover }
+	if fields.Urgency != nil { settings.Urgency = *fields.Urgency }
 	if check_err := settings.Check(); check_err != nil { refused = refuse( fiber.StatusBadRequest , check_err.Error() ) }
 	return
 }
@@ -54,6 +58,8 @@ type mapRow struct {
 	WatchUntil *time.Time `json:"watch_until" jsonschema_description:"When the watch that is running ends, or null for none."`
 	Push      bool      `json:"push"`
 	IPB       bool      `json:"ipb"`
+	Pushover  bool      `json:"pushover"`
+	Urgency   string    `json:"urgency" jsonschema:"enum=quiet,enum=normal,enum=high,enum=emergency"`
 	QuietFrom string    `json:"quiet_from"`
 	QuietTo   string    `json:"quiet_to"`
 	TimeZone  string    `json:"time_zone"`
@@ -67,7 +73,7 @@ func ( mapRow ) APIName() ( name string ) { name = "SavedMap"; return }
 func newMapRow( saved *models.SavedMap , scope string , shared bool ) ( row mapRow ) {
 	row = mapRow{
 		ID: saved.ID , Name: saved.Name , Center: saved.Center , Zoom: saved.Zoom,
-		Alerts: saved.Alerts , Push: saved.Push , IPB: saved.IPB,
+		Alerts: saved.Alerts , Push: saved.Push , IPB: saved.IPB , Pushover: saved.Pushover , Urgency: models.UrgencyOr( saved.Urgency ),
 		QuietFrom: saved.QuietFrom , QuietTo: saved.QuietTo , TimeZone: saved.TimeZone , CreatedAt: saved.CreatedAt,
 		Address: mapAddress( scope , saved.ID ) , Shared: shared , Windows: saved.Windows,
 	}
@@ -150,7 +156,7 @@ type updateMapRequest struct {
 
 // @route("POST /api/maps/{map_id}", summary="Change a saved map",
 //     tag="Flyovers", errors=(404,),
-//     description="Replaces its name, view and notifications, so send them all. Its zones stay.",
+//     description="Replaces its name, view and notifications, so send them all. Left out, pushover and urgency stay as they were. Its zones stay.",
 //     mcp="maps_update",
 // )
 func ( handlers *Handlers ) updateMap( c fiber.Ctx , in *updateMapRequest ) ( reply *mapRow , err error ) {
@@ -159,7 +165,7 @@ func ( handlers *Handlers ) updateMap( c fiber.Ctx , in *updateMapRequest ) ( re
 		err = refused
 		return
 	}
-	saved , update_err := models.UpdateMap( handlers.store( c ) , security.UserFrom( c ).ID , in.MapID , settings )
+	saved , update_err := models.UpdateMap( handlers.store( c ) , security.UserFrom( c ).ID , in.MapID , settings , models.Keep{ Pushover: in.Pushover == nil , Urgency: in.Urgency == nil } )
 	if update_err != nil {
 		err = mapRefusal( update_err )
 		return
