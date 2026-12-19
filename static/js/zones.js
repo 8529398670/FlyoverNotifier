@@ -186,7 +186,7 @@ const Zones = {
   // What the API takes, from a row or a draft.
   settingsOf( zone ) {
     const settings = {};
-    [ "name" , "shape" , "radius_m" , "mode" , "sensitivity" , "lead_minutes" , "max_altitude_ft" , "elevation_ft" ,
+    [ "name" , "shape" , "radius_m" , "mode" , "sensitivity" , "lead_minutes" , "max_altitude_ft" , "elevation_ft" , "steady_only" ,
       "quiet_from" , "quiet_to" , "time_zone" , "enabled" , "push" , "pushover" , "ipb" , "urgency" , "sound" ,
       "alert_when" , "windows" , "watch_minutes" ].forEach( ( field ) => { settings[ field ] = zone[ field ]; } );
     if ( zone.shape === "circle" ) settings.center = zone.center;
@@ -251,7 +251,7 @@ const Zones = {
     return {
       id: "" , name: "" , shape: "circle",
       center: null , radius_m: Units.farToMeters( Units.metric ? 1 : 0.5 ) , points: [],
-      mode: "hearing" , sensitivity: 3 , lead_minutes: 3 , max_altitude_ft: 0 , elevation_ft: 0,
+      mode: "hearing" , sensitivity: 3 , lead_minutes: 3 , max_altitude_ft: 0 , elevation_ft: 0 , steady_only: true,
       quiet_from: "" , quiet_to: "" , time_zone: "" , enabled: true , ...Ways.defaults(),
       alert_when: "any" , windows: [] , watch_minutes: 60 , watch_until: null,
     };
@@ -308,6 +308,7 @@ const Zones = {
     Dom.get( "zone-ceiling" ).value = draft.max_altitude_ft ? Units.round( Units.feetToNear( draft.max_altitude_ft ) , 0 ) : "";
     Dom.text( Dom.get( "zone-elevation-label" ) , I18n.get( "zones.elevation_label" ).replace( "{unit}" , Units.near() ) );
     Dom.get( "zone-elevation" ).value = Units.round( Units.feetToNear( draft.elevation_ft ) , 0 );
+    Dom.get( "zone-steady" ).checked = draft.steady_only;
     Dom.get( "zone-quiet" ).checked = draft.quiet_from !== "";
     Dom.get( "zone-quiet-from" ).value = draft.quiet_from || "22:00";
     Dom.get( "zone-quiet-to" ).value = draft.quiet_to || "07:00";
@@ -628,6 +629,7 @@ const Zones = {
       lead_minutes: Number( Dom.get( "zone-lead" ).value ),
       max_altitude_ft: Units.nearToFeet( Number( Dom.get( "zone-ceiling" ).value ) ),
       elevation_ft: Units.nearToFeet( Number( Dom.get( "zone-elevation" ).value ) ),
+      steady_only: Dom.get( "zone-steady" ).checked,
       ...Ways.read(),
       quiet_from: quiet ? Dom.get( "zone-quiet-from" ).value : "",
       quiet_to: quiet ? Dom.get( "zone-quiet-to" ).value : "",

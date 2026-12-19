@@ -1182,6 +1182,8 @@ zones:
   lead_label: "Warn me"
   lead_text: "About {count} min before, when it can be seen coming that early"
   more_heading: "More options"
+  steady_label: "Wait for turning aircraft to straighten out"
+  steady_help: "Alerts only once one is flying straight toward the zone, or is so close that it will pass whichever way its turn ends. A plane that turns in at the last moment gives less warning."
   ceiling_label: "Ignore aircraft above ({unit})"
   ceiling_help: "Above sea level. Leave empty for no limit."
   elevation_label: "Ground height ({unit})"

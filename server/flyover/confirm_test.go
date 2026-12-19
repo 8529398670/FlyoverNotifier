@@ -72,3 +72,40 @@ func TestOneReportSeenTwiceIsOne( t *testing.T ) {
 func TestAnAlertLinksToItsAircraft( t *testing.T ) {
 	if link := Link( &models.FlyoverAlert{ ID: "x-1" , Hex: "~28f34f" } ); link != "/map?aircraft=~28f34f&alert=x-1" { t.Fatal( link ) }
 }
+
+// An aircraft in a turn points at places it never goes to.
+func TestATurnHasToEndTowardTheZone( t *testing.T ) {
+	now := time.Now()
+	loose := Wanted{ Shape: NewCircle( home , 1000 ) , Overhead: true , Lead: 3 * time.Minute }
+	steady := loose
+	steady.Steady = true
+	for _ , each := range []struct {
+		name       string
+		bearing    float64
+		meters     float64
+		track      float64
+		turn       float64
+		old , want bool
+	}{
+		{ "straight at it" , 270 , 12000 , 90 , 0 , true , true },
+		{ "noise in a straight line" , 270 , 12000 , 90 , 0.1 , true , true },
+		// The minute's turn assumed ends at the zone.
+		{ "far out, turning toward it" , 252.3 , 12593 , 0 , 1.5 , true , false },
+		{ "far out, turning through it" , 270 , 12000 , 90 , 1.5 , false , false },
+		{ "close, whichever way it goes" , 270 , 1500 , 90 , 1.5 , true , true },
+		{ "over it already" , 270 , 0 , 90 , 1.5 , true , true },
+	} {
+		aircraft := flying( now , each.bearing , each.meters , each.track )
+		aircraft.TurnDps = each.turn
+		if _ , found := Predict( aircraft , loose , now ); found != each.old { t.Errorf( "%s, any turn: %v" , each.name , found ) }
+		if _ , found := Predict( aircraft , steady , now ); found != each.want { t.Errorf( "%s: %v" , each.name , found ) }
+	}
+}
+
+// A zone from before there was a choice waits for turns to end.
+func TestZonesWaitForTurnsUnlessToldNotTo( t *testing.T ) {
+	zone := &models.Zone{ ZoneSettings: models.ZoneSettings{ Shape: models.ShapeCircle , Center: home , RadiusM: 1000 } }
+	if wanted , _ := WantedFor( zone , Spot{} , false ); wanted.Steady == false { t.Fatal( "not by default" ) }
+	zone.Turning = true
+	if wanted , _ := WantedFor( zone , Spot{} , false ); wanted.Steady { t.Fatal( "switched off" ) }
+}

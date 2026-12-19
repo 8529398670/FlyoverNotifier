@@ -30,6 +30,7 @@ type Keep struct {
 	Urgency  bool
 	Sound    bool
 	When     bool
+	Steady   bool
 }
 
 // The ways an alert can be sent, as a zone switches them.

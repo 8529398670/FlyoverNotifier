@@ -37,6 +37,7 @@ type zoneFields struct {
 	LeadMinutes   int         `json:"lead_minutes" jsonschema:"minimum=1,maximum=10" jsonschema_description:"How many minutes' warning to aim for." error:"the warning time must be 1-10 minutes"`
 	MaxAltitudeFt float64     `json:"max_altitude_ft,omitempty" jsonschema:"minimum=0,maximum=100000" jsonschema_description:"Leave out aircraft passing higher than this, in feet above sea level. 0 is no limit." error:"the highest altitude must be 0-100000 feet"`
 	ElevationFt   float64     `json:"elevation_ft,omitempty" jsonschema:"minimum=-1500,maximum=30000" jsonschema_description:"The ground's height above sea level, in feet. POST /api/elevation looks it up." error:"the ground height must be -1500 to 30000 feet"`
+	SteadyOnly    *bool       `json:"steady_only,omitempty" jsonschema_description:"Wait for an aircraft that is turning to straighten toward the zone, unless it is so close that it passes however the turn ends. true when a new one leaves it out; left out of a change, it stays as it was."`
 	QuietFrom     string      `json:"quiet_from,omitempty" jsonschema_description:"HH:MM. Alerts from here to quiet_to are kept in the history and not sent."`
 	QuietTo       string      `json:"quiet_to,omitempty" jsonschema_description:"HH:MM, which may be the next morning."`
 	TimeZone      string      `json:"time_zone,omitempty" jsonschema_description:"The time zone of the quiet hours and windows, such as America/New_York."`
@@ -67,6 +68,7 @@ func ( fields *zoneFields ) settings() ( settings models.ZoneSettings , refused 
 		QuietFrom: fields.QuietFrom , QuietTo: fields.QuietTo , TimeZone: fields.TimeZone,
 		Enabled: fields.Enabled , Push: fields.Push , IPB: fields.IPB,
 	}
+	if fields.SteadyOnly != nil { settings.Turning = *fields.SteadyOnly == false }
 	if fields.Pushover != nil { settings.Pushover = *fields.Pushover }
 	if fields.Urgency != nil { settings.Urgency = *fields.Urgency }
 	if fields.Sound != nil { settings.Sound = *fields.Sound }
@@ -94,6 +96,7 @@ type zoneRow struct {
 	LeadMinutes   int         `json:"lead_minutes"`
 	MaxAltitudeFt float64     `json:"max_altitude_ft"`
 	ElevationFt   float64     `json:"elevation_ft"`
+	SteadyOnly    bool        `json:"steady_only" jsonschema_description:"Whether an aircraft that is turning has to straighten toward the zone, or be coming however the turn ends, before it counts."`
 	QuietFrom     string      `json:"quiet_from"`
 	QuietTo       string      `json:"quiet_to"`
 	TimeZone      string      `json:"time_zone"`
@@ -122,7 +125,7 @@ func ( handlers *Handlers ) zoneRow( c fiber.Ctx , zone *models.Zone ) ( row zon
 	row = zoneRow{
 		ID: zone.ID , Name: zone.Name , Shape: zone.Shape , Center: zone.Center , RadiusM: zone.RadiusM , Points: zone.Points,
 		Mode: zone.Mode , Sensitivity: zone.Sensitivity , LeadMinutes: zone.LeadMinutes,
-		MaxAltitudeFt: zone.MaxAltitudeFt , ElevationFt: zone.ElevationFt,
+		MaxAltitudeFt: zone.MaxAltitudeFt , ElevationFt: zone.ElevationFt , SteadyOnly: zone.SteadyOnly(),
 		QuietFrom: zone.QuietFrom , QuietTo: zone.QuietTo , TimeZone: zone.TimeZone,
 		Enabled: zone.Enabled , Push: zone.Push , IPB: zone.IPB , Pushover: zone.Pushover , Urgency: models.UrgencyOr( zone.Urgency ) , Sound: zone.Sound , CreatedAt: zone.CreatedAt,
 		DeviceID: zone.DeviceID , DeviceName: zone.DeviceName,
@@ -241,7 +244,7 @@ type updateZoneRequest struct {
 
 // @route("POST /api/zones/{zone_id}", summary="Change a zone",
 //     tag="Flyovers", errors=(404,),
-//     description="Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, alert_when and device_id stay as they were.",
+//     description="Replaces every setting of the zone, so send them all. Left out, steady_only, pushover, urgency, sound, alert_when and device_id stay as they were.",
 //     mcp="zones_update",
 // )
 func ( handlers *Handlers ) updateZone( c fiber.Ctx , in *updateZoneRequest ) ( reply *zoneRow , err error ) {
@@ -250,7 +253,7 @@ func ( handlers *Handlers ) updateZone( c fiber.Ctx , in *updateZoneRequest ) ( 
 		err = refused
 		return
 	}
-	zone , update_err := models.UpdateZone( handlers.store( c ) , security.UserFrom( c ).ID , in.ZoneID , settings , in.device() , models.Keep{ Pushover: in.Pushover == nil , Urgency: in.Urgency == nil , Sound: in.Sound == nil , When: in.AlertWhen == nil } )
+	zone , update_err := models.UpdateZone( handlers.store( c ) , security.UserFrom( c ).ID , in.ZoneID , settings , in.device() , models.Keep{ Pushover: in.Pushover == nil , Urgency: in.Urgency == nil , Sound: in.Sound == nil , When: in.AlertWhen == nil , Steady: in.SteadyOnly == nil } )
 	if update_err != nil {
 		err = zoneRefusal( update_err )
 		return

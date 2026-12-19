@@ -65,6 +65,10 @@ type ZoneSettings struct {
 	// MaxAltitudeFt is above sea level; 0 is no limit.
 	MaxAltitudeFt float64 `json:"max_altitude_ft"`
 	ElevationFt   float64 `json:"elevation_ft"`
+	// Turning is whether an aircraft still in a turn counts by where it is
+	// expected to straighten. Off, as it is for a zone from before there was a
+	// choice, it has to be coming however the turn ends: see SteadyOnly.
+	Turning bool `json:"turning,omitempty"`
 	// QuietFrom and QuietTo are HH:MM in TimeZone, both empty for none. An
 	// alert in between is kept in the history and not sent.
 	QuietFrom string `json:"quiet_from"`
@@ -141,6 +145,13 @@ func ( settings *ZoneSettings ) Check() ( err error ) {
 	if err = CheckSound( settings.Sound ); err != nil { return }
 	if err = settings.checkWhen(); err != nil { return }
 	err = checkQuiet( settings.QuietFrom , settings.QuietTo , settings.TimeZone )
+	return
+}
+
+// SteadyOnly is whether an aircraft that is turning is left out until it is
+// coming however its turn ends.
+func ( settings *ZoneSettings ) SteadyOnly() ( result bool ) {
+	result = settings.Turning == false
 	return
 }
 
@@ -261,6 +272,7 @@ func UpdateZone( store *db.Store , user_id uint64 , zone_id string , settings Zo
 		if keep.Pushover { settings.Pushover = found.Pushover }
 		if keep.Urgency { settings.Urgency = found.Urgency }
 		if keep.Sound { settings.Sound = found.Sound }
+		if keep.Steady { settings.Turning = found.Turning }
 		if keep.When {
 			settings.AlertWhen , settings.Windows , settings.WatchMinutes = found.AlertWhen , found.Windows , found.WatchMinutes
 			// The windows are in this time zone.

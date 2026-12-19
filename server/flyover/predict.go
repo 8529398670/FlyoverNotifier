@@ -8,6 +8,10 @@ import (
 	geo "flyovernotifier/server/geo"
 )
 
+// turnEnds are the other ways a turn might go: it straightens now, or goes on
+// for this long.
+var turnEnds = []time.Duration{ 0 , 10 * time.Second , 20 * time.Second , 40 * time.Second , 90 * time.Second }
+
 const (
 	step = 2 * time.Second
 	// beyond is how far past the warning time the flight is followed, so the
@@ -15,6 +19,9 @@ const (
 	beyond = 3 * time.Minute
 	// turnFor is how long a turn is assumed to go on before straightening.
 	turnFor = 60 * time.Second
+	// assuredLate is how much later than the warning time a pass may start when
+	// a turn ends another way than assumed: a longer way round still comes.
+	assuredLate = time.Minute
 	// climbFor is how long a climb or descent is.
 	climbFor = 2 * time.Minute
 	// steadyDps: less turn than this is a straight line with noise in it.
@@ -41,6 +48,9 @@ type Wanted struct {
 	// MaxAltitudeFt leaves out anything higher as it passes; 0 is no limit.
 	MaxAltitudeFt float64
 	Lead          time.Duration
+	// Steady leaves out an aircraft that is turning, unless it passes however
+	// its turn ends (turnEnds).
+	Steady bool
 }
 
 // Pass is a predicted pass. Times are from now.
@@ -73,6 +83,8 @@ type flight struct {
 	altitude float64
 	climb    float64
 	turn     float64
+	// turnFor is how long the turn goes on.
+	turnFor  time.Duration
 	flown    time.Duration
 }
 
@@ -87,6 +99,7 @@ func takeOff( aircraft *adsb.Aircraft , plane geo.Plane , now time.Time ) ( movi
 		altitude: aircraft.AltitudeFt,
 		climb:    aircraft.RateFpm / 60,
 		turn:     aircraft.TurnDps,
+		turnFor:  turnFor,
 	}
 	// The flat map's north leans away from true north off to the side.
 	ahead := plane.Flatten( geo.Move( geo.Point{ Lat: aircraft.Lat , Lon: aircraft.Lon } , aircraft.TrackDeg , 1000 ) )
@@ -97,6 +110,9 @@ func takeOff( aircraft *adsb.Aircraft , plane geo.Plane , now time.Time ) ( movi
 	return
 }
 
+// endTurn has the turn go on for that long from here.
+func ( moving *flight ) endTurn( after time.Duration ) { moving.turnFor = moving.flown + after }
+
 // forward flies for that long, in pieces short enough to follow a turn.
 func ( moving *flight ) forward( length time.Duration ) {
 	for length > 0 {
@@ -104,7 +120,7 @@ func ( moving *flight ) forward( length time.Duration ) {
 		length -= piece
 		seconds := piece.Seconds()
 		turned := 0.0
-		if moving.flown < turnFor { turned = moving.turn * seconds }
+		if moving.flown < moving.turnFor { turned = moving.turn * seconds }
 		heading := ( moving.heading + turned / 2 ) * math.Pi / 180
 		moving.spot.X += moving.speed * seconds * math.Sin( heading )
 		moving.spot.Y += moving.speed * seconds * math.Cos( heading )
@@ -119,12 +135,27 @@ func ( moving *flight ) forward( length time.Duration ) {
 func Predict( aircraft *adsb.Aircraft , wanted Wanted , now time.Time ) ( pass Pass , found bool ) {
 	moving , ok := takeOff( aircraft , wanted.Shape.Plane , now )
 	if ok == false { return }
+	began := *moving
+	pass , found = moving.past( KindOf( aircraft ) , wanted )
+	if found == false || wanted.Steady == false || began.turn == 0 { return }
+	// Far out the ways a turn can end lead to different places. Close in they
+	// all lead past the shape, and waiting longer would only lose the warning.
+	wanted.Lead += assuredLate
+	for _ , after := range turnEnds {
+		other := began
+		other.endTurn( after )
+		if _ , found = other.past( KindOf( aircraft ) , wanted ); found == false { return }
+	}
+	return
+}
+
+// past flies on and finds how that passes the shape.
+func ( moving *flight ) past( kind string , wanted Wanted ) ( pass Pass , found bool ) {
 	// Too far to get there in time, whatever it does.
 	horizon := wanted.Lead + beyond
 	away := math.Hypot( moving.spot.X , moving.spot.Y ) - wanted.Shape.ReachM
 	if away > moving.speed * horizon.Seconds() + audibleMostM { return }
 
-	kind := KindOf( aircraft )
 	began := moving.spot
 	previous , previous_aside := moving.spot , 0.0
 	closest := math.Inf( 1 )
@@ -172,7 +203,7 @@ const audibleMostM = 25000
 
 // turning is whether it is still in the turn it was seen in.
 func ( moving *flight ) turning() ( result bool ) {
-	result = moving.turn != 0 && moving.flown < turnFor
+	result = moving.turn != 0 && moving.flown < moving.turnFor
 	return
 }
 

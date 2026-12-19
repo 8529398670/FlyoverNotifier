@@ -3572,6 +3572,10 @@
             "description": "What Pushover plays, empty for your usual one.",
             "type": "string"
           },
+          "steady_only": {
+            "description": "Whether an aircraft that is turning has to straighten toward the zone, or be coming however the turn ends, before it counts.",
+            "type": "boolean"
+          },
           "time_zone": {
             "type": "string"
           },
@@ -3653,6 +3657,7 @@
           "sensitivity",
           "shape",
           "sound",
+          "steady_only",
           "time_zone",
           "urgency",
           "waiting",
@@ -22640,6 +22645,13 @@
                       "null"
                     ]
                   },
+                  "steady_only": {
+                    "description": "Wait for an aircraft that is turning to straighten toward the zone, unless it is so close that it passes however the turn ends. true when a new one leaves it out; left out of a change, it stays as it was.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
                   "time_zone": {
                     "description": "The time zone of the quiet hours and windows, such as America/New_York.",
                     "type": "string"
@@ -22756,7 +22768,7 @@
     },
     "/api/zones/{zone_id}": {
       "post": {
-        "description": "Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, alert_when and device_id stay as they were.",
+        "description": "Replaces every setting of the zone, so send them all. Left out, steady_only, pushover, urgency, sound, alert_when and device_id stay as they were.",
         "operationId": "post_api_zones_zone_id",
         "parameters": [
           {
@@ -22931,6 +22943,13 @@
                     "maxLength": 64,
                     "type": [
                       "string",
+                      "null"
+                    ]
+                  },
+                  "steady_only": {
+                    "description": "Wait for an aircraft that is turning to straighten toward the zone, unless it is so close that it passes however the turn ends. true when a new one leaves it out; left out of a change, it stays as it was.",
+                    "type": [
+                      "boolean",
                       "null"
                     ]
                   },

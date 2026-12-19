@@ -55,6 +55,14 @@ zone alerts. **Change** shows all three beside the map.
 | Only military | Like the first, for military aircraft only |
 | Warn me | 1 to 10 minutes ahead, when it can be seen coming that early |
 
+Under **More options**, **Wait for turning aircraft to straighten out** is on for
+every zone until you switch it off. An aircraft in a turn points at many places
+it never goes to, so it only counts when it would pass whether the turn ended now
+or went on for another 90 seconds. Far away that means waiting until it flies
+straight. Close in, every way leads past the zone, so it alerts at once. Off, a
+turn is assumed to go on for a minute and then straighten. Over the API this is
+`steady_only`.
+
 **When to alert** is each zone's own choice:
 
 | Choice | Meaning |

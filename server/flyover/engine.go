@@ -150,6 +150,7 @@ func WantedFor( zone *models.Zone , spot Spot , has_spot bool ) ( wanted Wanted 
 		HeardAboveDb:  HeardAbove( zone.Sensitivity ),
 		MaxAltitudeFt: zone.MaxAltitudeFt,
 		Lead:          time.Duration( zone.LeadMinutes ) * time.Minute,
+		Steady:        zone.SteadyOnly(),
 	}
 	switch zone.Shape {
 	case models.ShapePolygon:

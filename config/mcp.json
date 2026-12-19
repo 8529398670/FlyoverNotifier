@@ -4461,6 +4461,13 @@
               "null"
             ]
           },
+          "steady_only": {
+            "description": "Wait for an aircraft that is turning to straighten toward the zone, unless it is so close that it passes however the turn ends. true when a new one leaves it out; left out of a change, it stays as it was.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "time_zone": {
             "description": "The time zone of the quiet hours and windows, such as America/New_York.",
             "type": "string"
@@ -4622,7 +4629,7 @@
         "readOnlyHint": false,
         "title": "Change a zone"
       },
-      "description": "Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, alert_when and device_id stay as they were.",
+      "description": "Replaces every setting of the zone, so send them all. Left out, steady_only, pushover, urgency, sound, alert_when and device_id stay as they were.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -4778,6 +4785,13 @@
             "maxLength": 64,
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "steady_only": {
+            "description": "Wait for an aircraft that is turning to straighten toward the zone, unless it is so close that it passes however the turn ends. true when a new one leaves it out; left out of a change, it stays as it was.",
+            "type": [
+              "boolean",
               "null"
             ]
           },
