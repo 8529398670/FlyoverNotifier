@@ -8,8 +8,9 @@ import (
 	db "flyovernotifier/server/db"
 )
 
-// When a map's zones alert: any time, only in its windows, or only while a
-// watch someone started is running. What counts is when an aircraft reaches
+// When zones alert: any time, only in some windows, or only while a watch
+// someone started is running. A map says it for its zones, and a zone may say
+// it for itself (zone_watch.go). What counts is when an aircraft reaches
 // the zone, not when it was first seen coming.
 
 const (
@@ -17,10 +18,10 @@ const (
 	MaxWatchMinutes = 24 * 60
 )
 
-var ErrMapWindows = errors.New( "alert times need days from 0 (Sunday) to 6, a start and an end as HH:MM, and a known time zone; a map has at most 10" )
+var ErrMapWindows = errors.New( "alert times need days from 0 (Sunday) to 6, a start and an end as HH:MM, and a known time zone; there can be at most 10" )
 
-// AlertWindow is a time of day on some days of the week, in the map's time
-// zone. One whose end is not after its start runs into the next day.
+// AlertWindow is a time of day on some days of the week, in the time
+// zone of the map or zone that has it. One whose end is not after its start runs into the next day.
 type AlertWindow struct {
 	Days []int  `json:"days" jsonschema:"maxItems=7" jsonschema_description:"The days it starts on: 0 is Sunday, 6 Saturday."`
 	From string `json:"from" jsonschema_description:"HH:MM."`
@@ -79,18 +80,16 @@ func ( saved *SavedMap ) AlertsAt( at time.Time ) ( result bool ) {
 		result = saved.Alerts
 		return
 	}
-	location , err := time.LoadLocation( saved.TimeZone )
-	if err != nil { return }
-	local := at.In( location )
-	result = slices.ContainsFunc( saved.Windows , func( window AlertWindow ) bool { return window.holds( local ) } )
+	result = inWindows( saved.Windows , saved.TimeZone , at )
 	return
 }
 
-// AlertsWithin is whether AlertsAt is true at any time from now until ahead
-// has passed: whether the map's zones need watching yet.
-func ( saved *SavedMap ) AlertsWithin( now time.Time , ahead time.Duration ) ( result bool ) {
-	// A window is at least a minute long.
-	for at := now; result == false && at.After( now.Add( ahead ) ) == false; at = at.Add( time.Minute ) { result = saved.AlertsAt( at ) }
+// inWindows is whether a moment falls in any of the windows.
+func inWindows( windows []AlertWindow , time_zone string , at time.Time ) ( result bool ) {
+	location , err := time.LoadLocation( time_zone )
+	if err != nil { return }
+	local := at.In( location )
+	result = slices.ContainsFunc( windows , func( window AlertWindow ) bool { return window.holds( local ) } )
 	return
 }
 

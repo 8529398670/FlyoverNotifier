@@ -4558,6 +4558,7 @@ Text, as `text/plain`.
 | GET | [`/api/zones/{zone_id}/analysis`](#get-apizoneszone_idanalysis) | What usually flies near one of your zones | browser session or API key, anyone signed in |
 | POST | [`/api/zones/{zone_id}/delete`](#post-apizoneszone_iddelete) | Delete a zone | browser session or API key, anyone signed in |
 | POST | [`/api/zones/{zone_id}/restore`](#post-apizoneszone_idrestore) | Put a deleted zone back | browser session or API key, anyone signed in |
+| POST | [`/api/zones/{zone_id}/watch`](#post-apizoneszone_idwatch) | Watch a zone for a while | browser session or API key, anyone signed in |
 
 ### GET /api/admin/place-providers
 
@@ -5422,6 +5423,7 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `alert_when` | string or null | no | one of ``, `any`, `times`, `started` | When it alerts. Empty: when its map does, or any time in no map. any: any time, whatever its map says. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. Left out of a change, this, windows and watch_minutes stay as they were. Changing it ends a running watch. |
 | `center` | object or null | no |  | The middle of a circle. |
 | `center.lat` | number | yes |  |  |
 | `center.lon` | number | yes |  |  |
@@ -5447,9 +5449,14 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 | `sensitivity` | integer | yes | 1 to 5 | For hearing and military: 1 only what is loud, 3 normal, 5 anything that might be made out. |
 | `shape` | string | yes | one of `circle`, `polygon`, `follow` | circle needs center and radius_m, polygon needs points, follow needs radius_m and goes where POST /api/location says you are. |
 | `sound` | string or null | no | at most 64 characters | What Pushover plays: an id from GET /api/notifications/pushover/sounds (notifications_pushover_sounds over MCP), or empty for your usual one. A quiet alert plays nothing. Left out of a change, it stays as it was. |
-| `time_zone` | string | no |  | The quiet hours' time zone, such as America/New_York. |
+| `time_zone` | string | no |  | The time zone of the quiet hours and windows, such as America/New_York. |
 | `urgency` | string or null | no | one of `quiet`, `normal`, `high`, `emergency` | How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was. |
 | `use_map_alerts` | boolean | no |  | Use the map's push, pushover, ipb, urgency, sound and quiet hours in place of the zone's own. |
+| `watch_minutes` | integer | no | 0 to 1440 | How long the page's Go button watches the zone for. 60 when left out. It starts nothing itself. |
+| `windows` | array of object | no |  | The times for times, 1 to 10. They need time_zone. |
+| `windows[].days` | array of integer | yes |  | The days it starts on: 0 is Sunday, 6 Saturday. |
+| `windows[].from` | string | yes |  | HH:MM. |
+| `windows[].to` | string | yes |  | HH:MM. When it is not after from, it is the next day's. |
 
 **Reply 201**: Success
 
@@ -5459,7 +5466,7 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 
 Change a zone
 
-Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, map_id and device_id stay as they were.
+Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, map_id, alert_when and device_id stay as they were.
 
 |  |  |
 |---|---|
@@ -5477,6 +5484,7 @@ Replaces every setting of the zone, so send them all. Left out, pushover, urgenc
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `alert_when` | string or null | no | one of ``, `any`, `times`, `started` | When it alerts. Empty: when its map does, or any time in no map. any: any time, whatever its map says. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. Left out of a change, this, windows and watch_minutes stay as they were. Changing it ends a running watch. |
 | `center` | object or null | no |  | The middle of a circle. |
 | `center.lat` | number | yes |  |  |
 | `center.lon` | number | yes |  |  |
@@ -5502,9 +5510,14 @@ Replaces every setting of the zone, so send them all. Left out, pushover, urgenc
 | `sensitivity` | integer | yes | 1 to 5 | For hearing and military: 1 only what is loud, 3 normal, 5 anything that might be made out. |
 | `shape` | string | yes | one of `circle`, `polygon`, `follow` | circle needs center and radius_m, polygon needs points, follow needs radius_m and goes where POST /api/location says you are. |
 | `sound` | string or null | no | at most 64 characters | What Pushover plays: an id from GET /api/notifications/pushover/sounds (notifications_pushover_sounds over MCP), or empty for your usual one. A quiet alert plays nothing. Left out of a change, it stays as it was. |
-| `time_zone` | string | no |  | The quiet hours' time zone, such as America/New_York. |
+| `time_zone` | string | no |  | The time zone of the quiet hours and windows, such as America/New_York. |
 | `urgency` | string or null | no | one of `quiet`, `normal`, `high`, `emergency` | How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was. |
 | `use_map_alerts` | boolean | no |  | Use the map's push, pushover, ipb, urgency, sound and quiet hours in place of the zone's own. |
+| `watch_minutes` | integer | no | 0 to 1440 | How long the page's Go button watches the zone for. 60 when left out. It starts nothing itself. |
+| `windows` | array of object | no |  | The times for times, 1 to 10. They need time_zone. |
+| `windows[].days` | array of integer | yes |  | The days it starts on: 0 is Sunday, 6 Saturday. |
+| `windows[].from` | string | yes |  | HH:MM. |
+| `windows[].to` | string | yes |  | HH:MM. When it is not after from, it is the next day's. |
 
 **Reply 200**: Success
 
@@ -5594,6 +5607,35 @@ Undoes a delete from the last 10 minutes.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
+
+### POST /api/zones/{zone_id}/watch
+
+Watch a zone for a while
+
+For that long, the zone alerts about every aircraft that reaches it, whatever its alert_when and its map say, and in quiet hours. Then it goes back to its settings by itself. A zone that is switched off stays off. The server does the watching: no page needs to stay open, except for a zone that follows you. Starting again replaces the time that was left.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`zones_watch`](mcp.md#zones_watch) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `zone_id` | path | string | yes |  | The zone's id, from GET /api/zones (zones_list over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `minutes` | integer | yes | 0 to 1440 | How long to watch from now, up to a day. 0 stops. |
+
+**Reply 200**: Success
+
+[`Zone`](#zone).
 
 ## Instances
 
@@ -6552,7 +6594,7 @@ The shapes the routes above refer to by name.
 | `name` | string | yes |  | The callsign, else the registration, else the 24-bit address. |
 | `nearest` | [`PathNearest`](#pathnearest) or null | yes |  | Where the path comes closest to where you last said you are, when that is ahead of it and within 5 km. Null otherwise. |
 | `on_ground` | boolean | yes |  |  |
-| `passes` | array of [`FlyoverPass`](#flyoverpass) | yes |  | Your zones it is predicted to pass, within their warning times and when their map alerts. |
+| `passes` | array of [`FlyoverPass`](#flyoverpass) | yes |  | Your zones it is predicted to pass, within their warning times and when they alert. |
 | `path` | array of object | yes |  | Where it is expected to go in the next 4 minutes, as the corners of a line. Empty when it is on the ground, or does not report enough to tell. |
 | `path[].lat` | number | yes |  |  |
 | `path[].lon` | number | yes |  |  |
@@ -7419,6 +7461,7 @@ One of these:
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `alert_when` | string | yes | one of ``, `any`, `times`, `started` | When it alerts: empty for when its map does, any for any time, times for only in windows, started for only while it is being watched. |
 | `center` | object | yes |  |  |
 | `center.lat` | number | yes |  |  |
 | `center.lon` | number | yes |  |  |
@@ -7450,6 +7493,12 @@ One of these:
 | `urgency` | string | yes | one of `quiet`, `normal`, `high`, `emergency` |  |
 | `use_map_alerts` | boolean | yes |  | True when the map's push, pushover, ipb, urgency, sound and quiet hours are used in place of the zone's own. |
 | `waiting` | boolean | yes |  | True for a follow zone with no position from the last 10 minutes: it is watching nothing. |
+| `watch_minutes` | integer | yes |  |  |
+| `watch_until` | string (date-time) or null | yes |  | When the watch of this zone that is running ends, or null for none. Its map can have one of its own. |
+| `windows` | array of object | yes |  |  |
+| `windows[].days` | array of integer | yes |  | The days it starts on: 0 is Sunday, 6 Saturday. |
+| `windows[].from` | string | yes |  | HH:MM. |
+| `windows[].to` | string | yes |  | HH:MM. When it is not after from, it is the next day's. |
 
 ### ZoneAnalysis
 

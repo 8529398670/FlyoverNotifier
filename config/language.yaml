@@ -1186,6 +1186,8 @@ maps:
   watch_time: "{days} {from} to {to}"
   watch_every_day: "every day"
   watch_off: "Not watching."
+  # After either of those, when some of its zones say themselves when to alert.
+  watch_own: "Zones with times of their own keep to those."
   watch_no_zones: "Nothing to watch: this map has no switched-on zones."
   save_button: "Save map"
   zones_heading: "Zones in {map}"
@@ -1272,6 +1274,26 @@ zones:
   turn_off: "Turn off"
   badge_off: "Off"
   badge_map_off: "Off until you press Go"
+  # {time} is a time of day, with the day when that is not today.
+  badge_watched: "Alerting until {time}"
+  # {length} is a length such as 1 hour, from maps above.
+  watch_go: "Go for {length}"
+  watch_stop: "Stop"
+  # When one zone alerts. {map} is the name of the map it is in.
+  when_map: "Same as {map}"
+  when_any: "Any time (24/7)"
+  when_times: "At set times"
+  when_started: "Only for a while"
+  when_map_help: "When its map does. Change that in the map's own form."
+  when_any_help: "Watched all the time, whether or not this page is open."
+  when_times_help: "For aircraft that reach it in these times. You can still press Go on the zone at any other time."
+  when_started_help: "Starts when you save and stops by itself, up to 24 hours later. Press Go on the zone to start it again."
+  when_running_help: "Alerting until {time}. Change the length to start again from now."
+  # In front of a number and its unit.
+  watch_label: "For the next"
+  watch_unit: "Minutes or hours"
+  watch_unit_minutes: "minutes"
+  watch_unit_hours: "hours"
   badge_waiting: "Waiting for your location"
   # Under a zone's name.
   summary_hearing: "Hearable"

@@ -70,7 +70,7 @@ type aircraftRow struct {
 	RateFpm      float64     `json:"rate_fpm"`
 	AgeSeconds   int         `json:"age_seconds"`
 	Source       string      `json:"source"`
-	Passes       []passRow   `json:"passes" jsonschema_description:"Your zones it is predicted to pass, within their warning times and when their map alerts."`
+	Passes       []passRow   `json:"passes" jsonschema_description:"Your zones it is predicted to pass, within their warning times and when they alert."`
 	Path         []geo.Point `json:"path" jsonschema_description:"Where it is expected to go in the next 4 minutes, as the corners of a line. Empty when it is on the ground, or does not report enough to tell."`
 	Crossings    []crossingRow `json:"crossings" jsonschema_description:"Every place the path crosses the edge of one of your switched-on zones, whether or not it would alert."`
 	Nearest      *nearestRow `json:"nearest" jsonschema_description:"Where the path comes closest to where you last said you are, when that is ahead of it and within 5 km. Null otherwise."`
@@ -195,7 +195,7 @@ func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *listAircraftRequest 
 			if place.zone.Mode == models.ModeMilitary && aircraft.Military == false { continue }
 			pass , found := flyover.Predict( &aircraft , place.wanted , now )
 			if found == false { continue }
-			if saved := maps[ place.zone.MapID ]; saved != nil && saved.AlertsAt( now.Add( pass.StartsIn ) ) == false { continue }
+			if place.zone.AlertsAt( maps[ place.zone.MapID ] , now.Add( pass.StartsIn ) ) == false { continue }
 			row.Passes = append( row.Passes , passRow{
 				ZoneID: place.zone.ID , ZoneName: place.zone.Name,
 				StartsInSeconds: int( pass.StartsIn.Seconds() ) , PassInSeconds: int( pass.ClosestIn.Seconds() ),

@@ -999,6 +999,29 @@
                           <p id="zone-silent" class="alert alert-warning py-2 mb-0 mt-2" role="status" data-i18n="ways.silent" hidden></p>
                         </div>
                       </div>
+                      <div class="d-flex flex-column gap-2">
+                        <div>
+                          <label for="zone-when" class="form-label fw-semibold" data-i18n="maps.when_label"></label>
+                          <select id="zone-when" class="form-select" aria-describedby="zone-when-help"></select>
+                        </div>
+                        <div id="zone-watch-field" hidden>
+                          <label for="zone-watch-length" class="form-label" data-i18n="zones.watch_label"></label>
+                          <div class="d-flex gap-2">
+                            <input id="zone-watch-length" class="form-control" type="number" step="any" required inputmode="decimal" />
+                            <select id="zone-watch-unit" class="form-select w-auto flex-shrink-0" data-i18n-attr="aria-label:zones.watch_unit">
+                              <option value="1" data-i18n="zones.watch_unit_minutes"></option>
+                              <option value="60" data-i18n="zones.watch_unit_hours"></option>
+                            </select>
+                          </div>
+                        </div>
+                        <div id="zone-when-help" class="form-text mt-0"></div>
+                        <div id="zone-windows" class="d-flex flex-column gap-2" hidden>
+                          <div id="zone-windows-list" class="d-flex flex-column gap-2"></div>
+                          <div>
+                            <button id="zone-windows-add" type="button" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><span data-i18n="maps.window_add"></span></button>
+                          </div>
+                        </div>
+                      </div>
                       <details id="zone-more">
                         <summary data-i18n="zones.more_heading"></summary>
                         <div class="d-flex flex-column gap-3 pt-3">
@@ -2431,6 +2454,7 @@
   <script src="/js/alerts.js"></script>
   <script src="/js/analysis.js"></script>
   <script src="/js/ways.js"></script>
+  <script src="/js/alert_times.js"></script>
   <script src="/js/notifications.js"></script>
   <script src="/js/server_notifications.js"></script>
   <script src="/js/sources.js"></script>

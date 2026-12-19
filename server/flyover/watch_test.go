@@ -52,9 +52,24 @@ func TestAWatchAlertsUntilItEnds( t *testing.T ) {
 	if _ , err = models.WatchMap( store , user.ID , saved.ID , time.Hour , now.Add( -2 * time.Hour ) ); err != nil { t.Fatal( err ) }
 	if sent , asked , learning := alerts( store ); sent != 0 || asked != 0 || learning != 1 { t.Fatalf( "over: %d %d %d" , sent , asked , learning ) }
 
-	// Only a zone that is on and stays in one place learns.
+	// The same for a watch of the zone alone, whatever its map is doing.
 	zones , err := models.ListZones( store , user.ID )
 	if err != nil { t.Fatal( err ) }
+	before := zones[ 0 ].ZoneSettings
+	set := func( when string ) {
+		changed := before
+		changed.AlertWhen = when
+		if _ , err = models.UpdateZone( store , user.ID , zones[ 0 ].ID , changed , nil , models.Keep{} ); err != nil { t.Fatal( err ) }
+	}
+	set( models.WhenAny )
+	if sent , _ , _ := alerts( store ); sent != 1 { t.Fatalf( "any time, in a map that is off: %d" , sent ) }
+	set( models.WhenStarted )
+	if sent , asked , learning := alerts( store ); sent != 0 || asked != 0 || learning != 1 { t.Fatalf( "the zone is not started: %d %d %d" , sent , asked , learning ) }
+	if _ , err = models.WatchZone( store , user.ID , zones[ 0 ].ID , time.Hour , now ); err != nil { t.Fatal( err ) }
+	if sent , _ , _ := alerts( store ); sent != 1 { t.Fatalf( "the zone is started: %d" , sent ) }
+	set( models.WhenMap )
+
+	// Only a zone that is on and stays in one place learns.
 	off , follows := zones[ 0 ].ZoneSettings , zones[ 0 ].ZoneSettings
 	off.Enabled , follows.Shape = false , models.ShapeFollow
 	for _ , settings_now := range []models.ZoneSettings{ off , follows } {

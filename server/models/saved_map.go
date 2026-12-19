@@ -80,20 +80,21 @@ func ( settings *MapSettings ) Check() ( err error ) {
 }
 
 // Under is the zone as its map has it: with the map's notifications when it
-// uses them, and switched off when the map's alerts are. A running watch was
-// asked for, so it is neither off nor quiet. in is nil for a zone in no map,
-// which keeps its own. The map's windows are left to AlertsAt.
+// uses them, and switched off when the map's alerts are, unless the zone says
+// itself when it alerts. A running watch of either was asked for, so it is
+// neither off nor quiet. in is nil for a zone in no map, which keeps its own.
+// Windows are left to AlertsAt, which wants the zone as it was.
 func ( zone *Zone ) Under( in *SavedMap , now time.Time ) ( result *Zone ) {
-	result = zone
-	if in == nil { return }
 	copied := *zone
 	result = &copied
-	started := in.Started( now )
-	if in.Alerts == false && started == false { result.Enabled = false }
-	if zone.UseMapAlerts {
+	started := zone.Started( now ) || ( in != nil && in.Started( now ) )
+	if in != nil && in.Alerts == false && started == false && zone.AlertWhen == WhenMap { result.Enabled = false }
+	if in != nil && zone.UseMapAlerts {
 		result.Push , result.IPB , result.Pushover = in.Push , in.IPB , in.Pushover
 		result.Urgency , result.Sound = in.Urgency , in.Sound
-		result.QuietFrom , result.QuietTo , result.TimeZone = in.QuietFrom , in.QuietTo , in.TimeZone
+		result.QuietFrom , result.QuietTo = in.QuietFrom , in.QuietTo
+		// The zone's own windows need one too.
+		if in.QuietFrom != "" { result.TimeZone = in.TimeZone }
 	}
 	if started { result.QuietFrom , result.QuietTo = "" , "" }
 	return
@@ -229,7 +230,12 @@ func DeleteMap( store *db.Store , user_id uint64 , map_id string , keep_zones bo
 		for _ , zone := range zones {
 			if zone.Deleted() { continue }
 			if keep_zones {
+				// A watch of the zone goes on, but is not written into its
+				// settings.
+				until := zone.WatchUntil
+				zone.WatchUntil = nil
 				zone = zone.Under( &unwatched , time.Now() )
+				zone.WatchUntil = until
 				zone.MapID , zone.UseMapAlerts = "" , false
 			} else {
 				// The map's own mark: restoring the map looks for it.

@@ -4767,6 +4767,19 @@
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "alert_when": {
+            "description": "When it alerts. Empty: when its map does, or any time in no map. any: any time, whatever its map says. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. Left out of a change, this, windows and watch_minutes stay as they were. Changing it ends a running watch.",
+            "enum": [
+              "",
+              "any",
+              "times",
+              "started"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "center": {
             "description": "The middle of a circle.",
             "oneOf": [
@@ -4918,7 +4931,7 @@
             ]
           },
           "time_zone": {
-            "description": "The quiet hours' time zone, such as America/New_York.",
+            "description": "The time zone of the quiet hours and windows, such as America/New_York.",
             "type": "string"
           },
           "urgency": {
@@ -4937,6 +4950,42 @@
           "use_map_alerts": {
             "description": "Use the map's push, pushover, ipb, urgency, sound and quiet hours in place of the zone's own.",
             "type": "boolean"
+          },
+          "watch_minutes": {
+            "description": "How long the page's Go button watches the zone for. 60 when left out. It starts nothing itself.",
+            "maximum": 1440,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "windows": {
+            "description": "The times for times, 1 to 10. They need time_zone.",
+            "items": {
+              "properties": {
+                "days": {
+                  "description": "The days it starts on: 0 is Sunday, 6 Saturday.",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "maxItems": 7,
+                  "type": "array"
+                },
+                "from": {
+                  "description": "HH:MM.",
+                  "type": "string"
+                },
+                "to": {
+                  "description": "HH:MM. When it is not after from, it is the next day's.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "days",
+                "from",
+                "to"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -5046,10 +5095,23 @@
         "readOnlyHint": false,
         "title": "Change a zone"
       },
-      "description": "Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, map_id and device_id stay as they were.",
+      "description": "Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, map_id, alert_when and device_id stay as they were.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "alert_when": {
+            "description": "When it alerts. Empty: when its map does, or any time in no map. any: any time, whatever its map says. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. Left out of a change, this, windows and watch_minutes stay as they were. Changing it ends a running watch.",
+            "enum": [
+              "",
+              "any",
+              "times",
+              "started"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "center": {
             "description": "The middle of a circle.",
             "oneOf": [
@@ -5201,7 +5263,7 @@
             ]
           },
           "time_zone": {
-            "description": "The quiet hours' time zone, such as America/New_York.",
+            "description": "The time zone of the quiet hours and windows, such as America/New_York.",
             "type": "string"
           },
           "urgency": {
@@ -5220,6 +5282,42 @@
           "use_map_alerts": {
             "description": "Use the map's push, pushover, ipb, urgency, sound and quiet hours in place of the zone's own.",
             "type": "boolean"
+          },
+          "watch_minutes": {
+            "description": "How long the page's Go button watches the zone for. 60 when left out. It starts nothing itself.",
+            "maximum": 1440,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "windows": {
+            "description": "The times for times, 1 to 10. They need time_zone.",
+            "items": {
+              "properties": {
+                "days": {
+                  "description": "The days it starts on: 0 is Sunday, 6 Saturday.",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "maxItems": 7,
+                  "type": "array"
+                },
+                "from": {
+                  "description": "HH:MM.",
+                  "type": "string"
+                },
+                "to": {
+                  "description": "HH:MM. When it is not after from, it is the next day's.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "days",
+                "from",
+                "to"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           },
           "zone_id": {
             "description": "The zone's id, from GET /api/zones (zones_list over MCP).",
@@ -5242,6 +5340,39 @@
       "name": "zones_update",
       "route": "POST /api/zones/{zone_id}",
       "title": "Change a zone"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Watch a zone for a while"
+      },
+      "description": "For that long, the zone alerts about every aircraft that reaches it, whatever its alert_when and its map say, and in quiet hours. Then it goes back to its settings by itself. A zone that is switched off stays off. The server does the watching: no page needs to stay open, except for a zone that follows you. Starting again replaces the time that was left.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "minutes": {
+            "description": "How long to watch from now, up to a day. 0 stops.",
+            "maximum": 1440,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "zone_id": {
+            "description": "The zone's id, from GET /api/zones (zones_list over MCP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "minutes",
+          "zone_id"
+        ],
+        "type": "object"
+      },
+      "name": "zones_watch",
+      "route": "POST /api/zones/{zone_id}/watch",
+      "title": "Watch a zone for a while"
     }
   ],
   "transport": "Streamable HTTP, stateless: one JSON-RPC message per POST, a JSON reply"

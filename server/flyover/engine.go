@@ -238,9 +238,10 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 	for _ , zone := range zones {
 		if zone.Enabled == false || active[ zone.UserID ] == false { continue }
 		in := maps[ zone.MapID ]
+		own := zone
 		zone = zone.Under( in , now )
-		// A zone that is on learns all the time, whenever its map alerts.
-		alerting := zone.Enabled && ( in == nil || in.AlertsWithin( now , time.Duration( zone.LeadMinutes ) * time.Minute ) )
+		// A zone that is on learns all the time, whenever it alerts.
+		alerting := zone.Enabled && own.AlertsWithin( in , now , time.Duration( zone.LeadMinutes ) * time.Minute )
 		if alerting == false && zone.TrafficPlace() == "" { continue }
 		spot , has_spot := engine.live.For( scope , zone )
 		wanted , ok := WantedFor( zone , spot , has_spot )
@@ -267,7 +268,7 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 				engine.missed( zone , each )
 				continue
 			}
-			if in != nil && in.AlertsAt( now.Add( pass.StartsIn ) ) == false { continue }
+			if own.AlertsAt( in , now.Add( pass.StartsIn ) ) == false { continue }
 			if engine.due( zone , each , &pass , now ) == false { continue }
 			alert := newAlert( zone , each , &pass , now )
 			if in != nil { alert.MapID , alert.MapName = in.ID , in.Name }

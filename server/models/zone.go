@@ -84,6 +84,12 @@ type ZoneSettings struct {
 	// the zone's own (see Under).
 	MapID        string `json:"map_id,omitempty"`
 	UseMapAlerts bool   `json:"use_map_alerts,omitempty"`
+	// AlertWhen is when the zone alerts: see zone_watch.go. Windows are for
+	// WhenTimes, in TimeZone. WatchMinutes is how long a watch of it was last
+	// asked to be.
+	AlertWhen    string        `json:"alert_when,omitempty"`
+	Windows      []AlertWindow `json:"windows,omitempty"`
+	WatchMinutes int           `json:"watch_minutes,omitempty"`
 }
 
 type Zone struct {
@@ -96,6 +102,8 @@ type Zone struct {
 	// someone else makes has none.
 	DeviceID   string    `json:"device_id,omitempty"`
 	DeviceName string    `json:"device_name,omitempty"`
+	// WatchUntil is when the watch someone started ends, nil for none.
+	WatchUntil *time.Time `json:"watch_until,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	SoftDelete
 }
@@ -140,6 +148,7 @@ func ( settings *ZoneSettings ) Check() ( err error ) {
 	}
 	if settings.MapID == "" { settings.UseMapAlerts = false }
 	if err = CheckSound( settings.Sound ); err != nil { return }
+	if err = settings.checkWhen(); err != nil { return }
 	err = checkQuiet( settings.QuietFrom , settings.QuietTo , settings.TimeZone )
 	return
 }
@@ -264,6 +273,14 @@ func UpdateZone( store *db.Store , user_id uint64 , zone_id string , settings Zo
 		if keep.Pushover { settings.Pushover = found.Pushover }
 		if keep.Urgency { settings.Urgency = found.Urgency }
 		if keep.Sound { settings.Sound = found.Sound }
+		if keep.When {
+			settings.AlertWhen , settings.Windows , settings.WatchMinutes = found.AlertWhen , found.Windows , found.WatchMinutes
+			// The windows are in this time zone.
+			if len( found.Windows ) > 0 { settings.TimeZone = found.TimeZone }
+		} else if settings.AlertWhen != found.AlertWhen {
+			// Choosing when it alerts ends a watch from before.
+			found.WatchUntil = nil
+		}
 		if keep.Map {
 			settings.MapID , settings.UseMapAlerts = found.MapID , found.UseMapAlerts
 		} else if settings.MapID != "" {

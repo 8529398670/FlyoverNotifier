@@ -354,7 +354,7 @@
             "type": "boolean"
           },
           "passes": {
-            "description": "Your zones it is predicted to pass, within their warning times and when their map alerts.",
+            "description": "Your zones it is predicted to pass, within their warning times and when they alert.",
             "items": {
               "$ref": "#/components/schemas/FlyoverPass"
             },
@@ -3682,6 +3682,16 @@
       },
       "Zone": {
         "properties": {
+          "alert_when": {
+            "description": "When it alerts: empty for when its map does, any for any time, times for only in windows, started for only while it is being watched.",
+            "enum": [
+              "",
+              "any",
+              "times",
+              "started"
+            ],
+            "type": "string"
+          },
           "center": {
             "properties": {
               "lat": {
@@ -3819,9 +3829,50 @@
           "waiting": {
             "description": "True for a follow zone with no position from the last 10 minutes: it is watching nothing.",
             "type": "boolean"
+          },
+          "watch_minutes": {
+            "type": "integer"
+          },
+          "watch_until": {
+            "description": "When the watch of this zone that is running ends, or null for none. Its map can have one of its own.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "windows": {
+            "items": {
+              "properties": {
+                "days": {
+                  "description": "The days it starts on: 0 is Sunday, 6 Saturday.",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "maxItems": 7,
+                  "type": "array"
+                },
+                "from": {
+                  "description": "HH:MM.",
+                  "type": "string"
+                },
+                "to": {
+                  "description": "HH:MM. When it is not after from, it is the next day's.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "days",
+                "from",
+                "to"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           }
         },
         "required": [
+          "alert_when",
           "center",
           "created_at",
           "device_id",
@@ -3848,7 +3899,10 @@
           "time_zone",
           "urgency",
           "use_map_alerts",
-          "waiting"
+          "waiting",
+          "watch_minutes",
+          "watch_until",
+          "windows"
         ],
         "type": "object"
       },
@@ -23704,6 +23758,19 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "alert_when": {
+                    "description": "When it alerts. Empty: when its map does, or any time in no map. any: any time, whatever its map says. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. Left out of a change, this, windows and watch_minutes stay as they were. Changing it ends a running watch.",
+                    "enum": [
+                      "",
+                      "any",
+                      "times",
+                      "started"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "center": {
                     "description": "The middle of a circle.",
                     "oneOf": [
@@ -23859,7 +23926,7 @@
                     ]
                   },
                   "time_zone": {
-                    "description": "The quiet hours' time zone, such as America/New_York.",
+                    "description": "The time zone of the quiet hours and windows, such as America/New_York.",
                     "type": "string"
                   },
                   "urgency": {
@@ -23878,6 +23945,42 @@
                   "use_map_alerts": {
                     "description": "Use the map's push, pushover, ipb, urgency, sound and quiet hours in place of the zone's own.",
                     "type": "boolean"
+                  },
+                  "watch_minutes": {
+                    "description": "How long the page's Go button watches the zone for. 60 when left out. It starts nothing itself.",
+                    "maximum": 1440,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "windows": {
+                    "description": "The times for times, 1 to 10. They need time_zone.",
+                    "items": {
+                      "properties": {
+                        "days": {
+                          "description": "The days it starts on: 0 is Sunday, 6 Saturday.",
+                          "items": {
+                            "type": "integer"
+                          },
+                          "maxItems": 7,
+                          "type": "array"
+                        },
+                        "from": {
+                          "description": "HH:MM.",
+                          "type": "string"
+                        },
+                        "to": {
+                          "description": "HH:MM. When it is not after from, it is the next day's.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "days",
+                        "from",
+                        "to"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
                   }
                 },
                 "required": [
@@ -23945,7 +24048,7 @@
     },
     "/api/zones/{zone_id}": {
       "post": {
-        "description": "Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, map_id and device_id stay as they were.",
+        "description": "Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, map_id, alert_when and device_id stay as they were.",
         "operationId": "post_api_zones_zone_id",
         "parameters": [
           {
@@ -23964,6 +24067,19 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "alert_when": {
+                    "description": "When it alerts. Empty: when its map does, or any time in no map. any: any time, whatever its map says. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. Left out of a change, this, windows and watch_minutes stay as they were. Changing it ends a running watch.",
+                    "enum": [
+                      "",
+                      "any",
+                      "times",
+                      "started"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "center": {
                     "description": "The middle of a circle.",
                     "oneOf": [
@@ -24119,7 +24235,7 @@
                     ]
                   },
                   "time_zone": {
-                    "description": "The quiet hours' time zone, such as America/New_York.",
+                    "description": "The time zone of the quiet hours and windows, such as America/New_York.",
                     "type": "string"
                   },
                   "urgency": {
@@ -24138,6 +24254,42 @@
                   "use_map_alerts": {
                     "description": "Use the map's push, pushover, ipb, urgency, sound and quiet hours in place of the zone's own.",
                     "type": "boolean"
+                  },
+                  "watch_minutes": {
+                    "description": "How long the page's Go button watches the zone for. 60 when left out. It starts nothing itself.",
+                    "maximum": 1440,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "windows": {
+                    "description": "The times for times, 1 to 10. They need time_zone.",
+                    "items": {
+                      "properties": {
+                        "days": {
+                          "description": "The days it starts on: 0 is Sunday, 6 Saturday.",
+                          "items": {
+                            "type": "integer"
+                          },
+                          "maxItems": 7,
+                          "type": "array"
+                        },
+                        "from": {
+                          "description": "HH:MM.",
+                          "type": "string"
+                        },
+                        "to": {
+                          "description": "HH:MM. When it is not after from, it is the next day's.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "days",
+                        "from",
+                        "to"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
                   }
                 },
                 "required": [
@@ -24457,6 +24609,91 @@
           }
         ],
         "summary": "Put a deleted zone back",
+        "tags": [
+          "Flyovers"
+        ]
+      }
+    },
+    "/api/zones/{zone_id}/watch": {
+      "post": {
+        "description": "For that long, the zone alerts about every aircraft that reaches it, whatever its alert_when and its map say, and in quiet hours. Then it goes back to its settings by itself. A zone that is switched off stays off. The server does the watching: no page needs to stay open, except for a zone that follows you. Starting again replaces the time that was left.",
+        "operationId": "post_api_zones_zone_id_watch",
+        "parameters": [
+          {
+            "description": "The zone's id, from GET /api/zones (zones_list over MCP).",
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "minutes": {
+                    "description": "How long to watch from now, up to a day. 0 stops.",
+                    "maximum": 1440,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "minutes"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Zone"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Watch a zone for a while",
         "tags": [
           "Flyovers"
         ]

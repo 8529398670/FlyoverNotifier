@@ -20,7 +20,7 @@ func TestAMapAlertsInItsWindowsAndWhileWatched( t *testing.T ) {
 	} {
 		if saved.AlertsAt( moment ) != want { t.Errorf( "%s: not %v" , moment.In( location ) , want ) }
 	}
-	if saved.AlertsWithin( at( 14 , 6 , 56 ) , 3 * time.Minute ) || saved.AlertsWithin( at( 14 , 6 , 57 ) , 3 * time.Minute ) == false { t.Error( "it is watched as long ahead as it warns" ) }
+	if ( &Zone{} ).AlertsWithin( saved , at( 14 , 6 , 56 ) , 3 * time.Minute ) || ( &Zone{} ).AlertsWithin( saved , at( 14 , 6 , 57 ) , 3 * time.Minute ) == false { t.Error( "it is watched as long ahead as it warns" ) }
 
 	until := at( 15 , 12 , 0 )
 	saved.Alerts , saved.WatchUntil = false , &until

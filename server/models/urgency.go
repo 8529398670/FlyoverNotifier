@@ -23,12 +23,14 @@ func UrgencyOr( urgency string ) ( result string ) {
 }
 
 // Keep names what a change said nothing about, which stays as it was: Map is
-// the map a zone is in, and whether it uses that map's notifications.
+// the map a zone is in, and whether it uses that map's notifications. When is
+// when a zone alerts.
 type Keep struct {
 	Map      bool
 	Pushover bool
 	Urgency  bool
 	Sound    bool
+	When     bool
 }
 
 // The ways an alert can be sent, as a zone or a map switches them.

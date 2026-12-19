@@ -43,7 +43,7 @@ zones of the map that is open.
 1. **Where**: use your location, find an address or tap the map, then set the
    size. You can draw a shape instead, or have the zone go where you go.
 2. **What to tell you about**, and how far ahead.
-3. **A name, and how to notify you.** The height limit, ground height, quiet
+3. **A name, how to notify you, and when.** The height limit, ground height, quiet
    hours and which map it belongs to are under **More options**.
 
 **Change** on a zone shows all three at once.
@@ -54,6 +54,18 @@ zones of the map that is open.
 | Only directly overhead | The predicted path crosses the zone |
 | Only military | Like the first, for military aircraft only |
 | Warn me | 1 to 10 minutes ahead, when it can be seen coming that early |
+
+**When to alert** is each zone's own choice:
+
+| Choice | Meaning |
+|---|---|
+| Same as its map | Only for a zone in a saved map, and what it starts with: see [When a map alerts](#when-a-map-alerts) |
+| Any time (24/7) | Always, even when its map is off |
+| At set times | Only aircraft that reach it in those times, on the days you tick. Up to 10, and one can run past midnight |
+| Only for a while | For the next minutes or hours you type, up to 24 hours, starting when you save. Then it is off until you press **Go** on the zone |
+
+While a zone is started this way it alerts in quiet hours too. **Stop** ends it
+early. Over the API: `POST /api/zones/{zone_id}/watch` with `minutes`, 0 to stop.
 
 A zone that goes where you go (**Go where I go instead**) follows a phone while
 the page is open and **Follow my location** is on. Every other zone is watched
@@ -161,7 +173,8 @@ zones** for everything.
 
 ### When a map alerts
 
-**When to alert**, in a map's form, applies to every zone in it:
+**When to alert**, in a map's form, applies to every zone in it that does not
+have a choice of its own:
 
 | Choice | Meaning |
 |---|---|

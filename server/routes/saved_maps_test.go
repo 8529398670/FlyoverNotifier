@@ -154,3 +154,28 @@ func TestEveryDeviceOfAnAccountShowsTheSameMap( t *testing.T ) {
 	if status , _ := send( t , phone , "/api/chosen-map" , fiber.Map{ "map_id": "" } ); status != 200 { t.Fatal( status ) }
 	if chosen( desktop ) != "" { t.Fatal( "the choice was not cleared" ) }
 }
+
+func TestAZoneHasItsOwnTimesAndWatch( t *testing.T ) {
+	fixture := newAuthFixture( t )
+	other , _ := models.CreateUser( fixture.store , "Bob" , models.RoleUser )
+	alice , bob := fixture.signIn( t , fixture.alice.ID ) , fixture.signIn( t , other.ID )
+	windows := []fiber.Map{ { "days": []int{ 1 , 2 } , "from": "07:00" , "to": "09:00" } }
+	zone := "/api/zones/" + make201( t , alice , "/api/zones" , zoneBody( "Home" , fiber.Map{ "alert_when": "times" , "windows": windows , "time_zone": "America/New_York" } ) )
+
+	// A change that says nothing about when leaves it, with its time zone.
+	if status , reply := send( t , alice , zone , zoneBody( "House" , nil ) ); status != 200 || reply[ "alert_when" ] != "times" || len( reply[ "windows" ].( []any ) ) != 1 || reply[ "time_zone" ] != "America/New_York" { t.Fatalf( "%d %v" , status , reply ) }
+
+	if status , reply := send( t , alice , zone , zoneBody( "House" , fiber.Map{ "alert_when": "started" , "watch_minutes": 90 } ) ); status != 200 || reply[ "watch_minutes" ] != 90.0 || reply[ "watch_until" ] != nil || len( reply[ "windows" ].( []any ) ) != 0 { t.Fatalf( "%d %v" , status , reply ) }
+	if status , reply := send( t , alice , zone + "/watch" , fiber.Map{ "minutes": 90 } ); status != 200 || reply[ "watch_until" ] == nil { t.Fatalf( "%d %v" , status , reply ) }
+	// Renamed, it is still watched. Told to alert at other times, it is not.
+	if status , reply := send( t , alice , zone , zoneBody( "Home" , fiber.Map{ "alert_when": "started" } ) ); status != 200 || reply[ "watch_until" ] == nil { t.Fatalf( "%d %v" , status , reply ) }
+	if status , reply := send( t , alice , zone , zoneBody( "Home" , fiber.Map{ "alert_when": "any" } ) ); status != 200 || reply[ "watch_until" ] != nil { t.Fatalf( "%d %v" , status , reply ) }
+	if status , reply := send( t , alice , zone + "/watch" , fiber.Map{ "minutes": 5 } ); status != 200 || reply[ "watch_until" ] == nil { t.Fatalf( "%d %v" , status , reply ) }
+	if status , reply := send( t , alice , zone + "/watch" , fiber.Map{ "minutes": 0 } ); status != 200 || reply[ "watch_until" ] != nil { t.Fatalf( "%d %v" , status , reply ) }
+
+	if status , _ := send( t , bob , zone + "/watch" , fiber.Map{ "minutes": 5 } ); status != 404 { t.Fatal( status ) }
+	if status , _ := send( t , alice , zone + "/watch" , fiber.Map{ "minutes": 1441 } ); status != 400 { t.Fatal( status ) }
+	for _ , wrong := range []fiber.Map{ { "alert_when": "never" } , { "alert_when": "times" , "time_zone": "UTC" } , { "alert_when": "times" , "windows": windows } , { "alert_when": "started" , "watch_minutes": 1441 } } {
+		if status , reply := send( t , alice , zone , zoneBody( "Home" , wrong ) ); status != 400 { t.Fatalf( "%v: %d %v" , wrong , status , reply ) }
+	}
+}
