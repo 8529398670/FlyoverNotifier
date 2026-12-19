@@ -155,7 +155,10 @@ and the line below it says so.
   aircraft you clicked, or else for an airliner at 5,000 ft, or at the zone's
   height limit if that is lower; the line under the map says which. It follows
   along while you change a zone. **Show where planes are hearable** switches it
-  off. Zones that alert only for aircraft directly overhead have none.
+  off. Zones that alert only for aircraft directly overhead have none, and
+  neither do zones that are off or waiting to be started, which are outlined in
+  gray. With the toolbar, one that is off shows its area while you move it or
+  have one of its menus open.
 - A dot marks each place a line crosses a zone's edge: filled going in, hollow
   coming out. Every crossing is marked, even one that would not alert, such as
   an aircraft above the zone's height limit.

@@ -38,6 +38,7 @@ const ZoneBar = {
     [ "input" , "change" ].forEach( ( kind ) => tools.addEventListener( kind , ( event ) => {
       this.touched( event.target.matches( "[type=number], [type=text], [type=time]" ) ? this.typedMs : this.afterMs );
     } ) );
+    [ "shown" , "hidden" ].forEach( ( kind ) => tools.addEventListener( kind + ".bs.dropdown" , () => Zones.hearLater() ) );
     Dom.onSubmit( tools , ( event ) => this.onSubmit( event ) );
     Dom.onPress( Dom.get( "zone-bar-add" ) , async () => { if ( await this.settled() ) Zones.add(); } );
     Dom.get( "zone-bar-cancel" ).addEventListener( "click" , () => Zones.close() );
@@ -287,6 +288,12 @@ const ZoneBar = {
     Zones.paintDrawing();
     Zones.drawDraft();
     this.paint();
+  },
+
+  // Whether someone is moving the chosen zone or has one of its menus open: then
+  // the map shows where it would hear, even while it is off.
+  changing() {
+    return this.moving || document.querySelector( "#zone-tools .dropdown-toggle.show" ) !== null;
   },
 
   async start() {

@@ -785,10 +785,12 @@ const Zones = {
   },
 
   // What POST /api/zones/hearable/preview takes about the zone in the form, as
-  // the form has it now. null when it has no place yet, or hears nothing.
+  // the form has it now. null when it has no place yet, hears nothing, or is off
+  // and only looked at.
   hearingDraft() {
     const draft = this.draft;
     if ( !draft || this.mode() === "overhead" || App.viewOnly() ) return null;
+    if ( ZoneBar.on && draft.id && !ZoneBar.changing() && !this.isOnNow( draft.id ) ) return null;
     if ( draft.shape === "circle" ? !draft.center : draft.shape === "polygon" && draft.points.length < 3 ) return null;
     const within = ( value , least , most ) => Math.min( most , Math.max( least , value ) );
     const asked = {
@@ -808,7 +810,7 @@ const Zones = {
     this.hearLater();
     const draft = this.draft;
     // One that is only looked at is gray while it is off, as on the map.
-    const off = ZoneBar.on && draft.id && !ZoneBar.moving && !this.isEnabled( draft.id );
+    const off = ZoneBar.on && draft.id && !ZoneBar.moving && !this.isOnNow( draft.id );
     const style = { color: off ? "#6c7f80" : "#1f5fd6" , weight: 3 , fillOpacity: 0.2 , interactive: false };
     if ( draft.shape === "circle" && draft.center ) {
       const circle = L.circle( [ draft.center.lat , draft.center.lon ] , Object.assign( { radius: draft.radius_m } , style ) ).addTo( this.layer );
@@ -836,8 +838,8 @@ const Zones = {
     } ) );
   },
 
-  isEnabled( id ) {
-    return this.rows.some( ( zone ) => zone.id === id && zone.enabled );
+  isOnNow( id ) {
+    return this.rows.some( ( zone ) => zone.id === id && this.isOn( zone ) );
   },
 
   middle() {

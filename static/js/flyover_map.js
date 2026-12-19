@@ -265,7 +265,7 @@ const FlyoverMap = {
     const note = Dom.get( "map-hearable-note" );
     // Someone who may only look cannot ask about a form, and has not changed
     // the zone in it.
-    const zones = ( App.viewOnly() ? Zones.rows : this.zones ).filter( ( zone ) => zone.enabled && zone.mode !== "overhead" );
+    const zones = ( App.viewOnly() ? Zones.rows : this.zones ).filter( ( zone ) => Zones.isOn( zone ) && zone.mode !== "overhead" );
     const draft = Zones.hearingDraft();
     if ( !this.hearable || ( zones.length === 0 && !draft ) ) {
       this.hearing += 1;
@@ -469,7 +469,8 @@ const FlyoverMap = {
   },
 
   shapeOf( zone , position ) {
-    const style = { color: zone.enabled ? "#1f5fd6" : "#6c7f80" , weight: 2 , fillOpacity: 0.12 , dashArray: zone.enabled ? null : "4 4" };
+    const on = Zones.isOn( zone );
+    const style = { color: on ? "#1f5fd6" : "#6c7f80" , weight: 2 , fillOpacity: 0.12 , dashArray: on ? null : "4 4" };
     if ( zone.shape === "polygon" ) return L.polygon( zone.points.map( ( point ) => [ point.lat , point.lon ] ) , style );
     const center = zone.shape !== "follow" ? zone.center : zone.device_id ? zone.position : position;
     if ( !center ) return null;
