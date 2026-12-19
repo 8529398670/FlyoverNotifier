@@ -1,5 +1,5 @@
-// The person's zones: the Maps & zones screen with every map and zone, the
-// chosen map's list beside the map, and the form with its drawing.
+// The person's zones: the Zones screen, which lists them, and the form beside
+// the map, with its drawing.
 //
 // A zone being made or changed is this.draft: the settings the API takes, plus
 // id for one that exists. The map shows it in its own layer until it is saved.
@@ -27,10 +27,6 @@ const Zones = {
       // One already being made is carried on with.
       if ( !this.draft ) this.add();
     } );
-    Dom.get( "all-maps-new" ).addEventListener( "click" , () => {
-      Nav.show( "map" );
-      Maps.open( null );
-    } );
     [ "circle" , "polygon" , "follow" ].forEach( ( shape ) => {
       Dom.get( "zone-shape-" + shape ).addEventListener( "click" , () => this.setShape( shape ) );
     } );
@@ -42,7 +38,7 @@ const Zones = {
     Dom.get( "zone-back" ).addEventListener( "click" , () => this.showStep( this.step - 1 ) );
     Dom.get( "zone-next" ).addEventListener( "click" , () => this.next() );
     Dom.get( "zone-name" ).addEventListener( "input" , () => { this.nameTyped = true; } );
-    Ways.init( "zone" );
+    Ways.init();
     FlyoverMap.map.on( "click" , ( event ) => this.onMapClick( event.latlng ) );
     Dom.onSubmit( Dom.get( "zone-form" ) , ( event ) => this.onSave( event ) );
     Dom.get( "zone-cancel" ).addEventListener( "click" , () => this.close() );
@@ -52,15 +48,7 @@ const Zones = {
     Dom.all( "[name=zone-mode]" ).forEach( ( input ) => input.addEventListener( "change" , () => this.paintForm() ) );
     Dom.get( "zone-sensitivity" ).addEventListener( "input" , () => this.paintForm() );
     Dom.get( "zone-lead" ).addEventListener( "input" , () => this.paintForm() );
-    Dom.get( "zone-map" ).addEventListener( "change" , () => {
-      // Any time is what a zone in no map has without choosing it.
-      const when = Dom.get( "zone-when" );
-      const chosen = when.options[ 0 ].value === "any" && when.value === "any" ? "" : when.value;
-      this.fillWhen( chosen );
-      this.paintForm();
-    } );
-    Dom.get( "zone-map-alerts" ).addEventListener( "change" , () => this.paintForm() );
-    AlertTimes.init( "zone" );
+    AlertTimes.init();
     [ "zone-when" , "zone-watch-unit" ].forEach( ( id ) => Dom.get( id ).addEventListener( "change" , () => this.paintForm() ) );
     Dom.get( "zone-watch-length" ).addEventListener( "input" , () => this.paintForm() );
     Dom.get( "zone-quiet" ).addEventListener( "change" , () => this.paintForm() );
@@ -75,8 +63,7 @@ const Zones = {
 
   async refresh() {
     const listed = Follow.made();
-    const [ payload , maps ] = await Promise.all( [ Api.request( "/api/zones" ) , Api.request( "/api/maps" ) ] );
-    Maps.take( maps );
+    const payload = await Api.request( "/api/zones" );
     this.rows = payload.zones;
     // The newest of the person's devices, unless this one knows where it is.
     this.position = Follow.sent || payload.position;
@@ -88,21 +75,12 @@ const Zones = {
   },
 
   paint() {
-    Maps.paint();
     this.paintAll();
     this.paintLater();
-    if ( SharedMap.map ) {
-      FlyoverMap.drawZones( SharedMap.zones() , null );
-      return;
-    }
-    const shown = this.rows.filter( ( zone ) => Maps.holds( zone ) );
-    FlyoverMap.drawZones( shown.filter( ( zone ) => !this.draft || zone.id !== this.draft.id ) , this.position );
+    FlyoverMap.drawZones( this.rows.filter( ( zone ) => !this.draft || zone.id !== this.draft.id ) , this.position );
     FlyoverMap.showHere( this.position );
-    // With no map chosen the list would be the Maps & zones screen again.
-    const listed = Maps.current() ? shown : [];
-    Dom.show( Dom.get( "zones-list" ) , listed.length > 0 );
-    Dom.show( Dom.get( "zones-empty" ) , shown.length === 0 );
-    Dom.swap( Dom.get( "zones-list" ) , ...listed.map( ( zone ) => this.row( zone ) ) );
+    Dom.show( Dom.get( "zones-empty" ) , this.rows.length === 0 );
+    Dom.show( Dom.get( "zones-all" ) , this.rows.length > 0 );
     Dom.show( Dom.get( "zone-add" ) , !this.draft );
     Notifications.paintOffers();
   },
@@ -112,61 +90,37 @@ const Zones = {
   // A watch ends by itself, so the page says so then.
   paintLater() {
     window.clearTimeout( this.watchTimer );
-    const ends = this.rows.concat( Maps.rows ).filter( ( row ) => Maps.watched( row ) ).map( ( row ) => new Date( row.watch_until ) - new Date() );
+    const ends = this.rows.filter( ( row ) => AlertTimes.watched( row ) ).map( ( row ) => new Date( row.watch_until ) - new Date() );
     if ( ends.length > 0 ) this.watchTimer = window.setTimeout( () => this.paint() , Math.min( ...ends ) + 500 );
   },
 
-  // The Maps & zones screen: a card for each map, with or without zones, then
-  // one for the zones in no map.
+  // The Zones screen: all of them, in one list.
   paintAll() {
     const on = this.rows.filter( ( zone ) => zone.enabled ).length;
-    const count = Maps.rows.length + this.rows.length === 0 ? I18n.get( "zones.empty" ) : I18n.get( "zones.count" );
-    Dom.text( Dom.get( "all-zones-count" ) , count.replace( "{maps}" , String( Maps.rows.length ) ).replace( "{count}" , String( this.rows.length ) ).replace( "{on}" , String( on ) ) );
-    const card = ( key , head , zones ) => Dom.el( "section" , { class: "card" , attrs: { "data-key": "zones-of-" + key } , children: [
-      Dom.el( "div" , { class: "card-body" , children: [
-        ...head,
-        zones.length > 0 && Dom.el( "ul" , { class: "list-unstyled d-flex flex-column gap-3 mb-0" + ( key === "none" ? "" : " border-top mt-3 pt-3" ) , children: zones.map( ( zone ) => this.row( zone , true ) ) } ),
-      ].filter( Boolean ) } ),
-    ] } );
-    const loose = this.rows.filter( ( zone ) => !Maps.find( zone.map_id ) );
-    const heading = Maps.rows.length > 0 ? [ Dom.el( "h3" , { class: "card-title" , text: I18n.get( "zones.map_none" ) } ) ] : [];
-    const cards = Maps.rows.map( ( map ) => {
-      const zones = this.rows.filter( ( zone ) => zone.map_id === map.id );
-      return card( map.id , Maps.cardHead( map , zones ) , zones );
-    } );
-    if ( loose.length > 0 ) cards.push( card( "none" , heading , loose ) );
-    Dom.swap( Dom.get( "all-zones" ) , ...cards );
+    Dom.text( Dom.get( "all-zones-count" ) , this.rows.length === 0 ? I18n.get( "zones.empty" ) : I18n.get( "zones.count" ).replace( "{count}" , String( this.rows.length ) ).replace( "{on}" , String( on ) ) );
+    Dom.show( Dom.get( "all-zones-card" ) , this.rows.length > 0 );
+    Dom.swap( Dom.get( "all-zones" ) , ...this.rows.map( ( zone ) => this.row( zone ) ) );
   },
 
-  // Opens the Map screen with the zone on it: a chosen map hides the zones
-  // that are not its own.
-  goTo( zone ) {
-    Nav.show( "map" );
-    if ( !Maps.holds( zone ) ) Maps.choose( Maps.find( zone.map_id ) ? zone.map_id : "" );
-  },
-
-  // all is whether the row is on the Maps & zones screen, away from the map.
-  row( zone , all = false ) {
+  row( zone ) {
     const name = Dom.el( "div" , { class: "d-flex flex-wrap align-items-center gap-2" , children: [ Dom.el( "span" , { class: "fw-semibold text-break" , text: zone.name } ) ] } );
-    const map = Maps.find( zone.map_id );
-    const watched = Maps.watched( zone );
-    const started = watched || ( map !== null && Maps.watched( map ) );
+    const watched = AlertTimes.watched( zone );
     if ( !zone.enabled ) name.appendChild( Dom.badge( I18n.get( "zones.badge_off" ) , "secondary" ) );
-    else if ( watched ) name.appendChild( Dom.badge( I18n.get( "zones.badge_watched" ).replace( "{time}" , () => Maps.untilText( zone.watch_until ) ) , "success" ) );
-    else if ( !started && ( zone.alert_when === "started" || ( zone.alert_when === "" && map && !map.alerts ) ) ) name.appendChild( Dom.badge( I18n.get( "zones.badge_map_off" ) , "secondary" ) );
+    else if ( watched ) name.appendChild( Dom.badge( I18n.get( "zones.badge_watched" ).replace( "{time}" , () => AlertTimes.untilText( zone.watch_until ) ) , "success" ) );
+    else if ( zone.alert_when === "started" ) name.appendChild( Dom.badge( I18n.get( "zones.badge_not_started" ) , "secondary" ) );
     if ( zone.enabled && zone.waiting ) name.appendChild( Dom.badge( I18n.get( "zones.badge_waiting" ) , "warning" ) );
     if ( zone.device_id && zone.device_id === Follow.device() ) name.appendChild( Dom.badge( I18n.get( "sessions.this_device" ) , "primary" ) );
     const details = [ I18n.get( "zones.summary" ).replace( "{mode}" , I18n.get( "zones.summary_" + zone.mode ) ).replace( "{count}" , String( zone.lead_minutes ) ) ];
     if ( zone.device_name && zone.device_name !== zone.name ) details.push( zone.device_name );
     if ( zone.alert_when === "times" ) details.push( AlertTimes.summary( zone.windows ) );
-    details.push( Ways.summary( Maps.find( zone.map_id ) && zone.use_map_alerts ? Maps.find( zone.map_id ) : zone ) );
+    details.push( Ways.summary( zone ) );
     const button = ( key , look , click ) => Dom.el( "button" , { class: "btn btn-sm " + look , text: I18n.get( key ) , attrs: { type: "button" } , on: { click } } );
     const goes = zone.enabled && !watched && ( zone.alert_when === "started" || zone.alert_when === "times" );
     const actions = Dom.rowActions( zone.name , [
       zone.enabled && watched && button( "zones.watch_stop" , "btn-outline-danger" , () => this.watch( zone.id , 0 ) ),
-      goes && Dom.el( "button" , { class: "btn btn-sm btn-success" , text: I18n.get( "zones.watch_go" ).replace( "{length}" , () => Maps.lengthText( zone.watch_minutes ) ) , attrs: { type: "button" } , on: { click: () => this.watch( zone.id , zone.watch_minutes ) } } ),
+      goes && Dom.el( "button" , { class: "btn btn-sm btn-success" , text: I18n.get( "zones.watch_go" ).replace( "{length}" , () => AlertTimes.lengthText( zone.watch_minutes ) ) , attrs: { type: "button" } , on: { click: () => this.watch( zone.id , zone.watch_minutes ) } } ),
       button( "zones.edit_button" , "btn-outline-secondary" , () => {
-        if ( all ) this.goTo( zone );
+        Nav.show( "map" );
         this.edit( zone );
       } ),
       button( zone.enabled ? "zones.turn_off" : "zones.turn_on" , "btn-outline-secondary" , () => this.toggle( zone ) ),
@@ -174,8 +128,8 @@ const Zones = {
     ] , 3 );
     actions.setAttribute( "data-write" , "" );
     // Apart from the others, which someone who may only look does not get.
-    const show = all && FlyoverMap.shapeOf( zone , this.position ) && button( "zones.show_button" , "btn-outline-secondary" , () => {
-      this.goTo( zone );
+    const show = FlyoverMap.shapeOf( zone , this.position ) && button( "zones.show_button" , "btn-outline-secondary" , () => {
+      Nav.show( "map" );
       this.lookAt( zone );
       this.revealMap();
     } );
@@ -190,7 +144,7 @@ const Zones = {
   settingsOf( zone ) {
     const settings = {};
     [ "name" , "shape" , "radius_m" , "mode" , "sensitivity" , "lead_minutes" , "max_altitude_ft" , "elevation_ft" ,
-      "quiet_from" , "quiet_to" , "time_zone" , "enabled" , "push" , "pushover" , "ipb" , "urgency" , "sound" , "map_id" , "use_map_alerts" ,
+      "quiet_from" , "quiet_to" , "time_zone" , "enabled" , "push" , "pushover" , "ipb" , "urgency" , "sound" ,
       "alert_when" , "windows" , "watch_minutes" ].forEach( ( field ) => { settings[ field ] = zone[ field ]; } );
     if ( zone.shape === "circle" ) settings.center = zone.center;
     if ( zone.shape === "polygon" ) settings.points = zone.points;
@@ -246,10 +200,7 @@ const Zones = {
   // ---- the form
 
   add() {
-    this.open( Object.assign( this.fresh() , {
-      name: this.rows.length === 0 ? I18n.get( "zones.default_name" ) : "",
-      map_id: Maps.current() ? Maps.chosen : "" , use_map_alerts: Boolean( Maps.current() ),
-    } ) );
+    this.open( Object.assign( this.fresh() , { name: this.rows.length === 0 ? I18n.get( "zones.default_name" ) : "" } ) );
   },
 
   // What a new zone starts as.
@@ -259,7 +210,7 @@ const Zones = {
       center: null , radius_m: Units.farToMeters( Units.metric ? 1 : 0.5 ) , points: [],
       mode: "hearing" , sensitivity: 3 , lead_minutes: 3 , max_altitude_ft: 0 , elevation_ft: 0,
       quiet_from: "" , quiet_to: "" , time_zone: "" , enabled: true , ...Ways.defaults(),
-      map_id: "" , use_map_alerts: false , alert_when: "" , windows: [] , watch_minutes: 60 , watch_until: null,
+      alert_when: "any" , windows: [] , watch_minutes: 60 , watch_until: null,
     };
   },
 
@@ -279,7 +230,6 @@ const Zones = {
   },
 
   open( draft ) {
-    Maps.close();
     // A copy: dragging a corner must not move the saved row under it.
     this.draft = JSON.parse( JSON.stringify( draft ) );
     this.elevationTyped = false;
@@ -293,17 +243,12 @@ const Zones = {
     Dom.get( "zone-mode-" + draft.mode ).checked = true;
     Dom.get( "zone-sensitivity" ).value = draft.sensitivity;
     Dom.get( "zone-lead" ).value = draft.lead_minutes;
-    const option = ( value , text ) => Dom.el( "option" , { text , attrs: { value } } );
-    Dom.get( "zone-map" ).replaceChildren( option( "" , I18n.get( "zones.map_none" ) ) , ...Maps.rows.map( ( row ) => option( row.id , row.name ) ) );
-    Dom.get( "zone-map" ).value = Maps.find( draft.map_id ) ? draft.map_id : "";
-    Dom.show( Dom.get( "zone-map-field" ) , Maps.rows.length > 0 );
-    Dom.get( "zone-map-alerts" ).checked = draft.use_map_alerts;
-    this.fillWhen( draft.alert_when );
-    AlertTimes.fill( "zone" , draft.windows );
+    Dom.get( "zone-when" ).value = draft.alert_when;
+    AlertTimes.fill( draft.windows );
     const hours = draft.watch_minutes >= 60 && draft.watch_minutes % 30 === 0;
     Dom.get( "zone-watch-length" ).value = hours ? draft.watch_minutes / 60 : draft.watch_minutes;
     Dom.get( "zone-watch-unit" ).value = hours ? "60" : "1";
-    Ways.fill( "zone" , draft );
+    Ways.fill( draft );
     Dom.text( Dom.get( "zone-ceiling-label" ) , I18n.get( "zones.ceiling_label" ).replace( "{unit}" , Units.near() ) );
     Dom.get( "zone-ceiling" ).value = draft.max_altitude_ft ? Units.round( Units.feetToNear( draft.max_altitude_ft ) , 0 ) : "";
     Dom.text( Dom.get( "zone-elevation-label" ) , I18n.get( "zones.elevation_label" ).replace( "{unit}" , Units.near() ) );
@@ -332,7 +277,6 @@ const Zones = {
     Dom.get( "flyover-map" ).classList.remove( "is-drawing" );
     FlyoverMap.map.invalidateSize();
     this.paint();
-    Maps.release();
   },
 
   // ---- the steps
@@ -471,16 +415,6 @@ const Zones = {
     return document.querySelector( "[name=zone-mode]:checked" ).value;
   },
 
-  // The choices of when to alert. Only a zone in a map can follow one.
-  fillWhen( chosen ) {
-    const map = Maps.find( Dom.get( "zone-map" ).value );
-    const option = ( value , text ) => Dom.el( "option" , { text , attrs: { value } } );
-    const options = [ "any" , "times" , "started" ].map( ( value ) => option( value , I18n.get( "zones.when_" + value ) ) );
-    if ( map ) options.unshift( option( "" , I18n.get( "zones.when_map" ).replace( "{map}" , () => map.name ) ) );
-    Dom.get( "zone-when" ).replaceChildren( ...options );
-    Dom.get( "zone-when" ).value = map ? chosen : chosen || "any";
-  },
-
   // How long the form says to watch for.
   watchMinutes() {
     return Math.round( Number( Dom.get( "zone-watch-length" ).value ) * Number( Dom.get( "zone-watch-unit" ).value ) );
@@ -489,7 +423,7 @@ const Zones = {
   // Whether saving the form starts a watch: not over one already running for
   // as long as it says.
   startsWatch() {
-    return Dom.get( "zone-when" ).value === "started" && !( Maps.watched( this.draft ) && this.draft.alert_when === "started" && this.draft.watch_minutes === this.watchMinutes() );
+    return Dom.get( "zone-when" ).value === "started" && !( AlertTimes.watched( this.draft ) && this.draft.alert_when === "started" && this.draft.watch_minutes === this.watchMinutes() );
   },
 
   paintWhen() {
@@ -500,8 +434,8 @@ const Zones = {
     length.max = Dom.get( "zone-watch-unit" ).value === "60" ? "24" : "1440";
     length.min = Dom.get( "zone-watch-unit" ).value === "60" ? "0.25" : "1";
     Dom.text( Dom.get( "zone-when-help" ) , when === "started" && !this.startsWatch()
-      ? I18n.get( "zones.when_running_help" ).replace( "{time}" , () => Maps.untilText( this.draft.watch_until ) )
-      : I18n.get( "zones.when_" + ( when || "map" ) + "_help" ) );
+      ? I18n.get( "zones.when_running_help" ).replace( "{time}" , () => AlertTimes.untilText( this.draft.watch_until ) )
+      : I18n.get( "zones.when_" + when + "_help" ) );
   },
 
   paintForm() {
@@ -509,14 +443,6 @@ const Zones = {
     Dom.show( Dom.get( "zone-sensitivity-field" ) , this.mode() !== "overhead" );
     Dom.text( Dom.get( "zone-sensitivity-text" ) , I18n.get( "zones.sensitivity_" + Dom.get( "zone-sensitivity" ).value ) );
     Dom.text( Dom.get( "zone-lead-text" ) , I18n.get( "zones.lead_text" ).replace( "{count}" , Dom.get( "zone-lead" ).value ) );
-    const map = Maps.find( Dom.get( "zone-map" ).value );
-    const inMap = map !== null;
-    Dom.text( Dom.get( "zone-map-alerts-label" ) , inMap ? I18n.get( "zones.map_alerts_label" ).replace( "{map}" , () => map.name ) : "" );
-    Dom.text( Dom.get( "zone-map-alerts-text" ) , inMap ? Maps.summary( map ) : "" );
-    const own = !inMap || !Dom.get( "zone-map-alerts" ).checked;
-    Dom.show( Dom.get( "zone-map-alerts-field" ) , inMap );
-    Dom.show( Dom.get( "zone-ways" ) , own );
-    Dom.show( Dom.get( "zone-quiet-field" ) , own );
     Dom.show( Dom.get( "zone-quiet-times" ) , Dom.get( "zone-quiet" ).checked );
   },
 
@@ -622,7 +548,7 @@ const Zones = {
     if ( !this.placeChosen() || !this.valid( event.target ) ) return;
     const quiet = Dom.get( "zone-quiet" ).checked;
     const when = Dom.get( "zone-when" ).value;
-    const windows = when === "times" ? AlertTimes.read( "zone" ) : [];
+    const windows = when === "times" ? AlertTimes.read() : [];
     if ( !windows ) return;
     const starts = this.startsWatch();
     Object.assign( draft , {
@@ -632,12 +558,10 @@ const Zones = {
       lead_minutes: Number( Dom.get( "zone-lead" ).value ),
       max_altitude_ft: Units.nearToFeet( Number( Dom.get( "zone-ceiling" ).value ) ),
       elevation_ft: Units.nearToFeet( Number( Dom.get( "zone-elevation" ).value ) ),
-      map_id: Dom.get( "zone-map" ).value,
-      use_map_alerts: Dom.get( "zone-map" ).value !== "" && Dom.get( "zone-map-alerts" ).checked,
-      ...Ways.read( "zone" ),
+      ...Ways.read(),
       quiet_from: quiet ? Dom.get( "zone-quiet-from" ).value : "",
       quiet_to: quiet ? Dom.get( "zone-quiet-to" ).value : "",
-      alert_when: when === "any" && Dom.get( "zone-map" ).value === "" ? "" : when,
+      alert_when: when,
       windows,
       watch_minutes: when === "started" ? this.watchMinutes() : draft.watch_minutes,
       time_zone: quiet || windows.length > 0 ? Intl.DateTimeFormat().resolvedOptions().timeZone : "",

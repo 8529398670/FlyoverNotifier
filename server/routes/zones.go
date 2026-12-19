@@ -40,7 +40,7 @@ type zoneFields struct {
 	QuietFrom     string      `json:"quiet_from,omitempty" jsonschema_description:"HH:MM. Alerts from here to quiet_to are kept in the history and not sent."`
 	QuietTo       string      `json:"quiet_to,omitempty" jsonschema_description:"HH:MM, which may be the next morning."`
 	TimeZone      string      `json:"time_zone,omitempty" jsonschema_description:"The time zone of the quiet hours and windows, such as America/New_York."`
-	AlertWhen     *string     `json:"alert_when,omitempty" jsonschema:"enum=,enum=any,enum=times,enum=started" jsonschema_description:"When it alerts. Empty: when its map does, or any time in no map. any: any time, whatever its map says. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. Left out of a change, this, windows and watch_minutes stay as they were. Changing it ends a running watch."`
+	AlertWhen     *string     `json:"alert_when,omitempty" jsonschema:"enum=any,enum=times,enum=started" jsonschema_description:"When it alerts. any: any time, which a new one that leaves it out does. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. Left out of a change, this, windows and watch_minutes stay as they were. Changing it ends a running watch."`
 	Windows       []models.AlertWindow `json:"windows,omitempty" jsonschema_description:"The times for times, 1 to 10. They need time_zone."`
 	WatchMinutes  int         `json:"watch_minutes,omitempty" jsonschema:"minimum=0,maximum=1440" jsonschema_description:"How long the page's Go button watches the zone for. 60 when left out. It starts nothing itself." error:"a watch lasts at most 24 hours"`
 	Enabled       bool        `json:"enabled"`
@@ -49,8 +49,6 @@ type zoneFields struct {
 	Pushover      *bool       `json:"pushover,omitempty" jsonschema_description:"Send through Pushover. Left out of a change, it stays as it was."`
 	Urgency       *string     `json:"urgency,omitempty" jsonschema:"enum=quiet,enum=normal,enum=high,enum=emergency" jsonschema_description:"How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was."`
 	Sound         *string     `json:"sound,omitempty" jsonschema:"maxLength=64" jsonschema_description:"What Pushover plays: an id from GET /api/notifications/pushover/sounds (notifications_pushover_sounds over MCP), or empty for your usual one. A quiet alert plays nothing. Left out of a change, it stays as it was."`
-	MapID         *string     `json:"map_id,omitempty" jsonschema_description:"The saved map the zone is in, from GET /api/maps, or empty for none. Left out of a change, the zone stays where it is, and so does use_map_alerts."`
-	UseMapAlerts  bool        `json:"use_map_alerts,omitempty" jsonschema_description:"Use the map's push, pushover, ipb, urgency, sound and quiet hours in place of the zone's own."`
 	DeviceID      *string     `json:"device_id,omitempty" jsonschema:"maxLength=64" jsonschema_description:"For follow: go around this one device, by the device_id it sends to POST /api/location. Empty goes around whichever device said last where it is. Left out of a change, it stays as it was."`
 	DeviceName    string      `json:"device_name,omitempty" jsonschema:"maxLength=80" jsonschema_description:"What to call that device. Only read with device_id."`
 }
@@ -73,7 +71,6 @@ func ( fields *zoneFields ) settings() ( settings models.ZoneSettings , refused 
 	if fields.Urgency != nil { settings.Urgency = *fields.Urgency }
 	if fields.Sound != nil { settings.Sound = *fields.Sound }
 	if fields.AlertWhen != nil { settings.AlertWhen , settings.Windows , settings.WatchMinutes = *fields.AlertWhen , fields.Windows , fields.WatchMinutes }
-	if fields.MapID != nil { settings.MapID , settings.UseMapAlerts = *fields.MapID , fields.UseMapAlerts }
 	if fields.Shape == models.ShapeCircle {
 		if fields.Center == nil {
 			refused = refuse( fiber.StatusBadRequest , models.ErrZonePlace.Error() )
@@ -100,18 +97,16 @@ type zoneRow struct {
 	QuietFrom     string      `json:"quiet_from"`
 	QuietTo       string      `json:"quiet_to"`
 	TimeZone      string      `json:"time_zone"`
-	AlertWhen     string      `json:"alert_when" jsonschema:"enum=,enum=any,enum=times,enum=started" jsonschema_description:"When it alerts: empty for when its map does, any for any time, times for only in windows, started for only while it is being watched."`
+	AlertWhen     string      `json:"alert_when" jsonschema:"enum=any,enum=times,enum=started" jsonschema_description:"When it alerts: any for any time, times for only in windows, started for only while it is being watched."`
 	Windows       []models.AlertWindow `json:"windows"`
 	WatchMinutes  int         `json:"watch_minutes"`
-	WatchUntil    *time.Time  `json:"watch_until" jsonschema_description:"When the watch of this zone that is running ends, or null for none. Its map can have one of its own."`
+	WatchUntil    *time.Time  `json:"watch_until" jsonschema_description:"When the watch of this zone that is running ends, or null for none."`
 	Enabled       bool        `json:"enabled"`
 	Push          bool        `json:"push"`
 	IPB           bool        `json:"ipb"`
 	Pushover      bool        `json:"pushover"`
 	Urgency       string      `json:"urgency" jsonschema:"enum=quiet,enum=normal,enum=high,enum=emergency"`
 	Sound         string      `json:"sound" jsonschema_description:"What Pushover plays, empty for your usual one."`
-	MapID         string      `json:"map_id" jsonschema_description:"The saved map it is in, empty for none."`
-	UseMapAlerts  bool        `json:"use_map_alerts" jsonschema_description:"True when the map's push, pushover, ipb, urgency, sound and quiet hours are used in place of the zone's own."`
 	DeviceID      string      `json:"device_id" jsonschema_description:"The one device a follow zone goes around, empty when it goes around whichever said last where it is."`
 	DeviceName    string      `json:"device_name"`
 	CreatedAt     time.Time   `json:"created_at"`
@@ -129,9 +124,9 @@ func ( handlers *Handlers ) zoneRow( c fiber.Ctx , zone *models.Zone ) ( row zon
 		Mode: zone.Mode , Sensitivity: zone.Sensitivity , LeadMinutes: zone.LeadMinutes,
 		MaxAltitudeFt: zone.MaxAltitudeFt , ElevationFt: zone.ElevationFt,
 		QuietFrom: zone.QuietFrom , QuietTo: zone.QuietTo , TimeZone: zone.TimeZone,
-		Enabled: zone.Enabled , Push: zone.Push , IPB: zone.IPB , Pushover: zone.Pushover , Urgency: models.UrgencyOr( zone.Urgency ) , Sound: zone.Sound , MapID: zone.MapID , UseMapAlerts: zone.UseMapAlerts , CreatedAt: zone.CreatedAt,
+		Enabled: zone.Enabled , Push: zone.Push , IPB: zone.IPB , Pushover: zone.Pushover , Urgency: models.UrgencyOr( zone.Urgency ) , Sound: zone.Sound , CreatedAt: zone.CreatedAt,
 		DeviceID: zone.DeviceID , DeviceName: zone.DeviceName,
-		AlertWhen: zone.AlertWhen , Windows: zone.Windows , WatchMinutes: zone.WatchMinutesOr(),
+		AlertWhen: zone.WhenOr() , Windows: zone.Windows , WatchMinutes: zone.WatchMinutesOr(),
 	}
 	if row.Windows == nil { row.Windows = []models.AlertWindow{} }
 	if zone.Started( time.Now() ) { row.WatchUntil = zone.WatchUntil }
@@ -199,8 +194,6 @@ func zoneRefusal( cause error ) ( err error ) {
 	switch {
 	case errors.Is( cause , db.ErrNotFound ):
 		err = refuse( fiber.StatusNotFound , "no such zone" )
-	case errors.Is( cause , models.ErrNoMap ):
-		err = refuse( fiber.StatusNotFound , cause.Error() )
 	case errors.Is( cause , models.ErrZoneLimit ):
 		err = refuse( fiber.StatusConflict , cause.Error() )
 	default:
@@ -218,7 +211,7 @@ type createZoneRequest struct {
 }
 
 // @route("POST /api/zones", summary="Create a zone",
-//     tag="Flyovers", status=201, errors=(404,409),
+//     tag="Flyovers", status=201, errors=(409,),
 //     description="Watch a place: you are alerted before an aircraft passes over it, or close enough to hear.",
 //     mcp="zones_create",
 // )
@@ -248,7 +241,7 @@ type updateZoneRequest struct {
 
 // @route("POST /api/zones/{zone_id}", summary="Change a zone",
 //     tag="Flyovers", errors=(404,),
-//     description="Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, map_id, alert_when and device_id stay as they were.",
+//     description="Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, alert_when and device_id stay as they were.",
 //     mcp="zones_update",
 // )
 func ( handlers *Handlers ) updateZone( c fiber.Ctx , in *updateZoneRequest ) ( reply *zoneRow , err error ) {
@@ -257,7 +250,7 @@ func ( handlers *Handlers ) updateZone( c fiber.Ctx , in *updateZoneRequest ) ( 
 		err = refused
 		return
 	}
-	zone , update_err := models.UpdateZone( handlers.store( c ) , security.UserFrom( c ).ID , in.ZoneID , settings , in.device() , models.Keep{ Map: in.MapID == nil , Pushover: in.Pushover == nil , Urgency: in.Urgency == nil , Sound: in.Sound == nil , When: in.AlertWhen == nil } )
+	zone , update_err := models.UpdateZone( handlers.store( c ) , security.UserFrom( c ).ID , in.ZoneID , settings , in.device() , models.Keep{ Pushover: in.Pushover == nil , Urgency: in.Urgency == nil , Sound: in.Sound == nil , When: in.AlertWhen == nil } )
 	if update_err != nil {
 		err = zoneRefusal( update_err )
 		return
@@ -275,7 +268,7 @@ type watchZoneRequest struct {
 
 // @route("POST /api/zones/{zone_id}/watch", summary="Watch a zone for a while",
 //     tag="Flyovers", errors=(404,),
-//     description="For that long, the zone alerts about every aircraft that reaches it, whatever its alert_when and its map say, and in quiet hours. Then it goes back to its settings by itself. A zone that is switched off stays off. The server does the watching: no page needs to stay open, except for a zone that follows you. Starting again replaces the time that was left.",
+//     description="For that long, the zone alerts about every aircraft that reaches it, whatever its alert_when says, and in quiet hours. Then it goes back to its settings by itself. A zone that is switched off stays off. The server does the watching: no page needs to stay open, except for a zone that follows you. Starting again replaces the time that was left.",
 //     mcp="zones_watch",
 // )
 func ( handlers *Handlers ) watchZone( c fiber.Ctx , in *watchZoneRequest ) ( reply *zoneRow , err error ) {

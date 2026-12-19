@@ -17,9 +17,6 @@ type FlyoverAlert struct {
 	UserID       uint64    `json:"user_id"`
 	ZoneID       string    `json:"zone_id"`
 	ZoneName     string    `json:"zone_name"`
-	// MapID and MapName are the map the zone was in, empty for none.
-	MapID        string    `json:"map_id,omitempty"`
-	MapName      string    `json:"map_name,omitempty"`
 	Hex          string    `json:"hex"`
 	Name         string    `json:"name"`
 	Registration string    `json:"registration"`
@@ -91,9 +88,6 @@ type FlyoverPrefs struct {
 	// PlaceProvider is who finds the places they search for (server/places),
 	// "" for whichever is the default.
 	PlaceProvider string `json:"place_provider,omitempty"`
-	// ChosenMap is the saved map all their devices show, "" for none. It may
-	// name one deleted since, which can still be put back.
-	ChosenMap string `json:"chosen_map,omitempty"`
 }
 
 // GetFlyoverPrefs is a person's choices, or the defaults.
@@ -168,8 +162,8 @@ func SetPushover( store *db.Store , user_id uint64 , key string , token string )
 	return
 }
 
-// PurgeFlyover removes alerts older than keep, zones and maps past their undo window,
-// and everything left behind by an account that is gone.
+// PurgeFlyover removes alerts older than keep, zones past their undo window, and
+// everything left behind by an account that is gone.
 func PurgeFlyover( store *db.Store , keep time.Duration ) ( removed int , err error ) {
 	users , err := ListUsers( store )
 	if err != nil { return }
@@ -186,10 +180,6 @@ func PurgeFlyover( store *db.Store , keep time.Duration ) ( removed int , err er
 			{ db.BucketZones , func() any { return &Zone{} } , func( item any ) bool {
 				zone := item.( *Zone )
 				return here[ zone.UserID ] == false || zone.deletedLongAgo()
-			} },
-			{ db.BucketMaps , func() any { return &SavedMap{} } , func( item any ) bool {
-				each := item.( *SavedMap )
-				return here[ each.UserID ] == false || each.deletedLongAgo()
 			} },
 			{ db.BucketPlaceSearches , func() any { return &placeSearches{} } , func( item any ) bool { return here[ item.( *placeSearches ).UserID ] == false } },
 			{ db.BucketFlyoverAlerts , func() any { return &FlyoverAlert{} } , func( item any ) bool {
@@ -214,17 +204,8 @@ func PurgeFlyover( store *db.Store , keep time.Duration ) ( removed int , err er
 			}
 			removed += count
 		}
-		// After the maps, so a share goes with its map.
-		live := map[ string ]bool{}
-		tx_err = tx.ForEach( db.BucketMaps , func() any { return &SavedMap{} } , func( _ []byte , item any ) bool {
-			live[ item.( *SavedMap ).ID ] = true
-			return true
-		} )
-		if tx_err != nil { return }
-		shares , tx_err := tx.DeleteWhere( db.BucketMapShares , func() any { return &mapShare{} } , func( _ []byte , item any ) bool { return live[ item.( *mapShare ).MapID ] == false } )
-		if tx_err != nil { return }
 		searches , tx_err := dropExpiredSearchesTx( tx , time.Now() )
-		removed += shares + searches
+		removed += searches
 		return
 	} )
 	return

@@ -112,7 +112,6 @@ type listAircraftRequest struct {
 	North *float64 `json:"north,omitempty" query:"north" jsonschema:"minimum=-90,maximum=90"`
 	East  *float64 `json:"east,omitempty" query:"east" jsonschema:"minimum=-180,maximum=180"`
 	View  string   `json:"view,omitempty" query:"view" jsonschema:"maxLength=32" jsonschema_description:"Any word, to tell apart several boxes you are watching at once: up to 3."`
-	MapID string   `json:"map_id,omitempty" query:"map_id" jsonschema:"maxLength=64" jsonschema_description:"Use only the zones of this saved map, from GET /api/maps."`
 }
 
 // box is the part of the map asked for, nil for none.
@@ -144,8 +143,6 @@ func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *listAircraftRequest 
 	}
 	zones , err := models.ListZones( handlers.store( c ) , security.UserFrom( c ).ID )
 	if err != nil { return }
-	maps , err := models.MapsByID( handlers.store( c ) , security.UserFrom( c ).ID )
-	if err != nil { return }
 	spot , located := handlers.mySpot( c )
 	type watched struct {
 		zone   *models.Zone
@@ -154,7 +151,7 @@ func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *listAircraftRequest 
 	}
 	places := []watched{}
 	for _ , zone := range zones {
-		if zone.Enabled == false || ( in.MapID != "" && zone.MapID != in.MapID ) { continue }
+		if zone.Enabled == false { continue }
 		around , known := handlers.Live.For( security.ScopeFrom( c ) , zone )
 		wanted , ok := flyover.WantedFor( zone , around , known )
 		if ok { places = append( places , watched{ zone , wanted , flyover.AreaFor( wanted ) } ) }
@@ -195,7 +192,7 @@ func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *listAircraftRequest 
 			if place.zone.Mode == models.ModeMilitary && aircraft.Military == false { continue }
 			pass , found := flyover.Predict( &aircraft , place.wanted , now )
 			if found == false { continue }
-			if place.zone.AlertsAt( maps[ place.zone.MapID ] , now.Add( pass.StartsIn ) ) == false { continue }
+			if place.zone.AlertsAt( now.Add( pass.StartsIn ) ) == false { continue }
 			row.Passes = append( row.Passes , passRow{
 				ZoneID: place.zone.ID , ZoneName: place.zone.Name,
 				StartsInSeconds: int( pass.StartsIn.Seconds() ) , PassInSeconds: int( pass.ClosestIn.Seconds() ),
@@ -331,8 +328,6 @@ type alertRow struct {
 	ID           string    `json:"id"`
 	ZoneID       string    `json:"zone_id"`
 	ZoneName     string    `json:"zone_name"`
-	MapID        string    `json:"map_id" jsonschema_description:"The saved map the zone was in then, empty for none."`
-	MapName      string    `json:"map_name"`
 	Hex          string    `json:"hex"`
 	Name         string    `json:"name"`
 	Registration string    `json:"registration"`
@@ -355,8 +350,8 @@ func ( alertRow ) APIName() ( name string ) { name = "FlyoverAlert"; return }
 
 type listAlertsRequest struct {
 	Page
-	Q    string `json:"q,omitempty" query:"q" jsonschema_description:"Keep alerts whose aircraft, type, zone or map contains this, in any case."`
-	Sort string `json:"sort,omitempty" query:"sort" jsonschema:"enum=created_at,enum=name,enum=zone_name,enum=map_name,enum=altitude_ft,enum=distance_m" jsonschema_description:"Field to sort the whole list by. Newest first without it."`
+	Q    string `json:"q,omitempty" query:"q" jsonschema_description:"Keep alerts whose aircraft, type or zone contains this, in any case."`
+	Sort string `json:"sort,omitempty" query:"sort" jsonschema:"enum=created_at,enum=name,enum=zone_name,enum=altitude_ft,enum=distance_m" jsonschema_description:"Field to sort the whole list by. Newest first without it."`
 	Direction
 }
 
@@ -376,13 +371,13 @@ func ( handlers *Handlers ) listAlerts( c fiber.Ctx , in *listAlertsRequest ) ( 
 	rows := []alertRow{}
 	for _ , alert := range alerts {
 		rows = append( rows , alertRow{
-			ID: alert.ID , ZoneID: alert.ZoneID , ZoneName: alert.ZoneName , MapID: alert.MapID , MapName: alert.MapName , Hex: alert.Hex , Name: alert.Name,
+			ID: alert.ID , ZoneID: alert.ZoneID , ZoneName: alert.ZoneName , Hex: alert.Hex , Name: alert.Name,
 			Registration: alert.Registration , Type: alert.Type , Description: alert.Description , Icon: flyover.AlertIcon( alert ) , Military: alert.Military,
 			CreatedAt: alert.CreatedAt , PassAt: alert.PassAt , DistanceM: alert.DistanceM , AltitudeFt: alert.AltitudeFt,
 			FromDeg: alert.FromDeg , LoudestDb: alert.LoudestDb , Overhead: alert.Overhead , Quiet: alert.Quiet , Recorded: alert.Recorded,
 		} )
 	}
 	reply = &alertsReply{}
-	reply.Alerts , reply.Paged = sortedPage( matchRows( rows , in.Q , "name" , "type" , "description" , "zone_name" , "map_name" , "registration" ) , in.Sort , in.Direction , in.Page )
+	reply.Alerts , reply.Paged = sortedPage( matchRows( rows , in.Q , "name" , "type" , "description" , "zone_name" , "registration" ) , in.Sort , in.Direction , in.Page )
 	return
 }

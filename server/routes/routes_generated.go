@@ -719,12 +719,6 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		ReplyType: "text/event-stream",
 		Errors: []int{ 400 , 401 , 403 },
 	} , handlers.streamChanges , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
-	apidoc.Mount( app , "POST" , "/api/chosen-map" , apidoc.Op{
-		Summary: "Choose the map your devices show",
-		Description: "Every device signed in to your account shows this saved map, with only its zones. Empty shows every zone. It changes nothing about which zones alert.",
-		Tag: "Flyovers",
-		Errors: []int{ 400 , 401 , 403 , 404 },
-	} , handlers.chooseMap , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/elevation" , apidoc.Op{
 		Summary: "Look up the ground's height",
 		Description: "Feet above sea level, for a zone's elevation_ft. Asks the service in flyover.elevation_url, for a point rounded to about 1 km.",
@@ -1007,49 +1001,6 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		ReplyDescription: "The picture",
 		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
 	} , handlers.googleTile , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
-	apidoc.Mount( app , "GET" , "/api/maps" , apidoc.Op{
-		Summary: "List your saved maps",
-		Description: "Your saved maps, by name. Which zones are in each is in GET /api/zones. Nobody else can see one that is not shared.",
-		Tag: "Flyovers",
-		Errors: []int{ 400 , 401 },
-	} , handlers.listMaps , handlers.Guard.RequireLogin )
-	apidoc.Mount( app , "POST" , "/api/maps" , apidoc.Op{
-		Summary: "Save a map",
-		Description: "A named view with its own zones and notifications. Add zones to it with map_id in POST /api/zones.",
-		Tag: "Flyovers",
-		Status: 201,
-		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
-	} , handlers.createMap , handlers.Guard.RequireLogin )
-	apidoc.Mount( app , "POST" , "/api/maps/{map_id}" , apidoc.Op{
-		Summary: "Change a saved map",
-		Description: "Replaces its name, view and notifications, so send them all. Left out, pushover, urgency and sound stay as they were. Its zones stay.",
-		Tag: "Flyovers",
-		Errors: []int{ 400 , 401 , 403 , 404 },
-	} , handlers.updateMap , handlers.Guard.RequireLogin )
-	apidoc.Mount( app , "POST" , "/api/maps/{map_id}/delete" , apidoc.Op{
-		Summary: "Delete a saved map",
-		Description: "Its zones are deleted with it, unless keep_zones is true. It can be put back for 10 minutes, with the zones that were deleted.",
-		Tag: "Flyovers",
-		Errors: []int{ 400 , 401 , 403 , 404 },
-	} , handlers.deleteMap , handlers.Guard.RequireLogin )
-	apidoc.Mount( app , "POST" , "/api/maps/{map_id}/restore" , apidoc.Op{
-		Summary: "Put a deleted map back",
-		Description: "Undoes a delete from the last 10 minutes, with the zones that were deleted along with it.",
-		Tag: "Flyovers",
-		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
-	} , handlers.restoreMap , handlers.Guard.RequireLogin )
-	apidoc.Mount( app , "POST" , "/api/maps/{map_id}/share" , apidoc.Op{
-		Summary: "Share a saved map, or stop",
-		Description: "Shared, anyone signed in on this server who has its address can see its name, view and zones, in any instance, and copy them. That can show where you live. Not shared, nobody else can open it; copies already made stay with whoever made them.",
-		Tag: "Flyovers",
-		Errors: []int{ 400 , 401 , 403 , 404 },
-	} , handlers.shareMap , handlers.Guard.RequireLogin )
-	apidoc.Mount( app , "POST" , "/api/maps/{map_id}/watch" , apidoc.Op{
-		Summary: "Watch a saved map for a while",
-		Description: "For that long, its switched-on zones alert about every aircraft that reaches them, even outside the map's windows, in quiet hours, or with its alerts off. Then it goes back to its settings by itself. The server does the watching: no page needs to stay open, except for zones that follow you. Starting again replaces the time that was left.",
-		Tag: "Flyovers",
-		Errors: []int{ 400 , 401 , 403 , 404 },
-	} , handlers.watchMap , handlers.Guard.RequireLogin )
 	apidoc.MountStream( app , "GET" , "/api/mcp.json" , apidoc.Op{
 		Summary: "The MCP tools: every tool /mcp has, its arguments, and the route it stands for",
 		Tag: "Monitoring",
@@ -1098,7 +1049,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.setPushover , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "GET" , "/api/notifications/pushover/sounds" , apidoc.Op{
 		Summary: "List the sounds Pushover can play",
-		Description: "For the sound of a zone or a saved map: the ones uploaded at pushover.net for the app token your alerts are sent with, then Pushover's own.",
+		Description: "For the sound of a zone: the ones uploaded at pushover.net for the app token your alerts are sent with, then Pushover's own.",
 		Tag: "Notifications",
 		Errors: []int{ 401 },
 	} , handlers.listPushoverSounds , handlers.Guard.RequireLogin )
@@ -1116,7 +1067,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.setUnits , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/notifications/use-everywhere" , apidoc.Op{
 		Summary: "Switch a way to send on or off for all your zones",
-		Description: "For every zone and saved map you have, or only those named. Says which ones it changed, so that sending those back with the opposite undoes it.",
+		Description: "For every zone you have, or only those named. Says which ones it changed, so that sending those back with the opposite undoes it.",
 		Tag: "Notifications",
 		Errors: []int{ 400 , 401 , 403 },
 	} , handlers.useEverywhere , handlers.Guard.RequireLogin )
@@ -1578,7 +1529,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.resolvePlace , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/places/search" , apidoc.Op{
 		Summary: "Find a place by name",
-		Description: "Where a country, city or address is, for a map's center or a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before: then its answer from that time is given.",
+		Description: "Where a country, city or address is, for a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before: then its answer from that time is given.",
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
 	} , handlers.searchPlaces , handlers.Guard.RequireLogin )
@@ -1621,19 +1572,6 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Tag: "Monitoring",
 		Access: apidoc.Public,
 	} , handlers.getReady )
-	apidoc.Mount( app , "GET" , "/api/shared-maps/{address}" , apidoc.Op{
-		Summary: "Open a map someone shared",
-		Description: "A shared map and its zones as they are now, from any instance on this server. Not whose it is, or how it alerts. Not for someone looking through a view link.",
-		Tag: "Flyovers",
-		Errors: []int{ 400 , 401 , 404 },
-	} , handlers.getSharedMap , handlers.Guard.RequireLogin )
-	apidoc.Mount( app , "POST" , "/api/shared-maps/{address}/import" , apidoc.Op{
-		Summary: "Copy a shared map to your own",
-		Description: "Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through Pushover and iPB if you use them. Later changes to either one do not reach the other.",
-		Tag: "Flyovers",
-		Status: 201,
-		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
-	} , handlers.importSharedMap , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "GET" , "/api/sources" , apidoc.Op{
 		Summary: "Your aircraft sources",
 		Description: "Every aircraft source, whether you chose it, and whose key is used for you: yours, else your instance's, else the server's. A key itself is never shown.",
@@ -1682,11 +1620,11 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Description: "Watch a place: you are alerted before an aircraft passes over it, or close enough to hear.",
 		Tag: "Flyovers",
 		Status: 201,
-		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+		Errors: []int{ 400 , 401 , 403 , 409 },
 	} , handlers.createZone , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/zones/{zone_id}" , apidoc.Op{
 		Summary: "Change a zone",
-		Description: "Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, map_id, alert_when and device_id stay as they were.",
+		Description: "Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, alert_when and device_id stay as they were.",
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 403 , 404 },
 	} , handlers.updateZone , handlers.Guard.RequireLogin )
@@ -1710,7 +1648,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.restoreZone , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/zones/{zone_id}/watch" , apidoc.Op{
 		Summary: "Watch a zone for a while",
-		Description: "For that long, the zone alerts about every aircraft that reaches it, whatever its alert_when and its map say, and in quiet hours. Then it goes back to its settings by itself. A zone that is switched off stays off. The server does the watching: no page needs to stay open, except for a zone that follows you. Starting again replaces the time that was left.",
+		Description: "For that long, the zone alerts about every aircraft that reaches it, whatever its alert_when says, and in quiet hours. Then it goes back to its settings by itself. A zone that is switched off stays off. The server does the watching: no page needs to stay open, except for a zone that follows you. Starting again replaces the time that was left.",
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 403 , 404 },
 	} , handlers.watchZone , handlers.Guard.RequireLogin )
@@ -2222,48 +2160,6 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Title: "Say where you are",
 		Description: "Moves your follow zones here for the next 10 minutes. Only each device's latest position is kept, in memory. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.",
 	} , nil ) )
-	server.Register( mcp.ForRoute( "POST /api/chosen-map" , handlers.chooseMap , mcp.Tool{
-		Name: "maps_choose",
-		Title: "Choose the map your devices show",
-		Description: "Every device signed in to your account shows this saved map, with only its zones. Empty shows every zone. It changes nothing about which zones alert.",
-	} , nil ) )
-	server.Register( mcp.ForRoute( "POST /api/maps" , handlers.createMap , mcp.Tool{
-		Name: "maps_create",
-		Title: "Save a map",
-		Description: "A named view with its own zones and notifications. Add zones to it with map_id in POST /api/zones.",
-	} , nil ) )
-	server.Register( mcp.ForRoute( "POST /api/maps/{map_id}/delete" , handlers.deleteMap , mcp.Tool{
-		Name: "maps_delete",
-		Title: "Delete a saved map",
-		Description: "Its zones are deleted with it, unless keep_zones is true. It can be put back for 10 minutes, with the zones that were deleted.",
-		Destructive: true,
-	} , nil ) )
-	server.Register( mcp.ForRoute( "GET /api/maps" , handlers.listMaps , mcp.Tool{
-		Name: "maps_list",
-		Title: "List your saved maps",
-		Description: "Your saved maps, by name. Which zones are in each is in GET /api/zones. Nobody else can see one that is not shared.",
-		ReadOnly: true,
-	} , nil ) )
-	server.Register( mcp.ForRoute( "POST /api/maps/{map_id}/restore" , handlers.restoreMap , mcp.Tool{
-		Name: "maps_restore",
-		Title: "Put a deleted map back",
-		Description: "Undoes a delete from the last 10 minutes, with the zones that were deleted along with it.",
-	} , nil ) )
-	server.Register( mcp.ForRoute( "POST /api/maps/{map_id}/share" , handlers.shareMap , mcp.Tool{
-		Name: "maps_share",
-		Title: "Share a saved map, or stop",
-		Description: "Shared, anyone signed in on this server who has its address can see its name, view and zones, in any instance, and copy them. That can show where you live. Not shared, nobody else can open it; copies already made stay with whoever made them.",
-	} , nil ) )
-	server.Register( mcp.ForRoute( "POST /api/maps/{map_id}" , handlers.updateMap , mcp.Tool{
-		Name: "maps_update",
-		Title: "Change a saved map",
-		Description: "Replaces its name, view and notifications, so send them all. Left out, pushover, urgency and sound stay as they were. Its zones stay.",
-	} , nil ) )
-	server.Register( mcp.ForRoute( "POST /api/maps/{map_id}/watch" , handlers.watchMap , mcp.Tool{
-		Name: "maps_watch",
-		Title: "Watch a saved map for a while",
-		Description: "For that long, its switched-on zones alert about every aircraft that reaches them, even outside the map's windows, in quiet hours, or with its alerts off. Then it goes back to its settings by itself. The server does the watching: no page needs to stay open, except for zones that follow you. Starting again replaces the time that was left.",
-	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/keys/self/mint" , handlers.mintAgentKey , mcp.Tool{
 		Name: "mint_api_key",
 		Title: "Make a short-lived key for an agent",
@@ -2285,7 +2181,7 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	server.Register( mcp.ForRoute( "GET /api/notifications/pushover/sounds" , handlers.listPushoverSounds , mcp.Tool{
 		Name: "notifications_pushover_sounds",
 		Title: "List the sounds Pushover can play",
-		Description: "For the sound of a zone or a saved map: the ones uploaded at pushover.net for the app token your alerts are sent with, then Pushover's own.",
+		Description: "For the sound of a zone: the ones uploaded at pushover.net for the app token your alerts are sent with, then Pushover's own.",
 		ReadOnly: true,
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/notifications/devices/{device_id}/delete" , handlers.deleteDevice , mcp.Tool{
@@ -2317,7 +2213,7 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	server.Register( mcp.ForRoute( "POST /api/notifications/use-everywhere" , handlers.useEverywhere , mcp.Tool{
 		Name: "notifications_use_everywhere",
 		Title: "Switch a way to send on or off for all your zones",
-		Description: "For every zone and saved map you have, or only those named. Says which ones it changed, so that sending those back with the opposite undoes it.",
+		Description: "For every zone you have, or only those named. Says which ones it changed, so that sending those back with the opposite undoes it.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/places/history" , handlers.listPastSearches , mcp.Tool{
 		Name: "places_history",
@@ -2345,7 +2241,7 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	server.Register( mcp.ForRoute( "POST /api/places/search" , handlers.searchPlaces , mcp.Tool{
 		Name: "places_search",
 		Title: "Find a place by name",
-		Description: "Where a country, city or address is, for a map's center or a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before: then its answer from that time is given.",
+		Description: "Where a country, city or address is, for a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before: then its answer from that time is given.",
 		ReadOnly: true,
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/places/providers/{name}/key" , handlers.setMyPlaceKey , mcp.Tool{
@@ -2401,17 +2297,6 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Name: "set_themes",
 		Title: "Replace your own themes",
 		Description: "Replace your whole list of color themes (1 to 40) and pick the one you use. themes: null goes back to following the app's defaults. A theme is the Theme schema in the API reference (config/api.json): id, name, mode light|dark, accent, second, and optional colors as #rrggbb. whoami shows the current list.",
-	} , nil ) )
-	server.Register( mcp.ForRoute( "GET /api/shared-maps/{address}" , handlers.getSharedMap , mcp.Tool{
-		Name: "shared_maps_get",
-		Title: "Open a map someone shared",
-		Description: "A shared map and its zones as they are now, from any instance on this server. Not whose it is, or how it alerts. Not for someone looking through a view link.",
-		ReadOnly: true,
-	} , nil ) )
-	server.Register( mcp.ForRoute( "POST /api/shared-maps/{address}/import" , handlers.importSharedMap , mcp.Tool{
-		Name: "shared_maps_import",
-		Title: "Copy a shared map to your own",
-		Description: "Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through Pushover and iPB if you use them. Later changes to either one do not reach the other.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/sources" , handlers.listMySources , mcp.Tool{
 		Name: "sources_list",
@@ -2471,11 +2356,11 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	server.Register( mcp.ForRoute( "POST /api/zones/{zone_id}" , handlers.updateZone , mcp.Tool{
 		Name: "zones_update",
 		Title: "Change a zone",
-		Description: "Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, map_id, alert_when and device_id stay as they were.",
+		Description: "Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, alert_when and device_id stay as they were.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/zones/{zone_id}/watch" , handlers.watchZone , mcp.Tool{
 		Name: "zones_watch",
 		Title: "Watch a zone for a while",
-		Description: "For that long, the zone alerts about every aircraft that reaches it, whatever its alert_when and its map say, and in quiet hours. Then it goes back to its settings by itself. A zone that is switched off stays off. The server does the watching: no page needs to stay open, except for a zone that follows you. Starting again replaces the time that was left.",
+		Description: "For that long, the zone alerts about every aircraft that reaches it, whatever its alert_when says, and in quiet hours. Then it goes back to its settings by itself. A zone that is switched off stays off. The server does the watching: no page needs to stay open, except for a zone that follows you. Starting again replaces the time that was left.",
 	} , nil ) )
 }

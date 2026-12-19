@@ -179,7 +179,7 @@ type soundsReply struct {
 
 // @route("GET /api/notifications/pushover/sounds", summary="List the sounds Pushover can play",
 //     tag="Notifications",
-//     description="For the sound of a zone or a saved map: the ones uploaded at pushover.net for the app token your alerts are sent with, then Pushover's own.",
+//     description="For the sound of a zone: the ones uploaded at pushover.net for the app token your alerts are sent with, then Pushover's own.",
 //     mcp="notifications_pushover_sounds", read_only=True,
 // )
 func ( handlers *Handlers ) listPushoverSounds( c fiber.Ctx , in *apidoc.None ) ( reply *soundsReply , err error ) {
@@ -192,25 +192,23 @@ func ( handlers *Handlers ) listPushoverSounds( c fiber.Ctx , in *apidoc.None ) 
 type everywhereRequest struct {
 	Channel string   `json:"channel" jsonschema:"enum=push,enum=pushover,enum=ipb"`
 	On      bool     `json:"on"`
-	ZoneIDs []string `json:"zone_ids,omitempty" jsonschema:"maxItems=100" jsonschema_description:"Only these zones. With map_ids left out too, all your zones and maps."`
-	MapIDs  []string `json:"map_ids,omitempty" jsonschema:"maxItems=50" jsonschema_description:"Only these maps."`
+	ZoneIDs []string `json:"zone_ids,omitempty" jsonschema:"maxItems=100" jsonschema_description:"Only these zones. Left out, all your zones."`
 }
 
 type everywhereReply struct {
 	ZoneIDs []string `json:"zone_ids" jsonschema_description:"The zones this changed."`
-	MapIDs  []string `json:"map_ids" jsonschema_description:"The maps this changed."`
 }
 
 // @route("POST /api/notifications/use-everywhere", summary="Switch a way to send on or off for all your zones",
 //     tag="Notifications",
-//     description="For every zone and saved map you have, or only those named. Says which ones it changed, so that sending those back with the opposite undoes it.",
+//     description="For every zone you have, or only those named. Says which ones it changed, so that sending those back with the opposite undoes it.",
 //     mcp="notifications_use_everywhere",
 // )
 func ( handlers *Handlers ) useEverywhere( c fiber.Ctx , in *everywhereRequest ) ( reply *everywhereReply , err error ) {
-	zones , maps , err := models.SetWayEverywhere( handlers.store( c ) , security.UserFrom( c ).ID , in.Channel , in.On , in.ZoneIDs , in.MapIDs )
+	zones , err := models.SetWayEverywhere( handlers.store( c ) , security.UserFrom( c ).ID , in.Channel , in.On , in.ZoneIDs )
 	if err != nil { return }
 	handlers.zonesChanged( c )
-	reply = &everywhereReply{ ZoneIDs: zones , MapIDs: maps }
+	reply = &everywhereReply{ ZoneIDs: zones }
 	return
 }
 

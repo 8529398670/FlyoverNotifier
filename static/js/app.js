@@ -105,27 +105,7 @@ const App = {
     await this.renderSignedIn( me );
   },
 
-  // A map's link opened while signed out is opened again after signing in, in
-  // this tab: signing in always lands on "/".
-  afterSignInKey: "after-sign-in",
-
-  keepForAfterSignIn() {
-    try {
-      if ( window.location.pathname.startsWith( "/maps/" ) ) window.sessionStorage.setItem( this.afterSignInKey , window.location.pathname );
-    } catch ( error ) { /* storage blocked: they open the link again */ }
-  },
-
-  resumeAfterSignIn() {
-    let path = "";
-    try {
-      path = window.sessionStorage.getItem( this.afterSignInKey ) || "";
-      window.sessionStorage.removeItem( this.afterSignInKey );
-    } catch ( error ) { /* storage blocked: nothing was kept */ }
-    if ( window.location.pathname === "/" && /^\/maps\/[A-Za-z0-9._~-]+$/.test( path ) ) window.history.replaceState( null , "" , path );
-  },
-
   renderSignedOut() {
-    this.keepForAfterSignIn();
     Dom.show( Dom.get( "signed-out" ) , true );
     // A failed login lands here on /signed-out/invalid rather than explaining
     // what was wrong with the link -- see routes/auth.go. A sign-in that took
@@ -298,7 +278,6 @@ const App = {
   },
 
   async renderSignedIn( me ) {
-    this.resumeAfterSignIn();
     Dom.show( Dom.get( "app-loading" ) , true );
     Dom.show( Dom.get( "signed-in" ) , true );
     this.showMaintenance( me );

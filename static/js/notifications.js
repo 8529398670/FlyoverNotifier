@@ -158,16 +158,15 @@ const Notifications = {
     this.renderDevices( mine.devices );
     this.paintOffers();
     // A form left open to come here and set one of them up.
-    [ "zone" , "maps" ].forEach( ( prefix ) => Ways.paint( prefix ) );
+    Ways.paint();
   },
 
   // Zones made before a way was set up do not use it, which is easy to miss.
   paintOffers() {
     Ways.names.forEach( ( way ) => {
       const zones = Zones.rows.filter( ( zone ) => !zone[ way ] ).length;
-      const maps = Maps.rows.filter( ( row ) => !row[ way ] ).length;
-      Dom.show( Dom.get( way + "-offer" ) , this.ready[ way ] && zones + maps > 0 );
-      Dom.text( Dom.get( way + "-offer-text" ) , I18n.get( "notifications.offer" ).replace( "{zones}" , String( zones ) ).replace( "{maps}" , String( maps ) ) );
+      Dom.show( Dom.get( way + "-offer" ) , this.ready[ way ] && zones > 0 );
+      Dom.text( Dom.get( way + "-offer-text" ) , I18n.get( "notifications.offer" ).replace( "{zones}" , String( zones ) ) );
     } );
   },
 
@@ -182,7 +181,7 @@ const Notifications = {
       await Undo.run( {
         label: I18n.get( "undo.use_everywhere" ) , toast: true,
         do: async () => { changed = await send( Object.assign( { on: true } , changed ) ); },
-        undo: () => send( { on: false , zone_ids: changed.zone_ids , map_ids: changed.map_ids } ),
+        undo: () => send( { on: false , zone_ids: changed.zone_ids } ),
       } );
     } catch ( error ) { App.showError( error.message ); }
   },

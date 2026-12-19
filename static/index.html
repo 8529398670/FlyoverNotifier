@@ -705,8 +705,8 @@
           </section>
         </section>
 
-        <!-- The map, the zones and what is on its way: js/flyover_map.js, js/maps.js,
-             js/shared_map.js, js/places.js, js/zones.js and js/follow.js. data-no-track: it shows where people live. -->
+        <!-- The map, the zones and what is on its way: js/flyover_map.js,
+             js/places.js, js/zones.js and js/follow.js. data-no-track: it shows where people live. -->
         <section class="view view-full" data-view="map" data-path="/map" id="map-panel" data-no-track hidden>
           <h2 class="view-title" data-i18n="map.heading"></h2>
           <div class="row g-3">
@@ -725,175 +725,24 @@
                       <p id="places-google" class="google-maps-credit mb-0" translate="no" hidden>Google Maps</p>
                     </div>
                   </div>
-                  <!-- Someone else's shared map: js/shared_map.js. -->
-                  <div id="shared-map-bar" class="alert alert-info d-flex flex-wrap align-items-center gap-2 py-2 mb-0" hidden>
-                    <span class="me-auto"><span class="badge text-bg-primary me-1" data-i18n="shared_map.badge"></span> <strong id="shared-map-name" class="text-break"></strong></span>
-                    <button id="shared-map-import" type="button" class="btn btn-sm btn-primary" data-write><i class="bi bi-download me-1" aria-hidden="true"></i><span data-i18n="shared_map.import_button"></span></button>
-                    <button id="shared-map-close" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="shared_map.close_button"></button>
-                  </div>
-                  <div class="d-flex align-items-center gap-2">
-                    <label for="maps-select" class="visually-hidden" data-i18n="maps.select_label"></label>
-                    <select id="maps-select" class="form-select map-select" data-own></select>
-                    <div class="dropdown ms-auto">
-                      <button type="button" class="btn btn-outline-secondary row-menu-toggle" data-bs-toggle="dropdown" aria-expanded="false" data-i18n-attr="aria-label:map.more_button,title:map.more_button"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
-                      <div class="dropdown-menu dropdown-menu-end">
-                        <div data-own data-write>
-                          <button id="maps-new" type="button" class="dropdown-item"><i class="bi bi-plus-lg me-2" aria-hidden="true"></i><span data-i18n="maps.new_button"></span></button>
-                          <button id="maps-edit" type="button" class="dropdown-item" hidden><i class="bi bi-pencil me-2" aria-hidden="true"></i><span data-i18n="maps.edit_button"></span></button>
-                          <button id="maps-share" type="button" class="dropdown-item" aria-expanded="false" aria-controls="maps-share-box" hidden><i class="bi bi-share me-2" aria-hidden="true"></i><span id="maps-share-label"></span></button>
-                          <button id="maps-delete" type="button" class="dropdown-item text-danger" hidden><i class="bi bi-trash me-2" aria-hidden="true"></i><span data-i18n="maps.delete_button"></span></button>
-                          <hr class="dropdown-divider" />
-                        </div>
-                        <button id="map-paths" type="button" class="dropdown-item" aria-pressed="true"><i id="map-paths-mark" class="bi bi-check-square me-2" aria-hidden="true"></i><span data-i18n="map.paths_button"></span></button>
-                      </div>
-                    </div>
-                  </div>
-                  <!-- Whether the chosen map is being watched, and Go: js/maps.js. -->
-                  <div id="maps-watch" class="alert d-flex flex-wrap align-items-center gap-2 py-2 mb-0" data-own hidden>
-                    <span id="maps-watch-text" class="me-auto" role="status"></span>
-                    <div id="maps-watch-start" class="d-flex align-items-center gap-2" data-write hidden>
-                      <label for="maps-watch-length" class="text-nowrap" data-i18n="maps.watch_label"></label>
-                      <select id="maps-watch-length" class="form-select form-select-sm w-auto"></select>
-                      <button id="maps-watch-go" type="button" class="btn btn-sm btn-success text-nowrap"><i class="bi bi-play-fill me-1" aria-hidden="true"></i><span data-i18n="maps.watch_go"></span></button>
-                    </div>
-                    <button id="maps-watch-stop" type="button" class="btn btn-sm btn-outline-danger" data-write hidden><i class="bi bi-stop-fill me-1" aria-hidden="true"></i><span data-i18n="maps.watch_stop"></span></button>
-                  </div>
-                  <div id="maps-share-box" class="alert alert-info mb-0" data-own data-write hidden>
-                    <p id="maps-share-text" class="mb-2"></p>
-                    <div id="maps-share-with-link" class="link-box mb-2">
-                      <code id="maps-share-link"></code>
-                      <button id="maps-share-copy" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="admin.copy_button"></button>
-                    </div>
-                    <button id="maps-share-start" type="button" class="btn btn-sm btn-primary" data-i18n="maps.share_start"></button>
-                    <button id="maps-share-stop" type="button" class="btn btn-sm btn-outline-danger" data-i18n="maps.share_stop"></button>
-                  </div>
                   <p id="map-google-failed" class="alert alert-warning py-2 mb-0" role="status" hidden><span data-i18n="map.google_failed"></span> <a href="/address-search" data-i18n="nav.place_providers"></a></p>
                   <div id="map-frame" class="map-frame">
                     <div id="flyover-map" class="flyover-map" role="application" data-i18n-attr="aria-label:map.heading"></div>
                     <div class="map-tools">
                       <button id="map-full" type="button" class="btn map-tool" data-i18n-attr="aria-label:map.full_start,title:map.full_start"><i id="map-full-icon" class="bi bi-fullscreen" aria-hidden="true"></i></button>
-                      <button id="map-fit" type="button" class="btn map-tool" data-own data-i18n-attr="aria-label:map.fit_button,title:map.fit_button"><i class="bi bi-bounding-box" aria-hidden="true"></i></button>
-                      <button id="follow-start" type="button" class="btn map-tool" data-own data-write data-i18n-attr="aria-label:map.follow_start,title:map.follow_start"><i class="bi bi-crosshair" aria-hidden="true"></i></button>
+                      <button id="map-fit" type="button" class="btn map-tool" data-i18n-attr="aria-label:map.fit_button,title:map.fit_button"><i class="bi bi-bounding-box" aria-hidden="true"></i></button>
+                      <button id="follow-start" type="button" class="btn map-tool" data-write data-i18n-attr="aria-label:map.follow_start,title:map.follow_start"><i class="bi bi-crosshair" aria-hidden="true"></i></button>
                       <button id="follow-stop" type="button" class="btn map-tool is-on" data-write hidden data-i18n-attr="aria-label:map.follow_stop,title:map.follow_stop"><i class="bi bi-crosshair" aria-hidden="true"></i></button>
                     </div>
                   </div>
-                  <p id="map-status" class="small text-body-secondary mb-0" role="status"></p>
+                  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <p id="map-status" class="small text-body-secondary mb-0" role="status"></p>
+                    <button id="map-paths" type="button" class="btn btn-sm btn-link p-0" aria-pressed="true"><i id="map-paths-mark" class="bi bi-check-square me-1" aria-hidden="true"></i><span data-i18n="map.paths_button"></span></button>
+                  </div>
                 </div>
               </section>
             </div>
             <div class="col-lg-4 d-flex flex-column gap-3">
-              <section class="card" id="shared-map-card" hidden>
-                <div class="card-body">
-                  <h3 class="card-title" data-i18n="shared_map.zones_heading"></h3>
-                  <p class="small text-body-secondary" data-i18n="shared_map.about"></p>
-                  <ul id="shared-map-zones" class="list-unstyled d-flex flex-column gap-2 mb-0"></ul>
-                  <p id="shared-map-empty" class="text-body-secondary mb-0" data-i18n="shared_map.empty"></p>
-                </div>
-              </section>
-
-              <section class="card" id="maps-form-card" hidden>
-                <div class="card-body">
-                  <h3 class="card-title" id="maps-form-title"></h3>
-                  <form id="maps-form" class="d-flex flex-column gap-3">
-                    <div>
-                      <label for="maps-name" class="form-label" data-i18n="maps.name_label"></label>
-                      <input id="maps-name" class="form-control" type="text" maxlength="80" required autocomplete="off" aria-describedby="maps-name-help" />
-                      <div id="maps-name-help" class="form-text" data-i18n="maps.name_help"></div>
-                    </div>
-                    <div id="maps-view-field" class="form-check">
-                      <input id="maps-view" class="form-check-input" type="checkbox" />
-                      <label for="maps-view" class="form-check-label" data-i18n="maps.view_label"></label>
-                    </div>
-                    <div id="maps-adopt-field" class="form-check">
-                      <input id="maps-adopt" class="form-check-input" type="checkbox" aria-describedby="maps-adopt-help" />
-                      <label for="maps-adopt" class="form-check-label" id="maps-adopt-label"></label>
-                      <div id="maps-adopt-help" class="form-text mt-0" data-i18n="maps.adopt_help"></div>
-                    </div>
-                    <div>
-                      <label for="maps-when" class="form-label" data-i18n="maps.when_label"></label>
-                      <select id="maps-when" class="form-select" aria-describedby="maps-when-help">
-                        <option value="any" data-i18n="maps.when_any"></option>
-                        <option value="times" data-i18n="maps.when_times"></option>
-                        <option value="started" data-i18n="maps.when_started"></option>
-                      </select>
-                      <div id="maps-when-help" class="form-text"></div>
-                    </div>
-                    <div id="maps-windows" class="d-flex flex-column gap-2" hidden>
-                      <div id="maps-windows-list" class="d-flex flex-column gap-2"></div>
-                      <div>
-                        <button id="maps-windows-add" type="button" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><span data-i18n="maps.window_add"></span></button>
-                      </div>
-                    </div>
-                    <div id="maps-ways" class="d-flex flex-column gap-3">
-                      <div class="d-flex flex-column gap-1">
-                        <p class="fw-semibold mb-1" data-i18n="ways.heading"></p>
-                        <div id="maps-push-row" class="d-flex align-items-center gap-2">
-                          <div class="form-check form-switch me-auto mb-0">
-                            <input id="maps-push" class="form-check-input" type="checkbox" role="switch" />
-                            <label for="maps-push" class="form-check-label" data-i18n="ways.push"></label>
-                          </div>
-                          <a id="maps-push-setup" class="small" href="/notifications/devices" data-i18n="ways.set_up" hidden></a>
-                        </div>
-                        <div id="maps-pushover-row" class="d-flex align-items-center gap-2">
-                          <div class="form-check form-switch me-auto mb-0">
-                            <input id="maps-pushover" class="form-check-input" type="checkbox" role="switch" />
-                            <label for="maps-pushover" class="form-check-label" data-i18n="ways.pushover"></label>
-                          </div>
-                          <a id="maps-pushover-setup" class="small" href="/notifications/pushover" data-i18n="ways.set_up" hidden></a>
-                        </div>
-                        <div id="maps-ipb-row" class="d-flex align-items-center gap-2">
-                          <div class="form-check form-switch me-auto mb-0">
-                            <input id="maps-ipb" class="form-check-input" type="checkbox" role="switch" />
-                            <label for="maps-ipb" class="form-check-label" data-i18n="ways.ipb"></label>
-                          </div>
-                          <a id="maps-ipb-setup" class="small" href="/notifications/ipb" data-i18n="ways.set_up" hidden></a>
-                        </div>
-                        <div id="maps-urgency-field">
-                          <label for="maps-urgency" class="form-label mt-2" data-i18n="ways.urgency_label"></label>
-                          <select id="maps-urgency" class="form-select" aria-describedby="maps-urgency-help">
-                            <option value="quiet" data-i18n="ways.urgency_quiet"></option>
-                            <option value="normal" data-i18n="ways.urgency_normal"></option>
-                            <option value="high" data-i18n="ways.urgency_high"></option>
-                            <option value="emergency" data-i18n="ways.urgency_emergency"></option>
-                          </select>
-                          <div id="maps-urgency-help" class="form-text"></div>
-                        </div>
-                        <div id="maps-sound-field" hidden>
-                          <label for="maps-sound" class="form-label mt-2" data-i18n="ways.sound_label"></label>
-                          <div class="input-group">
-                            <select id="maps-sound" class="form-select" aria-describedby="maps-sound-help"></select>
-                            <button id="maps-sound-test" class="btn btn-outline-secondary" type="button" data-i18n="ways.sound_test"></button>
-                          </div>
-                          <div id="maps-sound-help" class="form-text"></div>
-                        </div>
-                        <p id="maps-silent" class="alert alert-warning py-2 mb-0 mt-2" role="status" data-i18n="ways.silent" hidden></p>
-                      </div>
-                      <div>
-                        <div class="form-check form-switch">
-                          <input id="maps-quiet" class="form-check-input" type="checkbox" role="switch" />
-                          <label for="maps-quiet" class="form-check-label" data-i18n="zones.quiet_label"></label>
-                        </div>
-                        <div id="maps-quiet-times" class="row g-2 pt-1" hidden>
-                          <div class="col-6">
-                            <label for="maps-quiet-from" class="form-label small" data-i18n="zones.quiet_from"></label>
-                            <input id="maps-quiet-from" class="form-control" type="time" />
-                          </div>
-                          <div class="col-6">
-                            <label for="maps-quiet-to" class="form-label small" data-i18n="zones.quiet_to"></label>
-                            <input id="maps-quiet-to" class="form-control" type="time" />
-                          </div>
-                        </div>
-                        <div class="form-text" data-i18n="zones.quiet_help"></div>
-                      </div>
-                    </div>
-                    <div class="d-flex flex-wrap gap-2">
-                      <button type="submit" class="btn btn-primary" data-i18n="maps.save_button"></button>
-                      <button id="maps-cancel" type="button" class="btn btn-outline-secondary" data-i18n="ui.cancel"></button>
-                    </div>
-                  </form>
-                </div>
-              </section>
-
               <section class="card" id="zone-form-card" hidden>
                 <div class="card-body">
                   <div class="d-flex align-items-baseline justify-content-between gap-2">
@@ -951,11 +800,6 @@
                       </div>
                       <div class="d-flex flex-column gap-1">
                         <p class="fw-semibold mb-1" data-i18n="ways.heading"></p>
-                        <div id="zone-map-alerts-field" class="form-check form-switch">
-                          <input id="zone-map-alerts" class="form-check-input" type="checkbox" role="switch" aria-describedby="zone-map-alerts-text" />
-                          <label for="zone-map-alerts" id="zone-map-alerts-label" class="form-check-label text-break"></label>
-                          <div id="zone-map-alerts-text" class="form-text mt-0"></div>
-                        </div>
                         <div id="zone-ways" class="d-flex flex-column gap-1">
                           <div id="zone-push-row" class="d-flex align-items-center gap-2">
                             <div class="form-check form-switch me-auto mb-0">
@@ -1001,8 +845,12 @@
                       </div>
                       <div class="d-flex flex-column gap-2">
                         <div>
-                          <label for="zone-when" class="form-label fw-semibold" data-i18n="maps.when_label"></label>
-                          <select id="zone-when" class="form-select" aria-describedby="zone-when-help"></select>
+                          <label for="zone-when" class="form-label fw-semibold" data-i18n="zones.when_label"></label>
+                          <select id="zone-when" class="form-select" aria-describedby="zone-when-help">
+                            <option value="any" data-i18n="zones.when_any"></option>
+                            <option value="times" data-i18n="zones.when_times"></option>
+                            <option value="started" data-i18n="zones.when_started"></option>
+                          </select>
                         </div>
                         <div id="zone-watch-field" hidden>
                           <label for="zone-watch-length" class="form-label" data-i18n="zones.watch_label"></label>
@@ -1018,17 +866,13 @@
                         <div id="zone-windows" class="d-flex flex-column gap-2" hidden>
                           <div id="zone-windows-list" class="d-flex flex-column gap-2"></div>
                           <div>
-                            <button id="zone-windows-add" type="button" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><span data-i18n="maps.window_add"></span></button>
+                            <button id="zone-windows-add" type="button" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><span data-i18n="zones.window_add"></span></button>
                           </div>
                         </div>
                       </div>
                       <details id="zone-more">
                         <summary data-i18n="zones.more_heading"></summary>
                         <div class="d-flex flex-column gap-3 pt-3">
-                          <div id="zone-map-field">
-                            <label for="zone-map" class="form-label" data-i18n="zones.map_label"></label>
-                            <select id="zone-map" class="form-select"></select>
-                          </div>
                           <div id="zone-sensitivity-field">
                             <label for="zone-sensitivity" class="form-label" data-i18n="zones.sensitivity_label"></label>
                             <input id="zone-sensitivity" class="form-range" type="range" min="1" max="5" step="1" aria-describedby="zone-sensitivity-text" />
@@ -1074,20 +918,18 @@
                 </div>
               </section>
 
-              <section class="card" id="zones-card" data-own>
+              <section class="card" id="zones-card">
                 <div class="card-body">
-                  <h3 class="card-title text-break" id="zones-heading"></h3>
-                  <p id="maps-summary" class="small text-body-secondary" hidden></p>
-                  <ul id="zones-list" class="list-unstyled d-flex flex-column gap-3 mb-0"></ul>
+                  <h3 class="card-title" data-i18n="zones.heading"></h3>
                   <p id="zones-empty" class="text-body-secondary mb-0" data-i18n="zones.empty"></p>
                   <div class="d-flex flex-wrap align-items-center gap-3 pt-3">
                     <button id="zone-add" type="button" class="btn btn-primary" data-write><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><span data-i18n="zones.add_button"></span></button>
-                    <a href="/zones" data-i18n="zones.see_all"></a>
+                    <a id="zones-all" href="/zones" data-i18n="zones.see_all" hidden></a>
                   </div>
                 </div>
               </section>
 
-              <section class="card" data-own>
+              <section class="card">
                 <div class="card-body">
                   <h3 class="card-title" data-i18n="map.coming_heading"></h3>
                   <ul id="coming-list" class="list-unstyled d-flex flex-column gap-2 mb-0"></ul>
@@ -1107,15 +949,18 @@
           </div>
         </section>
 
-        <!-- Every map and the zones in it: js/zones.js. -->
+        <!-- Every zone: js/zones.js. -->
         <section class="view" data-view="zones" data-path="/zones" id="zones-panel" data-no-track hidden>
           <h2 class="view-title" data-i18n="zones.heading"></h2>
           <p id="all-zones-count" class="view-description"></p>
           <div class="d-flex flex-wrap gap-2" data-write>
             <button id="all-zones-add" type="button" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><span data-i18n="zones.add_button"></span></button>
-            <button id="all-maps-new" type="button" class="btn btn-outline-primary"><i class="bi bi-map me-1" aria-hidden="true"></i><span data-i18n="maps.card_new"></span></button>
           </div>
-          <div id="all-zones" class="d-flex flex-column gap-3"></div>
+          <section class="card" id="all-zones-card" hidden>
+            <div class="card-body">
+              <ul id="all-zones" class="list-unstyled d-flex flex-column gap-3 mb-0"></ul>
+            </div>
+          </section>
         </section>
 
         <!-- Past alerts: js/alerts.js. -->
@@ -2446,8 +2291,6 @@
   <script src="/js/units.js"></script>
   <script src="/js/aircraft_icons.js"></script>
   <script src="/js/flyover_map.js"></script>
-  <script src="/js/maps.js"></script>
-  <script src="/js/shared_map.js"></script>
   <script src="/js/places.js"></script>
   <script src="/js/zones.js"></script>
   <script src="/js/follow.js"></script>

@@ -208,8 +208,6 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 	located := engine.live.People( scope )
 	viewing := engine.views.Of( scope )
 	if len( zones ) == 0 && len( located ) == 0 && len( viewing ) == 0 { return }
-	maps , err := models.MapsByID( store , 0 )
-	if err != nil { return }
 	users , err := models.ListUsers( store )
 	if err != nil { return }
 	active := map[ uint64 ]bool{}
@@ -237,11 +235,9 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 	told := false
 	for _ , zone := range zones {
 		if zone.Enabled == false || active[ zone.UserID ] == false { continue }
-		in := maps[ zone.MapID ]
-		own := zone
-		zone = zone.Under( in , now )
+		zone = zone.Loud( now )
 		// A zone that is on learns all the time, whenever it alerts.
-		alerting := zone.Enabled && own.AlertsWithin( in , now , time.Duration( zone.LeadMinutes ) * time.Minute )
+		alerting := zone.AlertsWithin( now , time.Duration( zone.LeadMinutes ) * time.Minute )
 		if alerting == false && zone.TrafficPlace() == "" { continue }
 		spot , has_spot := engine.live.For( scope , zone )
 		wanted , ok := WantedFor( zone , spot , has_spot )
@@ -268,10 +264,9 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 				engine.missed( zone , each )
 				continue
 			}
-			if own.AlertsAt( in , now.Add( pass.StartsIn ) ) == false { continue }
+			if zone.AlertsAt( now.Add( pass.StartsIn ) ) == false { continue }
 			if engine.due( zone , each , &pass , now ) == false { continue }
 			alert := newAlert( zone , each , &pass , now )
-			if in != nil { alert.MapID , alert.MapName = in.ID , in.Name }
 			alert.Recorded = true
 			if save_err := models.SaveFlyoverAlert( store , alert ); save_err != nil {
 				err = save_err

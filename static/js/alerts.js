@@ -37,7 +37,7 @@ const Alerts = {
         if ( alert.military ) name.appendChild( Dom.badge( I18n.get( "map.military" ) , "dark" ) );
         Dom.get( "alerts-table" ).querySelector( "tbody" ).appendChild( Dom.el( "tr" , { attrs: { "data-key": "alert-" + alert.id } , children: [
           Dom.el( "td" , { children: [ name , Dom.el( "div" , { class: "small text-body-secondary" , text: alert.description || alert.type } ) ] } ),
-          Dom.el( "td" , { class: "text-break alert-zone" , text: [ alert.zone_name , alert.map_name ].filter( Boolean ).join( " · " ) } ),
+          Dom.el( "td" , { class: "text-break alert-zone" , text: alert.zone_name } ),
           Dom.el( "td" , { children: [ Dom.when( alert.created_at ) ] } ),
           Dom.el( "td" , { text: alert.overhead ? I18n.get( "alerts.over" ) : Units.distance( alert.distance_m ) } ),
           Dom.el( "td" , { text: Units.height( alert.altitude_ft ) } ),

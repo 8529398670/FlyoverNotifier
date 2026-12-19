@@ -87,7 +87,6 @@ const FlyoverMap = {
       else this.setFull( false );
     } );
     document.addEventListener( "visibilitychange" , () => this.poll() );
-    Maps.init( me );
     Places.init();
     try {
       await Zones.init( me );
@@ -231,23 +230,18 @@ const FlyoverMap = {
 
   opened() {
     this.map.invalidateSize();
-    Maps.followAddress();
     if ( !this.fitted ) {
       this.start();
       this.fitted = true;
     }
-    Maps.paintAddress();
     this.askCredit();
     this.poll();
   },
 
-  // Where to open: the map an alert's link names, else where it was left, else
-  // the chosen map, else the zones.
+  // Where to open: where it was left, else the zones.
   start() {
-    const row = Maps.current();
     const place = this.savedPlace();
-    if ( row && ( Maps.linked || !place ) ) Maps.show( row );
-    else if ( place ) this.map.setView( [ place.lat , place.lon ] , place.zoom );
+    if ( place ) this.map.setView( [ place.lat , place.lon ] , place.zoom );
     else this.fit();
   },
 
@@ -262,8 +256,7 @@ const FlyoverMap = {
     if ( !this.fitted ) return;
     this.askCredit();
     const center = this.map.getCenter().wrap();
-    // Someone else's map is not where this person left theirs.
-    if ( SharedMap.address === "" ) window.localStorage.setItem( this.placeKey , JSON.stringify( { lat: center.lat , lon: center.lng , zoom: this.map.getZoom() } ) );
+    window.localStorage.setItem( this.placeKey , JSON.stringify( { lat: center.lat , lon: center.lng , zoom: this.map.getZoom() } ) );
     window.clearTimeout( this.settling );
     this.settling = window.setTimeout( () => this.poll() , Math.max( this.settleMs , this.askedAt + this.leastMs - Date.now() ) );
     this.looked = 0;
@@ -341,10 +334,7 @@ const FlyoverMap = {
     let wait = this.everyMs;
     try {
       const question = Object.assign( this.box() , { view: this.viewID } );
-      if ( Maps.current() ) question.map_id = Maps.chosen;
       const payload = await Api.request( "/api/aircraft" + Api.query( question ) );
-      // Which aircraft matter to the person's own zones says nothing here.
-      if ( SharedMap.map ) payload.aircraft.forEach( ( aircraft ) => Object.assign( aircraft , { passes: [] , crossings: [] , nearest: null } ) );
       this.looked = payload.looking ? this.looked + 1 : 0;
       if ( payload.looking && this.looked <= this.lookingMost ) wait = this.lookingMs;
       this.draw( payload );

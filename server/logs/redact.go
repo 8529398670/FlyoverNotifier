@@ -14,7 +14,7 @@ import (
 // of a map someone looked at. Opening one is logged; the rest is not. Matched
 // without regard to case, because the router routes /LOGIN/<credential> to the
 // same page as /login/<credential>.
-var secretPathPrefixes = []string{ "/login/" , "/join/" , "/view/" , "/maps/" , "/api/shared-maps/" , "/api/map-tiles/" }
+var secretPathPrefixes = []string{ "/login/" , "/join/" , "/view/" , "/maps/" , "/api/map-tiles/" }
 
 // Query parameters whose values are never written, whatever route they are on.
 var secretQueryKeys = map[string]bool{

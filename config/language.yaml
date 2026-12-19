@@ -42,7 +42,7 @@ nav:
   appearance: "Appearance"
   shortcuts: "Shortcuts"
   map: "Map"
-  zones: "Maps & zones"
+  zones: "Zones"
   alerts: "Past alerts"
   analysis: "Analysis"
   notifications: "Notifications"
@@ -141,13 +141,6 @@ fresh:
 # is nothing left to undo or redo; it is empty, so that toast is off. Empty
 # button keys drop the button and keep the toast.
 undo:
-  map_add: "map saved"
-  map_change: "map changed"
-  map_delete: "map deleted"
-  map_delete_zones: "map deleted, with its zones"
-  map_share: "map shared"
-  map_unshare: "map no longer shared"
-  map_import: "map imported"
   place_provider: "address search change"
   zone_add: "zone added"
   zone_change: "zone changed"
@@ -1003,8 +996,6 @@ instances:
 # The map (static/js/flyover_map.js, follow.js).
 map:
   heading: "Map"
-  # A menu button beside the map picker.
-  more_button: "More for this map"
   fit_button: "Show my zones"
   # A switch: lines for every aircraft, or only for those that will reach a
   # zone or come near the reader.
@@ -1135,94 +1126,14 @@ places:
   choose: "Go to:"
   none: "Nothing found. Check the spelling, or add the country."
 
-# Saved maps: the picker over the map and its form (static/js/maps.js).
-maps:
-  select_label: "Map"
-  # The picker with no map chosen.
-  none: "All my zones"
-  new_button: "Save as a map"
-  edit_button: "Edit"
-  delete_button: "Delete"
-  # Opens the box with the link. The second is for a map that is shared.
-  share_button: "Share"
-  shared_button: "Shared"
-  share_off: "Share this map to get a link to it. Anyone signed in on this server who has the link can see its name and zones, and copy them, even outside your group. Zones can show where you live."
-  share_on: "Anyone signed in on this server can open this link, and copy the map."
-  share_start: "Share this map"
-  share_stop: "Stop sharing"
-  new_title: "Save as a map"
-  edit_title: "Edit map"
-  name_label: "Name"
-  name_help: "It opens where the map is now, with its own zones and notifications."
-  view_label: "Open it where the map is now"
-  # {zones} is the names of the zones in sight.
-  adopt_label: "Put these zones in it: {zones}"
-  adopt_help: "They keep their own notification settings until you change them."
-  when_label: "When to alert"
-  when_any: "Any time"
-  when_times: "At set times"
-  when_started: "Only when I press Go"
-  # Under the choice, one for each of the three.
-  when_any_help: "Its zones are watched all the time, whether or not this page is open."
-  when_times_help: "For aircraft that reach a zone in these times. You can still press Go to watch at any other time."
-  when_started_help: "Off until you press Go over the map, then on for as long as you choose."
-  # One set time: days to tick, a start and an end.
-  window_label: "Time {number}"
-  window_remove: "Remove"
-  window_add: "Add a time"
-  window_next_day: "Ends the next day."
-  window_need_days: "Choose at least one day for each time."
-  # The line over the map that says whether it is being watched.
-  watch_label: "Watch for"
-  watch_go: "Go"
-  watch_stop: "Stop"
-  watch_minutes: "{count} min"
-  watch_hour: "1 hour"
-  watch_hours: "{count} hours"
-  # {time} is a time of day, with the day when that is not today.
-  watch_on: "Watching until {time}. The server does it, so you can close this page."
-  watch_times: "Watches {times}."
-  # One set time in that line. {days} is names of days, or the one after it.
-  watch_time: "{days} {from} to {to}"
-  watch_every_day: "every day"
-  watch_off: "Not watching."
-  watch_always: "Watching all the time."
-  # After either of those, when some of its zones say themselves when to alert.
-  watch_own: "Zones with times of their own keep to those."
-  watch_no_zones: "Nothing to watch: this map has no switched-on zones."
-  save_button: "Save map"
-  zones_heading: "Zones in {map}"
-  # On the Maps & zones screen: each map's card, and the button over them.
-  open_button: "Open"
-  card_new: "New map"
-  card_empty: "No zones in this map yet."
-  # Under that heading.
-  summary_silent: "Alerts are only kept under Past alerts."
-  # {ways} is names from ways below.
-  summary_on: "Alerts go to {ways}."
-  summary_quiet: "Quiet {from} to {to}."
-
-# A map someone else shared, opened from its link (static/js/shared_map.js).
-shared_map:
-  badge: "Shared map"
-  import_button: "Import"
-  close_button: "Close"
-  zones_heading: "Zones in this map"
-  about: "You see the map as its owner has it now. Import it to get a copy of your own that alerts you."
-  empty: "No zones in this map."
-  # Beside a zone that goes around its owner.
-  follow: "goes around whoever has the map"
-
-# Zones: the Maps & zones screen, a chosen map's list and the form (static/js/zones.js).
+# Zones: the Zones screen and the form beside the map (static/js/zones.js,
+# alert_times.js).
 zones:
-  heading: "Maps & zones"
-  # Over the list beside the map, with no map chosen.
-  list_heading: "Zones"
-  empty: "No zones here yet. Add a place to watch."
-  # Under the Maps & zones screen's heading. {on} is how many zones are
-  # switched on.
-  count: "Maps: {maps}. Zones: {count}, {on} switched on."
-  see_all: "See all your maps and zones"
+  heading: "Zones"
+  empty: "No zones yet. Add a place to watch."
+  # Under the Zones screen's heading. {on} is how many are switched on.
+  count: "Zones: {count}, {on} switched on."
+  see_all: "See all your zones"
   show_button: "Show on map"
   add_button: "Add a zone"
   new_title: "New zone"
@@ -1281,22 +1192,32 @@ zones:
   turn_on: "Turn on"
   turn_off: "Turn off"
   badge_off: "Off"
-  badge_map_off: "Off until you press Go"
+  badge_not_started: "Off until you press Go"
   # {time} is a time of day, with the day when that is not today.
   badge_watched: "Alerting until {time}"
-  # {length} is a length such as 1 hour, from maps above.
+  # {length} is one of the watch_ lengths after it.
   watch_go: "Go for {length}"
   watch_stop: "Stop"
-  # When one zone alerts. {map} is the name of the map it is in.
-  when_map: "Same as {map}"
+  watch_minutes: "{count} min"
+  watch_hour: "1 hour"
+  watch_hours: "{count} hours"
+  when_label: "When to alert"
   when_any: "Any time (24/7)"
   when_times: "At set times"
   when_started: "Only for a while"
-  when_map_help: "When its map does. Change that in the map's own form."
   when_any_help: "Watched all the time, whether or not this page is open."
   when_times_help: "For aircraft that reach it in these times. You can still press Go on the zone at any other time."
   when_started_help: "Starts when you save and stops by itself, up to 24 hours later. Press Go on the zone to start it again."
   when_running_help: "Alerting until {time}. Change the length to start again from now."
+  # One set time: days to tick, a start and an end.
+  window_label: "Time {number}"
+  window_remove: "Remove"
+  window_add: "Add a time"
+  window_next_day: "Ends the next day."
+  window_need_days: "Choose at least one day for each time."
+  # A set time under a zone's name. {days} is names of days, or the one after it.
+  watch_time: "{days} {from} to {to}"
+  watch_every_day: "every day"
   # In front of a number and its unit.
   watch_label: "For the next"
   watch_unit: "Minutes or hours"
@@ -1308,12 +1229,8 @@ zones:
   summary_overhead: "Overhead"
   summary_military: "Military"
   summary: "{mode}, {count} min warning"
-  map_label: "Map"
-  map_none: "Not in a map"
-  # {map} is its name.
-  map_alerts_label: "Use the notifications of {map}"
 
-# The ways an alert can be sent, in a zone's form and a map's
+# The ways an alert can be sent, in a zone's form
 # (static/js/ways.js), and as names wherever one is mentioned.
 ways:
   heading: "Notify me with"
@@ -1349,7 +1266,7 @@ ways:
 alerts:
   heading: "Past alerts"
   description: "What you were warned about, as it was predicted then."
-  search_label: "Search by aircraft, type, zone or map"
+  search_label: "Search by aircraft, type or zone"
   empty: "No alerts yet."
   table_aircraft: "Aircraft"
   table_zone: "Zone"
@@ -1417,7 +1334,7 @@ replay:
 # What usually flies near a zone (static/js/analysis.js).
 analysis:
   heading: "Analysis"
-  description: "What usually flies near each of your zones, and when. It learns while a zone is on, even when its map is not alerting, and gets better with time."
+  description: "What usually flies near each of your zones, and when. It learns while a zone is on, even at times it is not alerting, and gets better with time."
   no_zones: "Add a zone that stays in one place, and this starts learning what flies near it."
   zone_label: "Zone"
   near_label: "How close"
@@ -1527,8 +1444,8 @@ notifications:
   pushover_token_help: "From pushover.net/apps/build. It is used in place of this server's. Leave empty to keep a saved one."
   pushover_token_remove: "Stop using my own token"
   pushover_unchecked: "Saved, but Pushover could not be reached to check it. Send a test to be sure."
-  # For zones and maps made before this was set up. Both are counts.
-  offer: "Not used yet by {zones} of your zones and {maps} of your maps."
+  # For zones made before this was set up.
+  offer: "Not used yet by {zones} of your zones."
   offer_button: "Use for all of them"
   units_heading: "Units"
   units_us: "Miles and feet"

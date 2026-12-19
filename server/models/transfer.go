@@ -527,7 +527,7 @@ func ( state *transferImport ) readManifest( archive *tar.Reader ) ( manifest *T
 		listed[ part.Name ] = true
 	}
 	for _ , part := range found.Parts {
-		if registeredPart( part.Name ) == nil {
+		if registeredPart( part.Name ) == nil && retiredParts[ part.Name ] == false {
 			err = &Refusal{ Status: 409 , Code: "unknown_part" , Message: fmt.Sprintf( "the bundle has records of %s, which this version of the app does not know: update the app first" , part.Name ) }
 			return
 		}
@@ -535,6 +535,10 @@ func ( state *transferImport ) readManifest( archive *tar.Reader ) ( manifest *T
 	manifest = found
 	return
 }
+
+// retiredParts are what older versions exported and this one no longer keeps.
+// A bundle that has them is read, and they are passed over.
+var retiredParts = map[ string ]bool{ "maps": true }
 
 // registeredPart is the part of that name, or nil.
 func registeredPart( name string ) ( found *UserData ) {
@@ -616,7 +620,7 @@ func ImportUserData( store *db.Store , user_id uint64 , actor_id uint64 , body i
 			}
 			part := registeredPart( name )
 			in := &PartReader{ name: name , source: bufio.NewReaderSize( archive , 64 << 10 ) , fail: state.fail }
-			if transferReason( *part ) == "" {
+			if part != nil && transferReason( *part ) == "" {
 				result , part_err := part.Import( tx , user , in , ids , copy_options )
 				if in.err != nil {
 					tx_err = in.err

@@ -103,9 +103,7 @@ const Nav = {
   // The screen (and card, if the path names one) a path opens, when this user
   // has that screen and the card is showing. null for anything else.
   find( path ) {
-    // A saved map's own address is the Map screen, which reads it (maps.js).
-    const screen = path.startsWith( "/maps/" ) ? this.pathOf( "map" ) : path;
-    const node = Dom.all( "[data-path]" ).find( ( each ) => each.getAttribute( "data-path" ) === screen );
+    const node = Dom.all( "[data-path]" ).find( ( each ) => each.getAttribute( "data-path" ) === path );
     const view = node && node.closest( ".view" );
     if ( !view || !this.available( view.getAttribute( "data-view" ) ) ) return null;
     if ( node !== view && node.hidden ) return null;

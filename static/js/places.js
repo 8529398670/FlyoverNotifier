@@ -45,7 +45,6 @@ const Places = {
     if ( this.provider !== payload.place_provider ) {
       this.close();
       this.past = [];
-      this.last = null;
     }
     this.provider = payload.place_provider;
     this.suggests = payload.place_suggest;
@@ -244,22 +243,12 @@ const Places = {
 
   go( place , query ) {
     this.close();
-    // Google's own names may not go on another map, where a saved map's name
-    // can end up, so a map is named after what was typed.
-    this.last = { center: place.center , name: this.provider === "google" ? query : place.name };
+    // Google's own names may not go on another map, where a zone's name can end
+    // up, so a zone is named after what was typed.
+    const name = this.provider === "google" ? query : place.name;
     Dom.get( "places-query" ).value = place.label.slice( 0 , 200 );
-    // A new zone goes in the chosen map, so one that is about somewhere else
-    // is let go. Not under a form that is open: that is for the map it is on.
-    const row = Maps.current();
-    if ( row && Maps.editing === null && !Zones.draft && !Maps.covers( row , place.center ) ) Maps.choose( "" );
-    Zones.placed( place.center , this.last.name );
+    Zones.placed( place.center , name );
     const view = place.view;
     FlyoverMap.map.fitBounds( [ [ view.south , view.west ] , [ view.north , view.east ] ] , { maxZoom: 14 } );
-  },
-
-  // The last place gone to, while the map still shows it.
-  nameInSight() {
-    if ( !this.last || !FlyoverMap.map.getBounds().contains( FlyoverMap.at( this.last.center ) ) ) return "";
-    return this.last.name.slice( 0 , 80 );
   },
 };

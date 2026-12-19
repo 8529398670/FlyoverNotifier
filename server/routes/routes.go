@@ -206,8 +206,8 @@ func ( handlers *Handlers ) Register( app *fiber.App ) {
 	app.Get( "/i/:scope" , handlers.ShowInstanceSignIn )
 	app.Get( "/view/*" , handlers.ShowViewPage )
 	app.Get( "/join/*" , handlers.ShowJoinPage )
-	// A saved map's own address (shared_maps.go).
-	app.Get( "/maps/*" , handlers.ShowMapPage )
+	// Where a saved map was, when there were any: bookmarks still name them.
+	app.Get( "/maps/*" , func( c fiber.Ctx ) error { return c.Redirect().To( "/map" ) } )
 	// The readable API and MCP references, for an app with no app.repo to
 	// link to (api_docs_md.go).
 	app.Get( "/docs/*" , handlers.ShowDocsPage )

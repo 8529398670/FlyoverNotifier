@@ -14,7 +14,7 @@ import (
 
 // Sound is one that Pushover can play.
 type Sound struct {
-	ID     string `json:"id" jsonschema_description:"What a zone's or a map's sound is set to."`
+	ID     string `json:"id" jsonschema_description:"What a zone's sound is set to."`
 	Name   string `json:"name"`
 	Custom bool   `json:"custom" jsonschema_description:"Uploaded at pushover.net, by whoever the app token belongs to."`
 }

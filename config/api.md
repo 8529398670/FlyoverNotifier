@@ -4529,19 +4529,11 @@ Text, as `text/plain`.
 | GET | [`/api/aircraft/{hex}/flight`](#get-apiaircrafthexflight) | Where an aircraft is flying from and to, and where it has been | browser session or API key, anyone signed in |
 | GET | [`/api/alerts`](#get-apialerts) | Your past alerts | browser session or API key, anyone signed in |
 | GET | [`/api/alerts/{id}/replay`](#get-apialertsidreplay) | The flight behind a past alert | browser session or API key, anyone signed in |
-| POST | [`/api/chosen-map`](#post-apichosen-map) | Choose the map your devices show | browser session or API key, anyone signed in |
 | POST | [`/api/elevation`](#post-apielevation) | Look up the ground's height | browser session or API key, anyone signed in |
 | POST | [`/api/location`](#post-apilocation) | Say where you are | browser session or API key, anyone signed in |
 | POST | [`/api/location/forget`](#post-apilocationforget) | Stop following you | browser session or API key, anyone signed in |
 | GET | [`/api/map-tiles/google/attribution`](#get-apimap-tilesgoogleattribution) | Whose data Google's map shows | browser session only, anyone signed in |
 | GET | [`/api/map-tiles/google/{zoom}/{x}/{y}`](#get-apimap-tilesgooglezoomxy) | A piece of Google's map | browser session only, anyone signed in |
-| GET | [`/api/maps`](#get-apimaps) | List your saved maps | browser session or API key, anyone signed in |
-| POST | [`/api/maps`](#post-apimaps) | Save a map | browser session or API key, anyone signed in |
-| POST | [`/api/maps/{map_id}`](#post-apimapsmap_id) | Change a saved map | browser session or API key, anyone signed in |
-| POST | [`/api/maps/{map_id}/delete`](#post-apimapsmap_iddelete) | Delete a saved map | browser session or API key, anyone signed in |
-| POST | [`/api/maps/{map_id}/restore`](#post-apimapsmap_idrestore) | Put a deleted map back | browser session or API key, anyone signed in |
-| POST | [`/api/maps/{map_id}/share`](#post-apimapsmap_idshare) | Share a saved map, or stop | browser session or API key, anyone signed in |
-| POST | [`/api/maps/{map_id}/watch`](#post-apimapsmap_idwatch) | Watch a saved map for a while | browser session or API key, anyone signed in |
 | GET | [`/api/places/history`](#get-apiplaceshistory) | Your past searches | browser session or API key, anyone signed in |
 | POST | [`/api/places/history/clear`](#post-apiplaceshistoryclear) | Forget your past searches | browser session or API key, anyone signed in |
 | POST | [`/api/places/provider`](#post-apiplacesprovider) | Choose who finds places for you | browser session or API key, anyone signed in |
@@ -4550,8 +4542,6 @@ Text, as `text/plain`.
 | POST | [`/api/places/resolve`](#post-apiplacesresolve) | Pick a suggested place | browser session or API key, anyone signed in |
 | POST | [`/api/places/search`](#post-apiplacessearch) | Find a place by name | browser session or API key, anyone signed in |
 | POST | [`/api/places/suggest`](#post-apiplacessuggest) | Suggest places while someone types | browser session or API key, anyone signed in |
-| GET | [`/api/shared-maps/{address}`](#get-apishared-mapsaddress) | Open a map someone shared | browser session or API key, anyone signed in |
-| POST | [`/api/shared-maps/{address}/import`](#post-apishared-mapsaddressimport) | Copy a shared map to your own | browser session or API key, anyone signed in |
 | GET | [`/api/zones`](#get-apizones) | List your zones | browser session or API key, anyone signed in |
 | POST | [`/api/zones`](#post-apizones) | Create a zone | browser session or API key, anyone signed in |
 | POST | [`/api/zones/{zone_id}`](#post-apizoneszone_id) | Change a zone | browser session or API key, anyone signed in |
@@ -4630,7 +4620,6 @@ With south, west, north and east: every aircraft in that box, wherever it is, an
 | `north` | query | number or null | no | -90 to 90 |  |
 | `east` | query | number or null | no | -180 to 180 |  |
 | `view` | query | string | no | at most 32 characters | Any word, to tell apart several boxes you are watching at once: up to 3. |
-| `map_id` | query | string | no | at most 64 characters | Use only the zones of this saved map, from GET /api/maps. |
 
 **Reply 200**: Success
 
@@ -4692,8 +4681,8 @@ Every aircraft you were alerted about, as it was predicted at that moment, newes
 |---|---|---|---|---|---|
 | `limit` | query | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
 | `offset` | query | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
-| `q` | query | string | no |  | Keep alerts whose aircraft, type, zone or map contains this, in any case. |
-| `sort` | query | string | no | one of `created_at`, `name`, `zone_name`, `map_name`, `altitude_ft`, `distance_m` | Field to sort the whole list by. Newest first without it. |
+| `q` | query | string | no |  | Keep alerts whose aircraft, type or zone contains this, in any case. |
+| `sort` | query | string | no | one of `created_at`, `name`, `zone_name`, `altitude_ft`, `distance_m` | Field to sort the whole list by. Newest first without it. |
 | `dir` | query | string | no | one of `asc`, `desc` | Default asc. |
 
 **Reply 200**: Success
@@ -4735,31 +4724,6 @@ Where the aircraft was predicted to go when you were alerted, where it really we
 | `nearest` | [`ReplayNearest`](#replaynearest) or null | yes |  | Where it really came nearest to the zone. Null when not known, or not reached in what was recorded. |
 | `predicted` | array of [`ReplayFix`](#replayfix) | yes |  | Where it was expected to go when the alert was sent. |
 | `zone` | [`ReplayZone`](#replayzone) or null | yes |  | The zone as it was then, or for an alert that was not recorded as it is now. Null for a zone that follows you, whose place is never kept, and for one that is gone. |
-
-### POST /api/chosen-map
-
-Choose the map your devices show
-
-Every device signed in to your account shows this saved map, with only its zones. Empty shows every zone. It changes nothing about which zones alert.
-
-|  |  |
-|---|---|
-| Who may call | browser session or API key, anyone signed in |
-| MCP tool | [`maps_choose`](mcp.md#maps_choose) |
-| Errors | 400, 401, 403, 404, 429, 503 |
-
-**Request body**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-| `map_id` | string | yes | at most 64 characters | The map's id, from GET /api/maps (maps_list over MCP), or empty for none. |
-
-**Reply 200**: Success
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `ok` | boolean | yes |  |  |
 
 ### POST /api/elevation
 
@@ -4889,241 +4853,6 @@ For someone who searches with Google. Fetched from Google with the key in use an
 **Reply 200**: The picture
 
 Text, as `image/png`.
-
-### GET /api/maps
-
-List your saved maps
-
-Your saved maps, by name. Which zones are in each is in GET /api/zones. Nobody else can see one that is not shared.
-
-|  |  |
-|---|---|
-| Who may call | browser session or API key, anyone signed in |
-| MCP tool | [`maps_list`](mcp.md#maps_list) |
-| Errors | 400, 401, 429, 503 |
-
-**Parameters**
-
-| Name | In | Type | Required | Limits | Description |
-|---|---|---|---|---|---|
-| `limit` | query | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
-| `offset` | query | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
-
-**Reply 200**: Success
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `chosen_map_id` | string | yes |  | The map your devices show, empty for none: then every zone shows. |
-| `maps` | array of [`SavedMap`](#savedmap) | yes |  |  |
-| `max` | integer | yes |  | The most maps one person may have. |
-| `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
-| `total` | integer | yes |  |  |
-
-### POST /api/maps
-
-Save a map
-
-A named view with its own zones and notifications. Add zones to it with map_id in POST /api/zones.
-
-|  |  |
-|---|---|
-| Who may call | browser session or API key, anyone signed in |
-| MCP tool | [`maps_create`](mcp.md#maps_create) |
-| Errors | 400, 401, 403, 404, 409, 429, 503 |
-
-**Request body**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `alerts` | boolean | yes |  | False pauses the alerts of every zone in the map, except while a watch from POST /api/maps/{map_id}/watch is running. |
-| `center` | object | yes |  | The middle of what it shows when opened. |
-| `center.lat` | number | yes |  |  |
-| `center.lon` | number | yes |  |  |
-| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-| `ipb` | boolean | yes |  | Send through iPB. |
-| `name` | string | yes | 1 to 80 characters |  |
-| `push` | boolean | yes |  | Send to your own devices. This, pushover, ipb, urgency, sound and the quiet hours are for the zones with use_map_alerts. |
-| `pushover` | boolean or null | no |  | Send through Pushover. Left out of a change, it stays as it was. |
-| `quiet_from` | string | no |  | HH:MM. Alerts from here to quiet_to are kept in the history and not sent. |
-| `quiet_to` | string | no |  | HH:MM, which may be the next morning. |
-| `sound` | string or null | no | at most 64 characters | What Pushover plays: an id from GET /api/notifications/pushover/sounds (notifications_pushover_sounds over MCP), or empty for your usual one. A quiet alert plays nothing. Left out of a change, it stays as it was. |
-| `time_zone` | string | no |  | The time zone of the quiet hours and windows, such as America/New_York. |
-| `urgency` | string or null | no | one of `quiet`, `normal`, `high`, `emergency` | How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was. |
-| `windows` | array of object | no |  | Alert only for aircraft that reach a zone in one of these times, at most 10. Empty is any time. |
-| `windows[].days` | array of integer | yes |  | The days it starts on: 0 is Sunday, 6 Saturday. |
-| `windows[].from` | string | yes |  | HH:MM. |
-| `windows[].to` | string | yes |  | HH:MM. When it is not after from, it is the next day's. |
-| `zone_ids` | array of string | no |  | Zones of yours to put in the map. They keep their own notification settings. |
-| `zoom` | number | yes | 3 to 18 | How far in it opens: 3 is a continent, 18 a street. |
-
-**Reply 201**: Success
-
-[`SavedMap`](#savedmap).
-
-### POST /api/maps/{map_id}
-
-Change a saved map
-
-Replaces its name, view and notifications, so send them all. Left out, pushover, urgency and sound stay as they were. Its zones stay.
-
-|  |  |
-|---|---|
-| Who may call | browser session or API key, anyone signed in |
-| MCP tool | [`maps_update`](mcp.md#maps_update) |
-| Errors | 400, 401, 403, 404, 429, 503 |
-
-**Parameters**
-
-| Name | In | Type | Required | Limits | Description |
-|---|---|---|---|---|---|
-| `map_id` | path | string | yes |  | The map's id, from GET /api/maps (maps_list over MCP). |
-
-**Request body**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `alerts` | boolean | yes |  | False pauses the alerts of every zone in the map, except while a watch from POST /api/maps/{map_id}/watch is running. |
-| `center` | object | yes |  | The middle of what it shows when opened. |
-| `center.lat` | number | yes |  |  |
-| `center.lon` | number | yes |  |  |
-| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-| `ipb` | boolean | yes |  | Send through iPB. |
-| `name` | string | yes | 1 to 80 characters |  |
-| `push` | boolean | yes |  | Send to your own devices. This, pushover, ipb, urgency, sound and the quiet hours are for the zones with use_map_alerts. |
-| `pushover` | boolean or null | no |  | Send through Pushover. Left out of a change, it stays as it was. |
-| `quiet_from` | string | no |  | HH:MM. Alerts from here to quiet_to are kept in the history and not sent. |
-| `quiet_to` | string | no |  | HH:MM, which may be the next morning. |
-| `sound` | string or null | no | at most 64 characters | What Pushover plays: an id from GET /api/notifications/pushover/sounds (notifications_pushover_sounds over MCP), or empty for your usual one. A quiet alert plays nothing. Left out of a change, it stays as it was. |
-| `time_zone` | string | no |  | The time zone of the quiet hours and windows, such as America/New_York. |
-| `urgency` | string or null | no | one of `quiet`, `normal`, `high`, `emergency` | How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was. |
-| `windows` | array of object | no |  | Alert only for aircraft that reach a zone in one of these times, at most 10. Empty is any time. |
-| `windows[].days` | array of integer | yes |  | The days it starts on: 0 is Sunday, 6 Saturday. |
-| `windows[].from` | string | yes |  | HH:MM. |
-| `windows[].to` | string | yes |  | HH:MM. When it is not after from, it is the next day's. |
-| `zoom` | number | yes | 3 to 18 | How far in it opens: 3 is a continent, 18 a street. |
-
-**Reply 200**: Success
-
-[`SavedMap`](#savedmap).
-
-### POST /api/maps/{map_id}/delete
-
-Delete a saved map
-
-Its zones are deleted with it, unless keep_zones is true. It can be put back for 10 minutes, with the zones that were deleted.
-
-|  |  |
-|---|---|
-| Who may call | browser session or API key, anyone signed in |
-| MCP tool | [`maps_delete`](mcp.md#maps_delete) |
-| Errors | 400, 401, 403, 404, 429, 503 |
-
-**Parameters**
-
-| Name | In | Type | Required | Limits | Description |
-|---|---|---|---|---|---|
-| `map_id` | path | string | yes |  | The map's id, from GET /api/maps (maps_list over MCP). |
-
-**Request body**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-| `keep_zones` | boolean | no |  | Leave its zones, in no map, instead of deleting them too. |
-
-**Reply 200**: Success
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `ok` | boolean | yes |  |  |
-
-### POST /api/maps/{map_id}/restore
-
-Put a deleted map back
-
-Undoes a delete from the last 10 minutes, with the zones that were deleted along with it.
-
-|  |  |
-|---|---|
-| Who may call | browser session or API key, anyone signed in |
-| MCP tool | [`maps_restore`](mcp.md#maps_restore) |
-| Errors | 400, 401, 403, 404, 409, 429, 503 |
-
-**Parameters**
-
-| Name | In | Type | Required | Limits | Description |
-|---|---|---|---|---|---|
-| `map_id` | path | string | yes |  | The map's id, from GET /api/maps (maps_list over MCP). |
-
-**Request body**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-
-**Reply 200**: Success
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `ok` | boolean | yes |  |  |
-
-### POST /api/maps/{map_id}/share
-
-Share a saved map, or stop
-
-Shared, anyone signed in on this server who has its address can see its name, view and zones, in any instance, and copy them. That can show where you live. Not shared, nobody else can open it; copies already made stay with whoever made them.
-
-|  |  |
-|---|---|
-| Who may call | browser session or API key, anyone signed in |
-| MCP tool | [`maps_share`](mcp.md#maps_share) |
-| Errors | 400, 401, 403, 404, 429, 503 |
-
-**Parameters**
-
-| Name | In | Type | Required | Limits | Description |
-|---|---|---|---|---|---|
-| `map_id` | path | string | yes |  | The map's id, from GET /api/maps (maps_list over MCP). |
-
-**Request body**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-| `shared` | boolean | yes |  |  |
-
-**Reply 200**: Success
-
-[`SavedMap`](#savedmap).
-
-### POST /api/maps/{map_id}/watch
-
-Watch a saved map for a while
-
-For that long, its switched-on zones alert about every aircraft that reaches them, even outside the map's windows, in quiet hours, or with its alerts off. Then it goes back to its settings by itself. The server does the watching: no page needs to stay open, except for zones that follow you. Starting again replaces the time that was left.
-
-|  |  |
-|---|---|
-| Who may call | browser session or API key, anyone signed in |
-| MCP tool | [`maps_watch`](mcp.md#maps_watch) |
-| Errors | 400, 401, 403, 404, 429, 503 |
-
-**Parameters**
-
-| Name | In | Type | Required | Limits | Description |
-|---|---|---|---|---|---|
-| `map_id` | path | string | yes |  | The map's id, from GET /api/maps (maps_list over MCP). |
-
-**Request body**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-| `minutes` | integer | yes | 0 to 1440 | How long to watch from now, up to a day. 0 stops. |
-
-**Reply 200**: Success
-
-[`SavedMap`](#savedmap).
 
 ### GET /api/places/history
 
@@ -5270,7 +4999,7 @@ Answers where a suggestion is, and remembers it with your past searches. query i
 
 Find a place by name
 
-Where a country, city or address is, for a map's center or a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before: then its answer from that time is given.
+Where a country, city or address is, for a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before: then its answer from that time is given.
 
 |  |  |
 |---|---|
@@ -5317,63 +5046,6 @@ Like a search, for a query that is not finished. Empty when the service you chos
 |---|---|---|---|---|
 | `places` | array of [`PlaceSuggestion`](#placesuggestion) | yes |  | Up to 5, best match first. |
 
-### GET /api/shared-maps/{address}
-
-Open a map someone shared
-
-A shared map and its zones as they are now, from any instance on this server. Not whose it is, or how it alerts. Not for someone looking through a view link.
-
-|  |  |
-|---|---|
-| Who may call | browser session or API key, anyone signed in |
-| MCP tool | [`shared_maps_get`](mcp.md#shared_maps_get) |
-| Errors | 400, 401, 404, 429, 503 |
-
-**Parameters**
-
-| Name | In | Type | Required | Limits | Description |
-|---|---|---|---|---|---|
-| `address` | path | string | yes | at most 100 characters | The part of the map's link after /maps/, which is also its address in GET /api/maps. |
-
-**Reply 200**: Success
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `center` | object | yes |  |  |
-| `center.lat` | number | yes |  |  |
-| `center.lon` | number | yes |  |  |
-| `name` | string | yes |  |  |
-| `zones` | array of [`SharedZone`](#sharedzone) | yes |  |  |
-| `zoom` | number | yes |  |  |
-
-### POST /api/shared-maps/{address}/import
-
-Copy a shared map to your own
-
-Makes a saved map of yours with the same view and zones. It alerts you from then on, on your own devices and through Pushover and iPB if you use them. Later changes to either one do not reach the other.
-
-|  |  |
-|---|---|
-| Who may call | browser session or API key, anyone signed in |
-| MCP tool | [`shared_maps_import`](mcp.md#shared_maps_import) |
-| Errors | 400, 401, 403, 404, 409, 429, 503 |
-
-**Parameters**
-
-| Name | In | Type | Required | Limits | Description |
-|---|---|---|---|---|---|
-| `address` | path | string | yes | at most 100 characters | The part of the map's link after /maps/, which is also its address in GET /api/maps. |
-
-**Request body**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-
-**Reply 201**: Success
-
-[`SavedMap`](#savedmap).
-
 ### GET /api/zones
 
 List your zones
@@ -5417,13 +5089,13 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 |---|---|
 | Who may call | browser session or API key, anyone signed in |
 | MCP tool | [`zones_create`](mcp.md#zones_create) |
-| Errors | 400, 401, 403, 404, 409, 429, 503 |
+| Errors | 400, 401, 403, 409, 429, 503 |
 
 **Request body**
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `alert_when` | string or null | no | one of ``, `any`, `times`, `started` | When it alerts. Empty: when its map does, or any time in no map. any: any time, whatever its map says. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. Left out of a change, this, windows and watch_minutes stay as they were. Changing it ends a running watch. |
+| `alert_when` | string or null | no | one of `any`, `times`, `started` | When it alerts. any: any time, which a new one that leaves it out does. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. Left out of a change, this, windows and watch_minutes stay as they were. Changing it ends a running watch. |
 | `center` | object or null | no |  | The middle of a circle. |
 | `center.lat` | number | yes |  |  |
 | `center.lon` | number | yes |  |  |
@@ -5434,7 +5106,6 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 | `enabled` | boolean | yes |  |  |
 | `ipb` | boolean | yes |  | Send through iPB. |
 | `lead_minutes` | integer | yes | 1 to 10 | How many minutes' warning to aim for. |
-| `map_id` | string or null | no |  | The saved map the zone is in, from GET /api/maps, or empty for none. Left out of a change, the zone stays where it is, and so does use_map_alerts. |
 | `max_altitude_ft` | number | no | 0 to 100000 | Leave out aircraft passing higher than this, in feet above sea level. 0 is no limit. |
 | `mode` | string | yes | one of `hearing`, `overhead`, `military` | hearing: probably loud enough to hear from the zone. overhead: the path crosses the zone. military: like hearing, for military aircraft only. |
 | `name` | string | yes | 1 to 80 characters |  |
@@ -5451,7 +5122,6 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 | `sound` | string or null | no | at most 64 characters | What Pushover plays: an id from GET /api/notifications/pushover/sounds (notifications_pushover_sounds over MCP), or empty for your usual one. A quiet alert plays nothing. Left out of a change, it stays as it was. |
 | `time_zone` | string | no |  | The time zone of the quiet hours and windows, such as America/New_York. |
 | `urgency` | string or null | no | one of `quiet`, `normal`, `high`, `emergency` | How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was. |
-| `use_map_alerts` | boolean | no |  | Use the map's push, pushover, ipb, urgency, sound and quiet hours in place of the zone's own. |
 | `watch_minutes` | integer | no | 0 to 1440 | How long the page's Go button watches the zone for. 60 when left out. It starts nothing itself. |
 | `windows` | array of object | no |  | The times for times, 1 to 10. They need time_zone. |
 | `windows[].days` | array of integer | yes |  | The days it starts on: 0 is Sunday, 6 Saturday. |
@@ -5466,7 +5136,7 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 
 Change a zone
 
-Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, map_id, alert_when and device_id stay as they were.
+Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, alert_when and device_id stay as they were.
 
 |  |  |
 |---|---|
@@ -5484,7 +5154,7 @@ Replaces every setting of the zone, so send them all. Left out, pushover, urgenc
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `alert_when` | string or null | no | one of ``, `any`, `times`, `started` | When it alerts. Empty: when its map does, or any time in no map. any: any time, whatever its map says. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. Left out of a change, this, windows and watch_minutes stay as they were. Changing it ends a running watch. |
+| `alert_when` | string or null | no | one of `any`, `times`, `started` | When it alerts. any: any time, which a new one that leaves it out does. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. Left out of a change, this, windows and watch_minutes stay as they were. Changing it ends a running watch. |
 | `center` | object or null | no |  | The middle of a circle. |
 | `center.lat` | number | yes |  |  |
 | `center.lon` | number | yes |  |  |
@@ -5495,7 +5165,6 @@ Replaces every setting of the zone, so send them all. Left out, pushover, urgenc
 | `enabled` | boolean | yes |  |  |
 | `ipb` | boolean | yes |  | Send through iPB. |
 | `lead_minutes` | integer | yes | 1 to 10 | How many minutes' warning to aim for. |
-| `map_id` | string or null | no |  | The saved map the zone is in, from GET /api/maps, or empty for none. Left out of a change, the zone stays where it is, and so does use_map_alerts. |
 | `max_altitude_ft` | number | no | 0 to 100000 | Leave out aircraft passing higher than this, in feet above sea level. 0 is no limit. |
 | `mode` | string | yes | one of `hearing`, `overhead`, `military` | hearing: probably loud enough to hear from the zone. overhead: the path crosses the zone. military: like hearing, for military aircraft only. |
 | `name` | string | yes | 1 to 80 characters |  |
@@ -5512,7 +5181,6 @@ Replaces every setting of the zone, so send them all. Left out, pushover, urgenc
 | `sound` | string or null | no | at most 64 characters | What Pushover plays: an id from GET /api/notifications/pushover/sounds (notifications_pushover_sounds over MCP), or empty for your usual one. A quiet alert plays nothing. Left out of a change, it stays as it was. |
 | `time_zone` | string | no |  | The time zone of the quiet hours and windows, such as America/New_York. |
 | `urgency` | string or null | no | one of `quiet`, `normal`, `high`, `emergency` | How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was. |
-| `use_map_alerts` | boolean | no |  | Use the map's push, pushover, ipb, urgency, sound and quiet hours in place of the zone's own. |
 | `watch_minutes` | integer | no | 0 to 1440 | How long the page's Go button watches the zone for. 60 when left out. It starts nothing itself. |
 | `windows` | array of object | no |  | The times for times, 1 to 10. They need time_zone. |
 | `windows[].days` | array of integer | yes |  | The days it starts on: 0 is Sunday, 6 Saturday. |
@@ -5612,7 +5280,7 @@ Undoes a delete from the last 10 minutes.
 
 Watch a zone for a while
 
-For that long, the zone alerts about every aircraft that reaches it, whatever its alert_when and its map say, and in quiet hours. Then it goes back to its settings by itself. A zone that is switched off stays off. The server does the watching: no page needs to stay open, except for a zone that follows you. Starting again replaces the time that was left.
+For that long, the zone alerts about every aircraft that reaches it, whatever its alert_when says, and in quiet hours. Then it goes back to its settings by itself. A zone that is switched off stays off. The server does the watching: no page needs to stay open, except for a zone that follows you. Starting again replaces the time that was left.
 
 |  |  |
 |---|---|
@@ -6200,7 +5868,7 @@ Where Pushover sends your alerts. What you send is checked with Pushover first, 
 
 List the sounds Pushover can play
 
-For the sound of a zone or a saved map: the ones uploaded at pushover.net for the app token your alerts are sent with, then Pushover's own.
+For the sound of a zone: the ones uploaded at pushover.net for the app token your alerts are sent with, then Pushover's own.
 
 |  |  |
 |---|---|
@@ -6270,7 +5938,7 @@ The units your alerts and the web page are written in.
 
 Switch a way to send on or off for all your zones
 
-For every zone and saved map you have, or only those named. Says which ones it changed, so that sending those back with the opposite undoes it.
+For every zone you have, or only those named. Says which ones it changed, so that sending those back with the opposite undoes it.
 
 |  |  |
 |---|---|
@@ -6284,15 +5952,13 @@ For every zone and saved map you have, or only those named. Says which ones it c
 |---|---|---|---|---|
 | `channel` | string | yes | one of `push`, `pushover`, `ipb` |  |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-| `map_ids` | array of string | no |  | Only these maps. |
 | `on` | boolean | yes |  |  |
-| `zone_ids` | array of string | no |  | Only these zones. With map_ids left out too, all your zones and maps. |
+| `zone_ids` | array of string | no |  | Only these zones. Left out, all your zones. |
 
 **Reply 200**: Success
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `map_ids` | array of string | yes |  | The maps this changed. |
 | `zone_ids` | array of string | yes |  | The zones this changed. |
 
 ### GET /api/push/key
@@ -6698,8 +6364,6 @@ The shapes the routes above refer to by name.
 | `icon` | string | yes |  | The class of aircraft it looks like, for drawing it: airliner, fighter, helicopter and so on. unknown when nothing says. |
 | `id` | string | yes |  |  |
 | `loudest_db` | number | yes |  | A rough estimate of how loud it would be at the zone. |
-| `map_id` | string | yes |  | The saved map the zone was in then, empty for none. |
-| `map_name` | string | yes |  |  |
 | `military` | boolean | yes |  |  |
 | `name` | string | yes |  |  |
 | `overhead` | boolean | yes |  |  |
@@ -7095,7 +6759,7 @@ One of these:
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `custom` | boolean | yes |  | Uploaded at pushover.net, by whoever the app token belongs to. |
-| `id` | string | yes |  | What a zone's or a map's sound is set to. |
+| `id` | string | yes |  | What a zone's sound is set to. |
 | `name` | string | yes |  |  |
 
 ### RegularFlight
@@ -7162,34 +6826,6 @@ One of these:
 |---|---|---|---|---|
 | `credential` | string | yes |  | The key's new credential, shown in this response only. The old one stopped working. |
 
-### SavedMap
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `address` | string | yes |  | Where it opens: /maps/ and this. For you alone, until it is shared. |
-| `alerts` | boolean | yes |  |  |
-| `center` | object | yes |  |  |
-| `center.lat` | number | yes |  |  |
-| `center.lon` | number | yes |  |  |
-| `created_at` | string (date-time) | yes |  |  |
-| `id` | string | yes |  |  |
-| `ipb` | boolean | yes |  |  |
-| `name` | string | yes |  |  |
-| `push` | boolean | yes |  |  |
-| `pushover` | boolean | yes |  |  |
-| `quiet_from` | string | yes |  |  |
-| `quiet_to` | string | yes |  |  |
-| `shared` | boolean | yes |  | Anyone signed in on this server who has the address can open it. See POST /api/maps/{map_id}/share. |
-| `sound` | string | yes |  | What Pushover plays, empty for your usual one. |
-| `time_zone` | string | yes |  |  |
-| `urgency` | string | yes | one of `quiet`, `normal`, `high`, `emergency` |  |
-| `watch_until` | string (date-time) or null | yes |  | When the watch that is running ends, or null for none. |
-| `windows` | array of object | yes |  | The only times it alerts. Empty is any time. |
-| `windows[].days` | array of integer | yes |  | The days it starts on: 0 is Sunday, 6 Saturday. |
-| `windows[].from` | string | yes |  | HH:MM. |
-| `windows[].to` | string | yes |  | HH:MM. When it is not after from, it is the next day's. |
-| `zoom` | number | yes |  |  |
-
 ### Session
 
 | Field | Type | Required | Limits | Description |
@@ -7245,25 +6881,6 @@ One of these:
 | `stale` | boolean | yes |  |  |
 | `version` | string | yes |  | Send it back when saving: a changed file is refused with a 409. |
 | `writable` | boolean | yes |  |  |
-
-### SharedZone
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `center` | object or null | no |  |  |
-| `center.lat` | number | yes |  |  |
-| `center.lon` | number | yes |  |  |
-| `elevation_ft` | number | yes |  |  |
-| `lead_minutes` | integer | yes |  |  |
-| `max_altitude_ft` | number | yes |  |  |
-| `mode` | string | yes | one of `hearing`, `overhead`, `military` |  |
-| `name` | string | yes |  |  |
-| `points` | array of object | yes |  |  |
-| `points[].lat` | number | yes |  |  |
-| `points[].lon` | number | yes |  |  |
-| `radius_m` | number | yes |  |  |
-| `sensitivity` | integer | yes |  |  |
-| `shape` | string | yes | one of `circle`, `polygon`, `follow` | follow is a zone around whoever has it. Where that is for the map's owner is not said. |
 
 ### SignIn
 
@@ -7461,7 +7078,7 @@ One of these:
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `alert_when` | string | yes | one of ``, `any`, `times`, `started` | When it alerts: empty for when its map does, any for any time, times for only in windows, started for only while it is being watched. |
+| `alert_when` | string | yes | one of `any`, `times`, `started` | When it alerts: any for any time, times for only in windows, started for only while it is being watched. |
 | `center` | object | yes |  |  |
 | `center.lat` | number | yes |  |  |
 | `center.lon` | number | yes |  |  |
@@ -7473,7 +7090,6 @@ One of these:
 | `id` | string | yes |  |  |
 | `ipb` | boolean | yes |  |  |
 | `lead_minutes` | integer | yes |  |  |
-| `map_id` | string | yes |  | The saved map it is in, empty for none. |
 | `max_altitude_ft` | number | yes |  |  |
 | `mode` | string | yes | one of `hearing`, `overhead`, `military` |  |
 | `name` | string | yes |  |  |
@@ -7491,10 +7107,9 @@ One of these:
 | `sound` | string | yes |  | What Pushover plays, empty for your usual one. |
 | `time_zone` | string | yes |  |  |
 | `urgency` | string | yes | one of `quiet`, `normal`, `high`, `emergency` |  |
-| `use_map_alerts` | boolean | yes |  | True when the map's push, pushover, ipb, urgency, sound and quiet hours are used in place of the zone's own. |
 | `waiting` | boolean | yes |  | True for a follow zone with no position from the last 10 minutes: it is watching nothing. |
 | `watch_minutes` | integer | yes |  |  |
-| `watch_until` | string (date-time) or null | yes |  | When the watch of this zone that is running ends, or null for none. Its map can have one of its own. |
+| `watch_until` | string (date-time) or null | yes |  | When the watch of this zone that is running ends, or null for none. |
 | `windows` | array of object | yes |  |  |
 | `windows[].days` | array of integer | yes |  | The days it starts on: 0 is Sunday, 6 Saturday. |
 | `windows[].from` | string | yes |  | HH:MM. |

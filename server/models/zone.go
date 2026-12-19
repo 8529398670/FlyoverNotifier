@@ -79,11 +79,6 @@ type ZoneSettings struct {
 	Urgency   string `json:"urgency,omitempty"`
 	// Sound is what Pushover plays, empty for the person's usual one.
 	Sound     string `json:"sound,omitempty"`
-	// MapID is the saved map the zone is in, "" for none. UseMapAlerts is
-	// whether that map's ways to send, urgency, sound and quiet hours stand in for
-	// the zone's own (see Under).
-	MapID        string `json:"map_id,omitempty"`
-	UseMapAlerts bool   `json:"use_map_alerts,omitempty"`
 	// AlertWhen is when the zone alerts: see zone_watch.go. Windows are for
 	// WhenTimes, in TimeZone. WatchMinutes is how long a watch of it was last
 	// asked to be.
@@ -109,14 +104,11 @@ type Zone struct {
 }
 
 func init() {
-	// Maps first, so a copied zone can point at the copy of its map.
-	RegisterUserDataRecords( UserDataRecords{ Name: "maps" , Bucket: db.BucketMaps , NameMax: MapNameMax } )
-	RegisterUserDataRecords( UserDataRecords{ Name: "zones" , Bucket: db.BucketZones , NameMax: ZoneNameMax , Links: map[ string ]string{ "map_id": "maps" } } )
+	RegisterUserDataRecords( UserDataRecords{ Name: "zones" , Bucket: db.BucketZones , NameMax: ZoneNameMax } )
 	RegisterUserDataNotCopied( "flyover_alerts" , "a history of what one person was told" )
 	RegisterUserDataNotCopied( "alert_replays" , "the flights behind what one person was told" )
 	RegisterUserDataNotCopied( "zone_traffic" , "what has flown near one person's own zones, learned again for a copy" )
 	RegisterUserDataNotCopied( "push_devices" , "a subscription belongs to one person's own phone or browser" )
-	RegisterUserDataNotCopied( "map_shares" , "a copy of a shared map is not shared until its owner shares it" )
 	RegisterUserDataNotCopied( "place_searches" , "what one person searched the map for" )
 	RegisterUserDataNotCopied( "source_keys" , "a key belongs to the person who was given it" )
 }
@@ -146,7 +138,6 @@ func ( settings *ZoneSettings ) Check() ( err error ) {
 	if settings.Shape != ShapePolygon {
 		settings.RadiusM = math.Min( math.Max( settings.RadiusM , ZoneRadiusMinM ) , ZoneRadiusMaxM )
 	}
-	if settings.MapID == "" { settings.UseMapAlerts = false }
 	if err = CheckSound( settings.Sound ); err != nil { return }
 	if err = settings.checkWhen(); err != nil { return }
 	err = checkQuiet( settings.QuietFrom , settings.QuietTo , settings.TimeZone )
@@ -249,9 +240,6 @@ func CreateZone( store *db.Store , user_id uint64 , settings ZoneSettings , devi
 			tx_err = ErrZoneLimit
 			return
 		}
-		if settings.MapID != "" {
-			if _ , tx_err = getMapTx( tx , user_id , settings.MapID ); tx_err != nil { return }
-		}
 		tx_err = tx.Put( db.BucketZones , []byte( created.ID ) , created )
 		return
 	} )
@@ -280,11 +268,6 @@ func UpdateZone( store *db.Store , user_id uint64 , zone_id string , settings Zo
 		} else if settings.AlertWhen != found.AlertWhen {
 			// Choosing when it alerts ends a watch from before.
 			found.WatchUntil = nil
-		}
-		if keep.Map {
-			settings.MapID , settings.UseMapAlerts = found.MapID , found.UseMapAlerts
-		} else if settings.MapID != "" {
-			if _ , tx_err = getMapTx( tx , user_id , settings.MapID ); tx_err != nil { return }
 		}
 		found.ZoneSettings = settings
 		if device == nil { device = &ZoneDevice{ ID: found.DeviceID , Name: found.DeviceName } }
@@ -324,9 +307,6 @@ func RestoreZone( store *db.Store , user_id uint64 , zone_id string ) ( err erro
 			return
 		}
 		if tx_err = found.unmarkDeleted( user_id , false , 0 ); tx_err != nil { return }
-		if found.MapID != "" {
-			if _ , map_err := getMapTx( tx , user_id , found.MapID ); map_err != nil { found.MapID , found.UseMapAlerts = "" , false }
-		}
 		tx_err = tx.Put( db.BucketZones , []byte( zone_id ) , found )
 		return
 	} )

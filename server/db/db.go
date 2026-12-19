@@ -53,10 +53,6 @@ const (
 	BucketMirrorLinks = "mirror_links"
 	// BucketZones holds the places people watch. See models/zone.go.
 	BucketZones         = "zones"
-	// BucketMaps holds the maps people saved. See models/saved_map.go.
-	BucketMaps          = "maps"
-	// BucketMapShares is which of them are shared. See models/map_share.go.
-	BucketMapShares     = "map_shares"
 	// BucketPlaceSearches is what each person searched the map for. See
 	// models/place_search.go.
 	BucketPlaceSearches = "place_searches"
@@ -87,7 +83,7 @@ const (
 	BucketSchema      = "schema"
 )
 
-var bucketNames = []string{ BucketUsers , BucketSessions , BucketLoginTokens , BucketAPIKeys , BucketInviteLinks , BucketSignInChallenges , BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketFiles , BucketIPNames , BucketViewLinks , BucketMirrors , BucketMirrorLinks , BucketZones , BucketMaps , BucketMapShares , BucketPlaceSearches , BucketFlyoverAlerts , BucketAlertReplays , BucketZoneTraffic , BucketFlyoverPrefs , BucketSources , BucketPushSubscriptions , BucketPushKeys , BucketInstances , BucketMeta , BucketSchema }
+var bucketNames = []string{ BucketUsers , BucketSessions , BucketLoginTokens , BucketAPIKeys , BucketInviteLinks , BucketSignInChallenges , BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketFiles , BucketIPNames , BucketViewLinks , BucketMirrors , BucketMirrorLinks , BucketZones , BucketPlaceSearches , BucketFlyoverAlerts , BucketAlertReplays , BucketZoneTraffic , BucketFlyoverPrefs , BucketSources , BucketPushSubscriptions , BucketPushKeys , BucketInstances , BucketMeta , BucketSchema }
 
 type Store struct {
 	bolt          *bolt.DB

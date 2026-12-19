@@ -1,0 +1,89 @@
+package routes
+
+import (
+	http "net/http"
+	testing "testing"
+
+	fiber "github.com/gofiber/fiber/v3"
+
+	models "flyovernotifier/server/models"
+)
+
+func zoneBody( name string , changes fiber.Map ) ( body fiber.Map ) {
+	body = fiber.Map{ "name": name , "shape": "circle" , "center": fiber.Map{ "lat": 48.85 , "lon": 2.35 } , "radius_m": 1000 , "mode": "hearing" , "sensitivity": 3 , "lead_minutes": 3 , "enabled": true , "push": true , "ipb": false }
+	for field , value := range changes { body[ field ] = value }
+	return
+}
+
+// rowsOf is a list's rows by name.
+func rowsOf( t *testing.T , client *browser , path string , list string ) ( rows map[ string ]map[ string ]any ) {
+	t.Helper()
+	status , reply := client.do( t , http.MethodGet , path , nil )
+	if status != 200 { t.Fatalf( "GET %s: %d %v" , path , status , reply ) }
+	rows = map[ string ]map[ string ]any{}
+	for _ , each := range reply[ list ].( []any ) {
+		row := each.( map[ string ]any )
+		rows[ row[ "name" ].( string ) ] = row
+	}
+	return
+}
+
+func make201( t *testing.T , client *browser , path string , body fiber.Map ) ( id string ) {
+	t.Helper()
+	status , reply := send( t , client , path , body )
+	if status != 201 { t.Fatalf( "POST %s: %d %v" , path , status , reply ) }
+	id = reply[ "id" ].( string )
+	return
+}
+
+func TestTheMapsBoxIsChecked( t *testing.T ) {
+	fixture := newAuthFixture( t )
+	alice := fixture.signIn( t , fixture.alice.ID )
+	for path , want := range map[ string ]int{
+		"":                                         200,
+		"?south=48&west=2&north=49.5&east=3.25":    200,
+		"?south=-20&west=176&north=-14&east=-176":  200,
+		"?south=48&west=2&north=49":                400,
+		"?south=49&west=2&north=48&east=3":         400,
+		"?south=48&west=2&north=49&east=999":       400,
+		"?south=NaN&west=2&north=49&east=3":        400,
+		"?south=48&west=here&north=49&east=3":      400,
+	} {
+		if status , reply := alice.do( t , http.MethodGet , "/api/aircraft" + path , nil ); status != want { t.Fatalf( "%s: %d %v" , path , status , reply ) }
+	}
+	if views := fixture.handlers.Views.Of( fixture.store.Scope() )[ fixture.alice.ID ]; len( views ) != 1 { t.Fatalf( "%v" , views ) }
+}
+
+func TestAZoneHasItsOwnTimesAndWatch( t *testing.T ) {
+	fixture := newAuthFixture( t )
+	other , _ := models.CreateUser( fixture.store , "Bob" , models.RoleUser )
+	alice , bob := fixture.signIn( t , fixture.alice.ID ) , fixture.signIn( t , other.ID )
+	windows := []fiber.Map{ { "days": []int{ 1 , 2 } , "from": "07:00" , "to": "09:00" } }
+	zone := "/api/zones/" + make201( t , alice , "/api/zones" , zoneBody( "Home" , fiber.Map{ "alert_when": "times" , "windows": windows , "time_zone": "America/New_York" } ) )
+
+	// A change that says nothing about when leaves it, with its time zone.
+	if status , reply := send( t , alice , zone , zoneBody( "House" , nil ) ); status != 200 || reply[ "alert_when" ] != "times" || len( reply[ "windows" ].( []any ) ) != 1 || reply[ "time_zone" ] != "America/New_York" { t.Fatalf( "%d %v" , status , reply ) }
+
+	if status , reply := send( t , alice , zone , zoneBody( "House" , fiber.Map{ "alert_when": "started" , "watch_minutes": 90 } ) ); status != 200 || reply[ "watch_minutes" ] != 90.0 || reply[ "watch_until" ] != nil || len( reply[ "windows" ].( []any ) ) != 0 { t.Fatalf( "%d %v" , status , reply ) }
+	if status , reply := send( t , alice , zone + "/watch" , fiber.Map{ "minutes": 90 } ); status != 200 || reply[ "watch_until" ] == nil { t.Fatalf( "%d %v" , status , reply ) }
+	// Renamed, it is still watched. Told to alert at other times, it is not.
+	if status , reply := send( t , alice , zone , zoneBody( "Home" , fiber.Map{ "alert_when": "started" } ) ); status != 200 || reply[ "watch_until" ] == nil { t.Fatalf( "%d %v" , status , reply ) }
+	if status , reply := send( t , alice , zone , zoneBody( "Home" , fiber.Map{ "alert_when": "any" } ) ); status != 200 || reply[ "watch_until" ] != nil { t.Fatalf( "%d %v" , status , reply ) }
+	if status , reply := send( t , alice , zone + "/watch" , fiber.Map{ "minutes": 5 } ); status != 200 || reply[ "watch_until" ] == nil { t.Fatalf( "%d %v" , status , reply ) }
+	if status , reply := send( t , alice , zone + "/watch" , fiber.Map{ "minutes": 0 } ); status != 200 || reply[ "watch_until" ] != nil { t.Fatalf( "%d %v" , status , reply ) }
+
+	if status , _ := send( t , bob , zone + "/watch" , fiber.Map{ "minutes": 5 } ); status != 404 { t.Fatal( status ) }
+	if status , _ := send( t , alice , zone + "/watch" , fiber.Map{ "minutes": 1441 } ); status != 400 { t.Fatal( status ) }
+	for _ , wrong := range []fiber.Map{ { "alert_when": "never" } , { "alert_when": "times" , "time_zone": "UTC" } , { "alert_when": "times" , "windows": windows } , { "alert_when": "started" , "watch_minutes": 1441 } } {
+		if status , reply := send( t , alice , zone , zoneBody( "Home" , wrong ) ); status != 400 { t.Fatalf( "%v: %d %v" , wrong , status , reply ) }
+	}
+}
+
+// Addresses of saved maps are still bookmarked.
+func TestAnOldMapAddressOpensTheMap( t *testing.T ) {
+	fixture := newAuthFixture( t )
+	request , _ := http.NewRequest( http.MethodGet , "/maps/abc.def" , nil )
+	response , err := fixture.app.Test( request )
+	if err != nil { t.Fatal( err ) }
+	if response.StatusCode != http.StatusSeeOther || response.Header.Get( "Location" ) != "/map" { t.Fatalf( "%d %s" , response.StatusCode , response.Header.Get( "Location" ) ) }
+}

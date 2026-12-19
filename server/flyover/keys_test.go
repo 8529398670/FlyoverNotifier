@@ -62,9 +62,9 @@ func TestTheKeysAPersonsZonesAreAskedWith( t *testing.T ) {
 	if shared.UsedToday( time.Now() ) != 0 { t.Fatal( "Alice's request was counted on the instance's key" ) }
 }
 
-// A zone alerts the way its map says when it uses the map's notifications,
-// and a map whose alerts are off asks only to learn.
-func TestAMapsNotificationsAreItsZones( t *testing.T ) {
+// Each zone alerts its own way, and one that is not alerting asks only to
+// learn.
+func TestEachZoneAlertsItsOwnWay( t *testing.T ) {
 	folder := t.TempDir()
 	cfg := &config.Config{ ProjectName: "Test" , AppDir: folder , DatabasePath: filepath.Join( folder , "test.db" ) , SecretKey: strings.Repeat( "ab" , 32 ) , Flyover: config.FlyoverSection{ Enabled: true } }
 	manager , err := instances.Open( cfg )
@@ -77,32 +77,29 @@ func TestAMapsNotificationsAreItsZones( t *testing.T ) {
 	defer release()
 	user , err := models.CreateUser( store , "Alice" , models.RoleUser )
 	if err != nil { t.Fatal( err ) }
-	settings := models.MapSettings{ Name: "Boston" , Center: home , Zoom: 9 , Alerts: true , IPB: true , Pushover: true , Urgency: models.UrgencyEmergency , Sound: "siren" }
-	saved , err := models.CreateMap( store , user.ID , settings , nil )
-	if err != nil { t.Fatal( err ) }
-	zone := models.ZoneSettings{ Name: "Shared" , Shape: models.ShapeCircle , Center: home , RadiusM: 1000 , Mode: models.ModeOverhead , Sensitivity: 3 , LeadMinutes: 3 , Enabled: true , Push: true , MapID: saved.ID , UseMapAlerts: true }
+	zone := models.ZoneSettings{ Name: "Loud" , Shape: models.ShapeCircle , Center: home , RadiusM: 1000 , Mode: models.ModeOverhead , Sensitivity: 3 , LeadMinutes: 3 , Enabled: true , IPB: true , Pushover: true , Urgency: models.UrgencyEmergency , Sound: "siren" }
 	if _ , err = models.CreateZone( store , user.ID , zone , models.ZoneDevice{} ); err != nil { t.Fatal( err ) }
-	zone.Name , zone.UseMapAlerts = "Own" , false
+	zone.Name , zone.Push , zone.IPB , zone.Pushover , zone.Urgency , zone.Sound = "Plain" , true , false , false , "" , ""
 	if _ , err = models.CreateZone( store , user.ID , zone , models.ZoneDevice{} ); err != nil { t.Fatal( err ) }
 
 	sent := map[ string ]*models.Zone{}
 	holder := config.NewStaticHolder( cfg )
 	engine := NewEngine( manager , holder , adsb.New( manager.Control() , holder ) , NewLive() , NewViews() , func( _ string , told *models.Zone , alert *models.FlyoverAlert ) {
-		if alert.MapID != saved.ID || alert.MapName != "Boston" { t.Errorf( "%v" , alert ) }
 		sent[ told.Name ] = told
 	} )
 	now := time.Now()
 	coming := func( adsb.Choice ) []adsb.Aircraft { return []adsb.Aircraft{ *flying( now , 270 , 3000 , 90 ) } }
 	if _ , err = engine.lookAt( instance.IID , store , coming , now ); err != nil { t.Fatal( err ) }
 	if len( sent ) != 2 { t.Fatalf( "%v" , sent ) }
-	if sent[ "Shared" ].Push || sent[ "Shared" ].IPB == false { t.Fatal( "the map's choice was not used" ) }
-	if sent[ "Shared" ].Pushover == false || sent[ "Shared" ].Urgency != models.UrgencyEmergency { t.Fatal( "the map's Pushover choice was not used" ) }
-	if sent[ "Shared" ].Sound != "siren" || sent[ "Own" ].Sound != "" { t.Fatal( "the map's sound is for the zones that use its notifications" ) }
-	if sent[ "Own" ].Pushover || sent[ "Own" ].Urgency != "" { t.Fatal( "the zone did not keep its own Pushover choice" ) }
-	if sent[ "Own" ].Push == false || sent[ "Own" ].IPB { t.Fatal( "the zone's own choice was not used" ) }
+	if loud := sent[ "Loud" ]; loud.Push || loud.IPB == false || loud.Pushover == false || loud.Urgency != models.UrgencyEmergency || loud.Sound != "siren" { t.Fatalf( "%v" , loud ) }
+	if plain := sent[ "Plain" ]; plain.Push == false || plain.IPB || plain.Pushover || plain.Sound != "" { t.Fatalf( "%v" , plain ) }
 
-	settings.Alerts = false
-	if _ , err = models.UpdateMap( store , user.ID , saved.ID , settings , models.Keep{} ); err != nil { t.Fatal( err ) }
+	zones , err := models.ListZones( store , user.ID )
+	if err != nil { t.Fatal( err ) }
+	for _ , each := range zones {
+		each.AlertWhen = models.WhenStarted
+		if _ , err = models.UpdateZone( store , user.ID , each.ID , each.ZoneSettings , nil , models.Keep{} ); err != nil { t.Fatal( err ) }
+	}
 	if askers , _ := engine.lookAt( instance.IID , store , coming , now ); len( askers ) != 1 || len( askers[ 0 ].Areas ) != 0 || len( askers[ 0 ].Learning ) != 2 { t.Fatalf( "%v" , askers ) }
 	engine.views.Look( instance.IID , user.ID , "" , []adsb.Area{ { Lat: 48 , Lon: 2 , RadiusNm: 50 } } )
 	if askers , _ := engine.lookAt( instance.IID , store , coming , now ); len( askers ) != 1 || len( askers[ 0 ].Views ) != 1 { t.Fatalf( "an open map is not asked for: %v" , askers ) }

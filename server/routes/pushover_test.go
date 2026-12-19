@@ -61,9 +61,7 @@ func TestAChangeThatDoesNotMentionPushoverLeavesIt( t *testing.T ) {
 	alice := fixture.signIn( t , fixture.alice.ID )
 	chosen := fiber.Map{ "pushover": true , "urgency": "emergency" }
 	zone := make201( t , alice , "/api/zones" , zoneBody( "Home" , chosen ) )
-	saved := make201( t , alice , "/api/maps" , mapBody( "Paris" , chosen ) )
 	if status , reply := send( t , alice , "/api/zones/" + zone , zoneBody( "Home" , nil ) ); status != 200 || reply[ "pushover" ] != true || reply[ "urgency" ] != "emergency" { t.Fatalf( "%d %v" , status , reply ) }
-	if status , reply := send( t , alice , "/api/maps/" + saved , mapBody( "Paris" , nil ) ); status != 200 || reply[ "pushover" ] != true || reply[ "urgency" ] != "emergency" { t.Fatalf( "%d %v" , status , reply ) }
 	if status , reply := send( t , alice , "/api/zones/" + zone , zoneBody( "Home" , fiber.Map{ "pushover": false , "urgency": "quiet" } ) ); status != 200 || reply[ "pushover" ] != false || reply[ "urgency" ] != "quiet" { t.Fatalf( "%d %v" , status , reply ) }
 	if status , _ := send( t , alice , "/api/zones/" + zone , zoneBody( "Home" , fiber.Map{ "urgency": "loud" } ) ); status != 400 { t.Fatal( status ) }
 	make201( t , alice , "/api/zones" , zoneBody( "Plain" , nil ) )
@@ -76,27 +74,24 @@ func TestAWayIsSwitchedOnForEveryZoneAndUndone( t *testing.T ) {
 	alice , other := fixture.signIn( t , fixture.alice.ID ) , fixture.signIn( t , bob.ID )
 	make201( t , alice , "/api/zones" , zoneBody( "Already" , fiber.Map{ "pushover": true } ) )
 	make201( t , alice , "/api/zones" , zoneBody( "Home" , nil ) )
-	make201( t , alice , "/api/maps" , mapBody( "Paris" , nil ) )
 	make201( t , other , "/api/zones" , zoneBody( "Bobs" , nil ) )
 	status , changed := send( t , alice , "/api/notifications/use-everywhere" , fiber.Map{ "channel": "pushover" , "on": true } )
-	if status != 200 || len( changed[ "zone_ids" ].( []any ) ) != 1 || len( changed[ "map_ids" ].( []any ) ) != 1 { t.Fatalf( "%d %v" , status , changed ) }
-	if rowsOf( t , alice , "/api/zones" , "zones" )[ "Home" ][ "pushover" ] != true || rowsOf( t , alice , "/api/maps" , "maps" )[ "Paris" ][ "pushover" ] != true { t.Fatal( "not switched on" ) }
+	if status != 200 || len( changed[ "zone_ids" ].( []any ) ) != 1 { t.Fatalf( "%d %v" , status , changed ) }
+	if rowsOf( t , alice , "/api/zones" , "zones" )[ "Home" ][ "pushover" ] != true { t.Fatal( "not switched on" ) }
 	if rowsOf( t , other , "/api/zones" , "zones" )[ "Bobs" ][ "pushover" ] != false { t.Fatal( "someone else's zone was changed" ) }
-	if status , _ = send( t , alice , "/api/notifications/use-everywhere" , fiber.Map{ "channel": "pushover" , "on": false , "zone_ids": changed[ "zone_ids" ] , "map_ids": changed[ "map_ids" ] } ); status != 200 { t.Fatal( status ) }
+	if status , _ = send( t , alice , "/api/notifications/use-everywhere" , fiber.Map{ "channel": "pushover" , "on": false , "zone_ids": changed[ "zone_ids" ] } ); status != 200 { t.Fatal( status ) }
 	zones := rowsOf( t , alice , "/api/zones" , "zones" )
 	if zones[ "Home" ][ "pushover" ] != false || zones[ "Already" ][ "pushover" ] != true { t.Fatalf( "%v" , zones ) }
 }
 
-func TestEachZoneAndMapHasItsOwnSound( t *testing.T ) {
+func TestEachZoneHasItsOwnSound( t *testing.T ) {
 	fixture := newAuthFixture( t )
 	alice := fixture.signIn( t , fixture.alice.ID )
-	for path , body := range map[ string ]func( string , fiber.Map ) fiber.Map{ "/api/zones" : zoneBody , "/api/maps": mapBody } {
-		id := make201( t , alice , path , body( "Home" , fiber.Map{ "sound": "siren" } ) )
-		// Left out, it stays. Empty, it goes back to the usual one.
-		if status , reply := send( t , alice , path + "/" + id , body( "Home" , nil ) ); status != 200 || reply[ "sound" ] != "siren" { t.Fatalf( "%s: %d %v" , path , status , reply ) }
-		if status , reply := send( t , alice , path + "/" + id , body( "Home" , fiber.Map{ "sound": "" } ) ); status != 200 || reply[ "sound" ] != "" { t.Fatalf( "%s: %d %v" , path , status , reply ) }
-		if status , _ := send( t , alice , path + "/" + id , body( "Home" , fiber.Map{ "sound": "not a sound" } ) ); status != 400 { t.Fatalf( "%s: %d" , path , status ) }
-	}
+	zone := "/api/zones/" + make201( t , alice , "/api/zones" , zoneBody( "Home" , fiber.Map{ "sound": "siren" } ) )
+	// Left out, it stays. Empty, it goes back to the usual one.
+	if status , reply := send( t , alice , zone , zoneBody( "Home" , nil ) ); status != 200 || reply[ "sound" ] != "siren" { t.Fatalf( "%d %v" , status , reply ) }
+	if status , reply := send( t , alice , zone , zoneBody( "Home" , fiber.Map{ "sound": "" } ) ); status != 200 || reply[ "sound" ] != "" { t.Fatalf( "%d %v" , status , reply ) }
+	if status , _ := send( t , alice , zone , zoneBody( "Home" , fiber.Map{ "sound": "not a sound" } ) ); status != 400 { t.Fatal( status ) }
 }
 
 // The owner sets these once for the whole server, from inside an instance as

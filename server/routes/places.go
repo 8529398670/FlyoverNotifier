@@ -100,7 +100,7 @@ func placeExpiry( provider *places.Provider ) ( expires time.Time ) {
 
 // @route("POST /api/places/search", summary="Find a place by name",
 //     tag="Flyovers", errors=(404,409),
-//     description="Where a country, city or address is, for a map's center or a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before: then its answer from that time is given.",
+//     description="Where a country, city or address is, for a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before: then its answer from that time is given.",
 //     mcp="places_search", read_only=True,
 // )
 func ( handlers *Handlers ) searchPlaces( c fiber.Ctx , in *placeSearchRequest ) ( reply *placesReply , err error ) {

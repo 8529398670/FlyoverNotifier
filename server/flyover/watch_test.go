@@ -27,10 +27,10 @@ func TestAWatchAlertsUntilItEnds( t *testing.T ) {
 	defer release()
 	user , err := models.CreateUser( store , "Alice" , models.RoleUser )
 	if err != nil { t.Fatal( err ) }
-	saved , err := models.CreateMap( store , user.ID , models.MapSettings{ Name: "Drive" , Center: home , Zoom: 10 , Push: true } , nil )
-	if err != nil { t.Fatal( err ) }
-	if _ , err = models.CreateZone( store , user.ID , models.ZoneSettings{ Name: "Road" , Shape: models.ShapeCircle , Center: home , RadiusM: 1000 , Mode: models.ModeOverhead , Sensitivity: 3 , LeadMinutes: 3 , Enabled: true , Push: true , MapID: saved.ID , UseMapAlerts: true } , models.ZoneDevice{} ); err != nil { t.Fatal( err ) }
+	if _ , err = models.CreateZone( store , user.ID , models.ZoneSettings{ Name: "Road" , Shape: models.ShapeCircle , Center: home , RadiusM: 1000 , Mode: models.ModeOverhead , Sensitivity: 3 , LeadMinutes: 3 , Enabled: true , Push: true , AlertWhen: models.WhenStarted } , models.ZoneDevice{} ); err != nil { t.Fatal( err ) }
 
+	zones , err := models.ListZones( store , user.ID )
+	if err != nil { t.Fatal( err ) }
 	now := time.Now()
 	settings := config.NewStaticHolder( cfg )
 	// alerts is how many a fresh engine sends, and how many areas it asks for
@@ -46,28 +46,16 @@ func TestAWatchAlertsUntilItEnds( t *testing.T ) {
 	}
 	if sent , asked , learning := alerts( store ); sent != 0 || asked != 0 || learning != 1 { t.Fatalf( "not started: %d %d %d" , sent , asked , learning ) }
 	for length , want := range map[ time.Duration ]int{ time.Hour: 1 , 20 * time.Second: 0 } {
-		if _ , err = models.WatchMap( store , user.ID , saved.ID , length , now ); err != nil { t.Fatal( err ) }
+		if _ , err = models.WatchZone( store , user.ID , zones[ 0 ].ID , length , now ); err != nil { t.Fatal( err ) }
 		if sent , asked , learning := alerts( store ); sent != want || asked != 1 || learning != 0 { t.Fatalf( "%s: %d %d %d" , length , sent , asked , learning ) }
 	}
-	if _ , err = models.WatchMap( store , user.ID , saved.ID , time.Hour , now.Add( -2 * time.Hour ) ); err != nil { t.Fatal( err ) }
+	if _ , err = models.WatchZone( store , user.ID , zones[ 0 ].ID , time.Hour , now.Add( -2 * time.Hour ) ); err != nil { t.Fatal( err ) }
 	if sent , asked , learning := alerts( store ); sent != 0 || asked != 0 || learning != 1 { t.Fatalf( "over: %d %d %d" , sent , asked , learning ) }
 
-	// The same for a watch of the zone alone, whatever its map is doing.
-	zones , err := models.ListZones( store , user.ID )
-	if err != nil { t.Fatal( err ) }
-	before := zones[ 0 ].ZoneSettings
-	set := func( when string ) {
-		changed := before
-		changed.AlertWhen = when
-		if _ , err = models.UpdateZone( store , user.ID , zones[ 0 ].ID , changed , nil , models.Keep{} ); err != nil { t.Fatal( err ) }
-	}
-	set( models.WhenAny )
-	if sent , _ , _ := alerts( store ); sent != 1 { t.Fatalf( "any time, in a map that is off: %d" , sent ) }
-	set( models.WhenStarted )
-	if sent , asked , learning := alerts( store ); sent != 0 || asked != 0 || learning != 1 { t.Fatalf( "the zone is not started: %d %d %d" , sent , asked , learning ) }
-	if _ , err = models.WatchZone( store , user.ID , zones[ 0 ].ID , time.Hour , now ); err != nil { t.Fatal( err ) }
-	if sent , _ , _ := alerts( store ); sent != 1 { t.Fatalf( "the zone is started: %d" , sent ) }
-	set( models.WhenMap )
+	changed := zones[ 0 ].ZoneSettings
+	changed.AlertWhen = models.WhenAny
+	if _ , err = models.UpdateZone( store , user.ID , zones[ 0 ].ID , changed , nil , models.Keep{} ); err != nil { t.Fatal( err ) }
+	if sent , _ , _ := alerts( store ); sent != 1 { t.Fatalf( "any time: %d" , sent ) }
 
 	// Only a zone that is on and stays in one place learns.
 	off , follows := zones[ 0 ].ZoneSettings , zones[ 0 ].ZoneSettings

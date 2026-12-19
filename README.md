@@ -34,17 +34,16 @@ over https.
 
 ## Zones
 
-The **Maps & zones** screen has a card for each saved map, with its zones in it,
-then one for the zones in no map. **Show on map** goes to a zone. The Map screen
-lists only the zones of the map that is open.
+The **Zones** screen lists every zone you have, and **Show on map** goes to one.
+The Map screen shows the aircraft, with all your zones drawn on it.
 
 **Add a zone**, on either screen, asks three things:
 
 1. **Where**: use your location, find an address or tap the map, then set the
    size. You can draw a shape instead, or have the zone go where you go.
 2. **What to tell you about**, and how far ahead.
-3. **A name, how to notify you, and when.** The height limit, ground height, quiet
-   hours and which map it belongs to are under **More options**.
+3. **A name, how to notify you, and when.** The height limit, ground height and
+   quiet hours are under **More options**.
 
 **Change** on a zone shows all three at once.
 
@@ -59,13 +58,16 @@ lists only the zones of the map that is open.
 
 | Choice | Meaning |
 |---|---|
-| Same as its map | Only for a zone in a saved map, and what it starts with: see [When a map alerts](#when-a-map-alerts) |
-| Any time (24/7) | Always, even when its map is off |
+| Any time (24/7) | Always |
 | At set times | Only aircraft that reach it in those times, on the days you tick. Up to 10, and one can run past midnight |
 | Only for a while | For the next minutes or hours you type, up to 24 hours, starting when you save. Then it is off until you press **Go** on the zone |
 
 While a zone is started this way it alerts in quiet hours too. **Stop** ends it
-early. Over the API: `POST /api/zones/{zone_id}/watch` with `minutes`, 0 to stop.
+early. The server does the watching, so you can close the page. Over the API:
+`POST /api/zones/{zone_id}/watch` with `minutes`, 0 to stop.
+
+Outside its alert times a zone sends nothing, but keeps learning for the
+Analysis screen. Switching it off stops that too.
 
 A zone that goes where you go (**Go where I go instead**) follows a phone while
 the page is open and **Follow my location** is on. Every other zone is watched
@@ -73,7 +75,7 @@ with the page closed. The position is kept in memory only, and forgotten after 1
 minutes. An API key can send it too: `POST /api/location`.
 
 Every device that is allowed to use its location gets a zone of its own, named
-after the device and listed under **Maps & zones**. It goes around that device only.
+after the device and listed under **Zones**. It goes around that device only.
 
 - The device is recognized by an id its browser keeps, so it keeps its one zone.
   Clearing the site's data makes it a new device, and so does another browser or
@@ -84,8 +86,7 @@ after the device and listed under **Maps & zones**. It goes around that device o
 - If the browser would ask for the location again after a reload, following
   pauses until you press the button.
 
-The map you choose is kept with your account, so every device signed in to it
-shows the same zones. Choosing another on one device moves the others to it.
+Every device signed in to your account shows the same zones.
 Accounts in different instances are separate, even with the same name.
 
 ## The map
@@ -118,7 +119,7 @@ and the line below it says so.
 - Each moving aircraft has a line for where it is expected to go in the next 4
   minutes. A thick red line is due an alert. A dashed purple one crosses a zone or
   comes near you but is not due an alert, or not yet: it turns red once it is.
-  **Show every path**, in the **⋯** menu, switches between every line and only
+  **Show every path**, under the map, switches between every line and only
   those two.
 - A dot marks each place a line crosses a zone's edge: filled going in, hollow
   coming out. Every crossing is marked, even one that would not alert, such as
@@ -130,9 +131,7 @@ and the line below it says so.
 Type a country, city or address in the box above the map. Places you searched
 for before show at once, marked with a clock, and nothing is asked again for
 them. After 3 letters, suggestions follow. Pick one to go there, or press Enter
-for a full search. From there, **Save as a map**, in the **⋯** menu, starts a map
-of it, with the name filled in. A chosen map that does not cover the place is let go, so a new
-zone does not end up in it.
+for a full search.
 
 **Address search** is where each person picks who finds places for them:
 
@@ -157,61 +156,10 @@ zone does not end up in it.
 - The full screen button makes the map fill the screen. Press it again, or
   Escape, to go back. An iPhone lets it fill only the page.
 
-### Saved maps
-
-**Save as a map** keeps the place and zoom under a name, with zones and
-notifications of its own. Pick one from the list above the map, or **All my
-zones** for everything. **Maps & zones** lists every map, empty ones too, where
-you can open, edit, share or delete it, add a zone to it, or press **Go**.
-**New map** there saves the place the map is showing.
-
-- Zones added while a map is open go in it. A zone can be moved to another
-  map from its own form.
-- A map's notifications apply to its zones: which ways to notify you,
-  how urgently, and quiet hours. A zone can keep its own instead.
-- Its zones alert whether or not the map is open, when the map says: see below.
-- Deleting a map deletes its zones too. Undo brings both back, for 10 minutes.
-- Each map has its own address, which the address bar shows while it is open.
-
-### When a map alerts
-
-**When to alert**, in a map's form, applies to every zone in it that does not
-have a choice of its own:
-
-| Choice | Meaning |
-|---|---|
-| Any time | Always watched |
-| At set times | Only aircraft that reach a zone in those times, on the days you tick. Up to 10, and one can run past midnight |
-| Only when I press Go | Off until you start it |
-
-For the last two, **Go** over the map watches it for as long as you choose, from
-15 minutes to 24 hours, starting now, and then it goes back to its settings. The
-server does the watching, so you can press Go, close the page and drive. Go also
-overrides the map's and its zones' quiet hours. A zone that goes where you go
-still needs the page open, to know where you are.
-
-Outside those times the map's zones send nothing, but keep learning for the
-Analysis screen. Switching a zone off stops that too.
-
-Over the API: `POST /api/maps/{map_id}/watch` with `minutes`, 0 to stop.
-
-### Sharing a map
-
-**Share**, in an open map's **⋯** menu, gives a link to it. Until then, only you can open the
-address.
-
-- Anyone signed in on this server who has the link can open it, in any instance.
-  They see the map's name and its zones with their settings, which can show
-  where you live. They do not see whose it is, your notifications, or where you
-  are.
-- They see it as it is now. **Import** makes a copy of their own that alerts
-  them, and later changes to either one do not reach the other.
-- **Stop sharing** closes the link at once. Copies already made stay.
-
 ## Alerts
 
 Set these up under **Notifications**, each with its own **Send a test**, then
-choose in each zone or map which ones it uses:
+choose in each zone which ones it uses:
 
 - **My devices**: turned on from each device. On an iPhone or iPad, add the site
   to the Home Screen first.
@@ -226,7 +174,7 @@ choose in each zone or map which ones it uses:
 A zone made before one of these was set up does not use it. **Use for all of
 them**, beside it under Notifications, switches it on everywhere.
 
-Each zone or map also has an urgency for Pushover and iPB:
+Each zone also has an urgency for Pushover and iPB:
 
 | Urgency | Pushover priority | What it does |
 |---|---|---|
@@ -268,10 +216,10 @@ and days, the most seen types, callsigns and aircraft, which way they fly, and
 
 - Every aircraft that comes within 10 miles of a zone's edge is kept, not only
   those you were alerted about. **How close** picks which of them count.
-- It learns all the time a zone is on, also when its map is not alerting. Rates
+- It learns all the time a zone is on, also at times it is not alerting. Rates
   are for the time watched, so hours it was off do not count as quiet.
 - Outside alert times it asks only the main sources, and alerts go first. With
-  only reserve sources ticked, it learns only while the map alerts.
+  only reserve sources ticked, it learns only while the zone alerts.
 - A flight is expected once it has come at about the same time on 3 days. Its
   chance comes from how often it did, with recent weeks and the same weekday
   counting for more, so it adapts when a schedule changes.

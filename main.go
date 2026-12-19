@@ -461,12 +461,10 @@ func sendAlert( manager *instances.Manager , notifier *push.Notifier , lang *lan
 			release()
 		}
 		title , body := flyover.Text( lang.Get , alert , units , time.Now() )
-		page := "/map"
-		if alert.MapID != "" { page += "?map=" + alert.MapID }
 		notifier.Send( scope , zone.UserID , push.Message{
 			Title: title,
 			Body:  body,
-			Path:  page,
+			Path:  "/map",
 			Tag:   zone.ID + "-" + alert.Hex,
 			Until: alert.PassAt,
 			Urgency: zone.Urgency,
