@@ -36,7 +36,7 @@ func TestAnAlertsFlightIsRecorded( t *testing.T ) {
 	live := NewLive()
 	live.Set( instance.IID , user.ID , "" , Spot{ Point: home , At: time.Now() } )
 	holder := config.NewStaticHolder( cfg )
-	engine := NewEngine( manager , holder , adsb.New( manager.Control() , holder ) , live , NewViews() , func( string , *models.Zone , *models.FlyoverAlert ) {} )
+	engine := NewEngine( manager , holder , adsb.New( manager.Control() , holder ) , live , NewViews() , func( string , *models.FlyoverAlert , models.AlertWays ) {} )
 
 	// 12 km out at 100 m/s: over the middle after two minutes.
 	start := time.Now()

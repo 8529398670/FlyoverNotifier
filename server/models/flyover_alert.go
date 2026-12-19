@@ -38,6 +38,11 @@ type FlyoverAlert struct {
 	// Recorded is whether its flight was followed: see AlertReplay. Alerts from
 	// before that was done have none.
 	Recorded bool `json:"recorded,omitempty"`
+	// PlaneAlertID and PlaneAlertName are the plane alert it came from, empty
+	// for one a zone sent. The zone is then the one it was nearest to, and
+	// DistanceM and AltitudeFt are as it was at that moment, not at PassAt.
+	PlaneAlertID   string `json:"plane_alert_id,omitempty"`
+	PlaneAlertName string `json:"plane_alert_name,omitempty"`
 }
 
 // SaveFlyoverAlert gives the alert its id and stores it.
@@ -180,6 +185,10 @@ func PurgeFlyover( store *db.Store , keep time.Duration ) ( removed int , err er
 			{ db.BucketZones , func() any { return &Zone{} } , func( item any ) bool {
 				zone := item.( *Zone )
 				return here[ zone.UserID ] == false || zone.deletedLongAgo()
+			} },
+			{ db.BucketPlaneAlerts , func() any { return &PlaneAlert{} } , func( item any ) bool {
+				alert := item.( *PlaneAlert )
+				return here[ alert.UserID ] == false || alert.deletedLongAgo()
 			} },
 			{ db.BucketPlaceSearches , func() any { return &placeSearches{} } , func( item any ) bool { return here[ item.( *placeSearches ).UserID ] == false } },
 			{ db.BucketFlyoverAlerts , func() any { return &FlyoverAlert{} } , func( item any ) bool {

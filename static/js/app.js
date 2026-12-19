@@ -330,11 +330,15 @@ const App = {
       loading.push( Files.init( me ) );
       // Units and the map's zones come from one request each, in that order.
       const units = Notifications.init( me );
-      loading.push( units.then( () => FlyoverMap.init( me ) ) );
+      const mapped = units.then( () => FlyoverMap.init( me ) );
+      loading.push( mapped );
       // Shown at once, so its path works while the units are on their way.
       Dom.show( Dom.get( "analysis-panel" ) , true );
       loading.push( units.then( () => Analysis.init() ) );
       Alerts.init( me );
+      // After the map, whose zones and units it uses.
+      Dom.show( Dom.get( "plane-alerts-panel" ) , true );
+      loading.push( mapped.then( () => PlaneAlerts.init() ) );
       loading.push( SourceKeys.init( me , this.isAdmin( me ) ) );
       loading.push( PlaceProviders.init( me , this.isAdmin( me ) ) );
     }

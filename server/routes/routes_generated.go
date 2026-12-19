@@ -1551,6 +1551,37 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
 	} , handlers.suggestPlaces , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "GET" , "/api/plane-alerts" , apidoc.Op{
+		Summary: "List your plane alerts",
+		Description: "The aircraft you chose to hear about, by callsign, type, class or registration, and how many of them are near enough now. Nobody else can see them.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 },
+	} , handlers.listPlaneAlerts , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/plane-alerts" , apidoc.Op{
+		Summary: "Create a plane alert",
+		Description: "You are alerted when an aircraft that matches comes within the distance of your zones, whether or not it can be heard there or is heading there. Once for each aircraft, and again only after it was away for 15 minutes. Those already there when you create it are not alerted about. Give at least one of callsigns, types, classes, registrations and military_only.",
+		Tag: "Flyovers",
+		Status: 201,
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+	} , handlers.createPlaneAlert , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/plane-alerts/{plane_alert_id}" , apidoc.Op{
+		Summary: "Change a plane alert",
+		Description: "Replaces every setting, so send them all.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.updatePlaneAlert , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/plane-alerts/{plane_alert_id}/delete" , apidoc.Op{
+		Summary: "Delete a plane alert",
+		Description: "It can be put back for 10 minutes.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.deletePlaneAlert , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/plane-alerts/{plane_alert_id}/restore" , apidoc.Op{
+		Summary: "Put a deleted plane alert back",
+		Description: "Undoes a delete from the last 10 minutes.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+	} , handlers.restorePlaneAlert , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/portal/owner-login-link" , apidoc.Op{
 		Summary: "A login link for the owner, for ProjectPortal",
 		Description: "Only a service account's key, and only once the owner switched on \"Sign me in from ProjectPortal\" for that account (403 otherwise). Answers a login link for the owner that works once, for 15 minutes, and user_id, the owner's id here. Two-factor sign-in still asks for a code.",
@@ -2289,6 +2320,33 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Title: "Suggest places while someone types",
 		Description: "Like a search, for a query that is not finished. Empty when the service you chose does not allow that, as Nominatim does not. Nothing is remembered until one is picked (POST /api/places/resolve).",
 		ReadOnly: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/plane-alerts" , handlers.createPlaneAlert , mcp.Tool{
+		Name: "plane_alerts_create",
+		Title: "Create a plane alert",
+		Description: "You are alerted when an aircraft that matches comes within the distance of your zones, whether or not it can be heard there or is heading there. Once for each aircraft, and again only after it was away for 15 minutes. Those already there when you create it are not alerted about. Give at least one of callsigns, types, classes, registrations and military_only.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/plane-alerts/{plane_alert_id}/delete" , handlers.deletePlaneAlert , mcp.Tool{
+		Name: "plane_alerts_delete",
+		Title: "Delete a plane alert",
+		Description: "It can be put back for 10 minutes.",
+		Destructive: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "GET /api/plane-alerts" , handlers.listPlaneAlerts , mcp.Tool{
+		Name: "plane_alerts_list",
+		Title: "List your plane alerts",
+		Description: "The aircraft you chose to hear about, by callsign, type, class or registration, and how many of them are near enough now. Nobody else can see them.",
+		ReadOnly: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/plane-alerts/{plane_alert_id}/restore" , handlers.restorePlaneAlert , mcp.Tool{
+		Name: "plane_alerts_restore",
+		Title: "Put a deleted plane alert back",
+		Description: "Undoes a delete from the last 10 minutes.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/plane-alerts/{plane_alert_id}" , handlers.updatePlaneAlert , mcp.Tool{
+		Name: "plane_alerts_update",
+		Title: "Change a plane alert",
+		Description: "Replaces every setting, so send them all.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/account/rename" , handlers.renameAccount , mcp.Tool{
 		Name: "rename_account",

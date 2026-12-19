@@ -109,6 +109,8 @@ type Zone struct {
 
 func init() {
 	RegisterUserDataRecords( UserDataRecords{ Name: "zones" , Bucket: db.BucketZones , NameMax: ZoneNameMax } )
+	// After the zones, which they point at.
+	RegisterUserDataRecords( UserDataRecords{ Name: "plane_alerts" , Bucket: db.BucketPlaneAlerts , NameMax: PlaneAlertNameMax , Links: map[ string ]string{ "zone_id": "zones" } } )
 	RegisterUserDataNotCopied( "flyover_alerts" , "a history of what one person was told" )
 	RegisterUserDataNotCopied( "alert_replays" , "the flights behind what one person was told" )
 	RegisterUserDataNotCopied( "zone_traffic" , "what has flown near one person's own zones, learned again for a copy" )
@@ -191,14 +193,19 @@ func checkPolygon( points []geo.Point ) ( err error ) {
 // Quiet is whether now is inside the zone's quiet hours, which may run past
 // midnight.
 func ( settings *ZoneSettings ) Quiet( now time.Time ) ( quiet bool ) {
-	if settings.QuietFrom == "" || settings.QuietTo == "" || settings.QuietFrom == settings.QuietTo { return }
-	location , err := time.LoadLocation( settings.TimeZone )
+	quiet = quietAt( settings.QuietFrom , settings.QuietTo , settings.TimeZone , now )
+	return
+}
+
+func quietAt( from string , to string , time_zone string , now time.Time ) ( quiet bool ) {
+	if from == "" || to == "" || from == to { return }
+	location , err := time.LoadLocation( time_zone )
 	if err != nil { return }
 	clock := now.In( location ).Format( "15:04" )
-	if settings.QuietFrom < settings.QuietTo {
-		quiet = clock >= settings.QuietFrom && clock < settings.QuietTo
+	if from < to {
+		quiet = clock >= from && clock < to
 	} else {
-		quiet = clock >= settings.QuietFrom || clock < settings.QuietTo
+		quiet = clock >= from || clock < to
 	}
 	return
 }

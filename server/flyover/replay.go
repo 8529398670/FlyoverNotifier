@@ -81,7 +81,7 @@ func Expected( aircraft *adsb.Aircraft , length time.Duration , now time.Time ) 
 func ( engine *Engine ) record( scope string , alert *models.FlyoverAlert , zone *models.Zone , aircraft *adsb.Aircraft , pass *Pass , choice adsb.Choice , now time.Time ) {
 	current := &recording{ scope: scope , hex: aircraft.Hex , choice: choice , past: alert.PassAt.Add( ReplayAfter ) , until: alert.PassAt.Add( ReplayMost ) , heard: now }
 	current.replay = &models.AlertReplay{
-		AlertID: alert.ID , UserID: alert.UserID , CreatedAt: alert.CreatedAt , Zone: models.ReplayZoneOf( &zone.ZoneSettings ) , Rule: RuleOf( alert , &zone.ZoneSettings ),
+		AlertID: alert.ID , UserID: alert.UserID , CreatedAt: alert.CreatedAt , Zone: models.ReplayZoneOf( &zone.ZoneSettings ) , Rule: ruleAtAlert( alert , &zone.ZoneSettings ),
 		Predicted: Expected( aircraft , ( pass.ClosestIn + time.Minute ).Round( step ) , now ) , Flown: []models.ReplayFix{},
 	}
 	for _ , each := range engine.feed.Heard( aircraft.Hex , choice , now.Add( -replayBefore ) ) {
@@ -157,6 +157,13 @@ func ( engine *Engine ) keepReplays() {
 func RuleOf( alert *models.FlyoverAlert , settings *models.ZoneSettings ) ( rule *models.ReplayRule ) {
 	rule = &models.ReplayRule{ Mode: settings.Mode , Kind: KindOf( alertAircraft( alert ) ) , HeardAboveDb: HeardAbove( settings.Sensitivity ) , MaxAltitudeFt: settings.MaxAltitudeFt }
 	if settings.Shape != models.ShapeFollow { rule.ElevationFt = settings.ElevationFt }
+	return
+}
+
+// ruleAtAlert is what is kept with a recording. What the zone hears had no part
+// in an alert about a chosen aircraft.
+func ruleAtAlert( alert *models.FlyoverAlert , settings *models.ZoneSettings ) ( rule *models.ReplayRule ) {
+	if alert.PlaneAlertID == "" { rule = RuleOf( alert , settings ) }
 	return
 }
 

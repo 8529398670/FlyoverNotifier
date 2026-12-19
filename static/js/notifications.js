@@ -158,7 +158,7 @@ const Notifications = {
     this.renderDevices( mine.devices );
     this.paintOffers();
     // A form left open to come here and set one of them up.
-    Ways.paint();
+    Ways.paintForms();
   },
 
   // Zones made before a way was set up do not use it, which is easy to miss.

@@ -36,7 +36,7 @@ func TestAWatchAlertsUntilItEnds( t *testing.T ) {
 	// alerts is how many a fresh engine sends, and how many areas it asks for
 	// to alert about and only to learn from. It learns either way.
 	alerts := func( store *db.Store ) ( sent int , asked int , learning int ) {
-		engine := NewEngine( manager , settings , adsb.New( manager.Control() , settings ) , NewLive() , NewViews() , func( string , *models.Zone , *models.FlyoverAlert ) { sent++ } )
+		engine := NewEngine( manager , settings , adsb.New( manager.Control() , settings ) , NewLive() , NewViews() , func( string , *models.FlyoverAlert , models.AlertWays ) { sent++ } )
 		engine.seeded[ instance.IID ] = true
 		askers := []adsb.Asker{}
 		// Reported every 10 seconds until it is confirmed, the last time now.
@@ -69,7 +69,7 @@ func TestAWatchAlertsUntilItEnds( t *testing.T ) {
 	for _ , settings_now := range []models.ZoneSettings{ off , follows } {
 		if _ , err = models.UpdateZone( store , user.ID , zones[ 0 ].ID , settings_now , nil , models.Keep{} ); err != nil { t.Fatal( err ) }
 		live := NewLive()
-		engine := NewEngine( manager , settings , adsb.New( manager.Control() , settings ) , live , NewViews() , func( string , *models.Zone , *models.FlyoverAlert ) {} )
+		engine := NewEngine( manager , settings , adsb.New( manager.Control() , settings ) , live , NewViews() , func( string , *models.FlyoverAlert , models.AlertWays ) {} )
 		askers , look_err := engine.lookAt( instance.IID , store , func( adsb.Choice ) []adsb.Aircraft { return []adsb.Aircraft{ *flying( now , 270 , 5000 , 90 ) } } , now )
 		if look_err != nil || len( askers ) != 0 || len( engine.traffic.passing ) != 0 { t.Fatalf( "%s %v: %v %v" , settings_now.Shape , settings_now.Enabled , askers , look_err ) }
 	}

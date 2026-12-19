@@ -36,8 +36,10 @@ const Alerts = {
     return button;
   },
 
+  // A chosen aircraft is told about as it comes near, not ahead of a pass.
   warning( alert ) {
     if ( alert.quiet ) return Dom.badge( I18n.get( "alerts.quiet" ) , "secondary" );
+    if ( alert.plane_alert_id ) return Dom.el( "span" , { class: "text-body-secondary" , text: I18n.get( "alerts.plane_warning" ) } );
     const seconds = Math.max( 0 , Math.round( ( new Date( alert.pass_at ) - new Date( alert.created_at ) ) / 1000 ) );
     const text = seconds < 90
       ? I18n.get( "alerts.warning_seconds" ).replace( "{count}" , String( seconds ) )
@@ -69,7 +71,10 @@ const Alerts = {
         if ( alert.military ) name.appendChild( Dom.badge( I18n.get( "map.military" ) , "dark" ) );
         Dom.get( "alerts-table" ).querySelector( "tbody" ).appendChild( Dom.el( "tr" , { attrs: { "data-key": "alert-" + alert.id } , children: [
           Dom.el( "td" , { children: [ name , Dom.el( "div" , { class: "small text-body-secondary" , text: alert.description || alert.type } ) ] } ),
-          Dom.el( "td" , { class: "text-break alert-zone" , text: alert.zone_name } ),
+          Dom.el( "td" , { class: "text-break alert-zone" , children: [
+            Dom.el( "div" , { text: alert.zone_name } ),
+            alert.plane_alert_id ? Dom.el( "div" , { class: "small text-body-secondary" , text: I18n.get( "alerts.plane_from" ).replace( "{alert}" , () => alert.plane_alert_name ) } ) : null,
+          ].filter( Boolean ) } ),
           Dom.el( "td" , { children: [ Dom.when( alert.created_at ) ] } ),
           Dom.el( "td" , { text: alert.overhead ? I18n.get( "alerts.over" ) : Units.distance( alert.distance_m ) } ),
           Dom.el( "td" , { text: Units.height( alert.altitude_ft ) } ),

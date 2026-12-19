@@ -103,6 +103,11 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`places_set_key`](#places_set_key) | [`POST /api/places/providers/{name}/key`](api.md#post-apiplacesprovidersnamekey) | any key | Set your own key for an address search |
 | [`places_set_provider`](#places_set_provider) | [`POST /api/places/provider`](api.md#post-apiplacesprovider) | any key | Choose who finds places for you |
 | [`places_suggest`](#places_suggest) | [`POST /api/places/suggest`](api.md#post-apiplacessuggest) | any key | Suggest places while someone types |
+| [`plane_alerts_create`](#plane_alerts_create) | [`POST /api/plane-alerts`](api.md#post-apiplane-alerts) | any key | Create a plane alert |
+| [`plane_alerts_delete`](#plane_alerts_delete) | [`POST /api/plane-alerts/{plane_alert_id}/delete`](api.md#post-apiplane-alertsplane_alert_iddelete) | any key | Delete a plane alert |
+| [`plane_alerts_list`](#plane_alerts_list) | [`GET /api/plane-alerts`](api.md#get-apiplane-alerts) | any key | List your plane alerts |
+| [`plane_alerts_restore`](#plane_alerts_restore) | [`POST /api/plane-alerts/{plane_alert_id}/restore`](api.md#post-apiplane-alertsplane_alert_idrestore) | any key | Put a deleted plane alert back |
+| [`plane_alerts_update`](#plane_alerts_update) | [`POST /api/plane-alerts/{plane_alert_id}`](api.md#post-apiplane-alertsplane_alert_id) | any key | Change a plane alert |
 | [`rename_account`](#rename_account) | [`POST /api/account/rename`](api.md#post-apiaccountrename) | any key | Rename your account |
 | [`revoke_my_other_sessions`](#revoke_my_other_sessions) | [`POST /api/account/sessions/revoke-others`](api.md#post-apiaccountsessionsrevoke-others) | any key | Sign out all your devices |
 | [`revoke_my_session`](#revoke_my_session) | [`POST /api/account/sessions/{session_id}/revoke`](api.md#post-apiaccountsessionssession_idrevoke) | any key | Sign out one of your devices |
@@ -1136,7 +1141,7 @@ Every aircraft you were alerted about, as it was predicted at that moment, newes
 | `dir` | string | no | one of `asc`, `desc` | Default asc. |
 | `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
 | `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
-| `q` | string | no |  | Keep alerts whose aircraft, type or zone contains this, in any case. |
+| `q` | string | no |  | Keep alerts whose aircraft, type, zone or plane alert contains this, in any case. |
 | `sort` | string | no | one of `created_at`, `name`, `zone_name`, `altitude_ft`, `distance_m` | Field to sort the whole list by. Newest first without it. |
 
 ## cancel_my_login_link
@@ -1756,6 +1761,120 @@ Like a search, for a query that is not finished. Empty when the service you chos
 | `near.lat` | number | yes |  |  |
 | `near.lon` | number | yes |  |  |
 | `query` | string | yes | 1 to 200 characters | A country, city, address or landmark. |
+
+## plane_alerts_create
+
+You are alerted when an aircraft that matches comes within the distance of your zones, whether or not it can be heard there or is heading there. Once for each aircraft, and again only after it was away for 15 minutes. Those already there when you create it are not alerted about. Give at least one of callsigns, types, classes, registrations and military_only.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/plane-alerts`](api.md#post-apiplane-alerts) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `callsigns` | array of string | no |  | Such as JIA5420, or JIA* for an airline. * is any characters and ? any one, in any case. Here, in types and in registrations, any one entry is enough, and every field that has any must match. |
+| `classes` | array of string | no |  | Classes of aircraft, such as helicopter or tanker: classes in GET /api/plane-alerts has them all, and icon in GET /api/aircraft is an aircraft's. |
+| `distance_m` | number | yes | 0 to 402337 | How near it has to come to the edge of the zone, in meters: 1609 to 402336 (250 miles). Large distances ask the sources about more sky. |
+| `enabled` | boolean | yes |  |  |
+| `ipb` | boolean | yes |  | Send through iPB. |
+| `military_only` | boolean | no |  | Only military aircraft. On its own, every one of them. |
+| `name` | string | no | at most 80 characters | Left out, it is named after what it matches. |
+| `push` | boolean | yes |  | Send to your own devices. |
+| `pushover` | boolean | yes |  | Send through Pushover. |
+| `quiet_from` | string | no |  | HH:MM. Alerts from here to quiet_to are kept in the history and not sent. |
+| `quiet_to` | string | no |  | HH:MM, which may be the next morning. |
+| `registrations` | array of string | no |  | Registrations, such as N123AB or N*PD, or aircraft addresses (hex). |
+| `sound` | string | no | at most 64 characters | What Pushover plays, as for a zone. |
+| `time_zone` | string | no |  | The time zone of the quiet hours, such as America/New_York. |
+| `types` | array of string | no |  | ICAO aircraft types, such as C17, B74* or CRJ?. |
+| `urgency` | string | no | one of `quiet`, `normal`, `high`, `emergency` | As for a zone. high when left out. |
+| `zone_id` | string | no |  | The zone it has to come near, from GET /api/zones (zones_list over MCP). Left out, any that is switched on. |
+
+## plane_alerts_delete
+
+It can be put back for 10 minutes.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/plane-alerts/{plane_alert_id}/delete`](api.md#post-apiplane-alertsplane_alert_iddelete) |
+| Read only | no |
+| Destructive | yes |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `plane_alert_id` | string | yes |  | The plane alert's id, from GET /api/plane-alerts (plane_alerts_list over MCP). |
+
+## plane_alerts_list
+
+The aircraft you chose to hear about, by callsign, type, class or registration, and how many of them are near enough now. Nobody else can see them.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/plane-alerts`](api.md#get-apiplane-alerts) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+## plane_alerts_restore
+
+Undoes a delete from the last 10 minutes.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/plane-alerts/{plane_alert_id}/restore`](api.md#post-apiplane-alertsplane_alert_idrestore) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `plane_alert_id` | string | yes |  | The plane alert's id, from GET /api/plane-alerts (plane_alerts_list over MCP). |
+
+## plane_alerts_update
+
+Replaces every setting, so send them all.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/plane-alerts/{plane_alert_id}`](api.md#post-apiplane-alertsplane_alert_id) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `callsigns` | array of string | no |  | Such as JIA5420, or JIA* for an airline. * is any characters and ? any one, in any case. Here, in types and in registrations, any one entry is enough, and every field that has any must match. |
+| `classes` | array of string | no |  | Classes of aircraft, such as helicopter or tanker: classes in GET /api/plane-alerts has them all, and icon in GET /api/aircraft is an aircraft's. |
+| `distance_m` | number | yes | 0 to 402337 | How near it has to come to the edge of the zone, in meters: 1609 to 402336 (250 miles). Large distances ask the sources about more sky. |
+| `enabled` | boolean | yes |  |  |
+| `ipb` | boolean | yes |  | Send through iPB. |
+| `military_only` | boolean | no |  | Only military aircraft. On its own, every one of them. |
+| `name` | string | no | at most 80 characters | Left out, it is named after what it matches. |
+| `plane_alert_id` | string | yes |  | The plane alert's id, from GET /api/plane-alerts (plane_alerts_list over MCP). |
+| `push` | boolean | yes |  | Send to your own devices. |
+| `pushover` | boolean | yes |  | Send through Pushover. |
+| `quiet_from` | string | no |  | HH:MM. Alerts from here to quiet_to are kept in the history and not sent. |
+| `quiet_to` | string | no |  | HH:MM, which may be the next morning. |
+| `registrations` | array of string | no |  | Registrations, such as N123AB or N*PD, or aircraft addresses (hex). |
+| `sound` | string | no | at most 64 characters | What Pushover plays, as for a zone. |
+| `time_zone` | string | no |  | The time zone of the quiet hours, such as America/New_York. |
+| `types` | array of string | no |  | ICAO aircraft types, such as C17, B74* or CRJ?. |
+| `urgency` | string | no | one of `quiet`, `normal`, `high`, `emergency` | As for a zone. high when left out. |
+| `zone_id` | string | no |  | The zone it has to come near, from GET /api/zones (zones_list over MCP). Left out, any that is switched on. |
 
 ## rename_account
 

@@ -82,10 +82,10 @@ func TestEachZoneAlertsItsOwnWay( t *testing.T ) {
 	zone.Name , zone.Push , zone.IPB , zone.Pushover , zone.Urgency , zone.Sound = "Plain" , true , false , false , "" , ""
 	if _ , err = models.CreateZone( store , user.ID , zone , models.ZoneDevice{} ); err != nil { t.Fatal( err ) }
 
-	sent := map[ string ]*models.Zone{}
+	sent := map[ string ]models.AlertWays{}
 	holder := config.NewStaticHolder( cfg )
-	engine := NewEngine( manager , holder , adsb.New( manager.Control() , holder ) , NewLive() , NewViews() , func( _ string , told *models.Zone , alert *models.FlyoverAlert ) {
-		sent[ told.Name ] = told
+	engine := NewEngine( manager , holder , adsb.New( manager.Control() , holder ) , NewLive() , NewViews() , func( _ string , alert *models.FlyoverAlert , ways models.AlertWays ) {
+		sent[ alert.ZoneName ] = ways
 	} )
 	now := time.Now()
 	coming := func( adsb.Choice ) []adsb.Aircraft { return []adsb.Aircraft{ *flying( now , 270 , 2200 , 90 ) } }

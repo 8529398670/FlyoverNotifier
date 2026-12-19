@@ -45,9 +45,9 @@ const (
 )
 
 // Alerter sends what the engine decided. It must not block: see server/push.
-type Alerter func( scope string , zone *models.Zone , alert *models.FlyoverAlert )
+type Alerter func( scope string , alert *models.FlyoverAlert , ways models.AlertWays )
 
-// sighting is one aircraft at one zone.
+// sighting is one aircraft at one zone, or at the places of one plane alert.
 type sighting struct {
 	// reports is how many in a row predicted the pass, from firstFix to lastFix.
 	reports  int
@@ -59,6 +59,7 @@ type sighting struct {
 }
 
 type sightingKey struct {
+	// zone is a zone's id, or a plane alert's.
 	zone string
 	hex  string
 }
@@ -76,6 +77,8 @@ type Engine struct {
 
 	// Only look touches these, from one goroutine.
 	sightings map[ sightingKey ]*sighting
+	// started is when plane alerts were first checked since the server started.
+	started time.Time
 	seeded    map[ string ]bool
 	traffic   *traffic
 	// recordings is the flights of the latest alerts (replay.go).
@@ -291,9 +294,12 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 			engine.sightings[ sightingKey{ zone.ID , each.Hex } ].alerted = now
 			engine.record( scope , alert , zone , each , &pass , choice , now )
 			told = true
-			if alert.Quiet == false { engine.alert( scope , zone , alert ) }
+			if alert.Quiet == false { engine.alert( scope , alert , zone.Ways() ) }
 		}
 	}
+	found , err := engine.planeAlerts( scope , store , zones , active , choiceOf , aircraft , learning , now )
+	if err != nil { return }
+	told = told || found
 	// Someone with a map open is an asker, with or without areas of their own.
 	for user_id := range viewing {
 		if _ , has := areas[ user_id ]; has == false && active[ user_id ] { areas[ user_id ] = nil }
@@ -354,7 +360,14 @@ func ( engine *Engine ) seed( scope string , store *db.Store , now time.Time ) (
 	alerts , err := models.ListFlyoverAlerts( store , 0 )
 	if err != nil { return }
 	for _ , alert := range alerts {
-		if now.Sub( alert.CreatedAt ) > cooldown { break }
+		ago := now.Sub( alert.CreatedAt )
+		if ago > planeSeenBefore { break }
+		if alert.PlaneAlertID != "" {
+			// It may have been there ever since.
+			engine.sightings[ sightingKey{ alert.PlaneAlertID , alert.Hex } ] = &sighting{ counted: now , alerted: alert.CreatedAt }
+			continue
+		}
+		if ago > cooldown { continue }
 		key := sightingKey{ alert.ZoneID , alert.Hex }
 		if engine.sightings[ key ] == nil { engine.sightings[ key ] = &sighting{ counted: alert.CreatedAt , alerted: alert.CreatedAt } }
 	}

@@ -71,6 +71,7 @@
           <a class="nav-link" href="/account" data-nav="account"><i class="bi bi-person-circle" aria-hidden="true"></i><span class="nav-link-text"><span data-i18n="nav.account"></span><span id="sidebar-user" class="nav-link-sub"></span></span></a>
           <a class="nav-link" href="/map" data-nav="map"><i class="bi bi-map" aria-hidden="true"></i><span data-i18n="nav.map"></span></a>
           <a class="nav-link" href="/zones" data-nav="zones"><i class="bi bi-geo-alt" aria-hidden="true"></i><span data-i18n="nav.zones"></span></a>
+          <a class="nav-link" href="/plane-alerts" data-nav="plane-alerts"><i class="bi bi-bell" aria-hidden="true"></i><span data-i18n="nav.plane_alerts"></span></a>
           <a class="nav-link" href="/alerts" data-nav="alerts"><i class="bi bi-airplane" aria-hidden="true"></i><span data-i18n="nav.alerts"></span></a>
           <a class="nav-link" href="/analysis" data-nav="analysis"><i class="bi bi-bar-chart" aria-hidden="true"></i><span data-i18n="nav.analysis"></span></a>
           <a class="nav-link" href="/notifications" data-nav="notifications"><i class="bi bi-bell" aria-hidden="true"></i><span data-i18n="nav.notifications"></span></a>
@@ -970,6 +971,132 @@
           <section class="card" id="all-zones-card" hidden>
             <div class="card-body">
               <ul id="all-zones" class="list-unstyled d-flex flex-column gap-3 mb-0"></ul>
+            </div>
+          </section>
+        </section>
+
+        <!-- Chosen aircraft: js/plane_alerts.js. -->
+        <section class="view" data-view="plane-alerts" data-path="/plane-alerts" id="plane-alerts-panel" data-no-track hidden>
+          <h2 class="view-title" data-i18n="plane_alerts.heading"></h2>
+          <p class="view-description" data-i18n="plane_alerts.description"></p>
+          <div class="d-flex flex-wrap gap-2" data-write>
+            <button id="plane-add" type="button" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><span data-i18n="plane_alerts.add_button"></span></button>
+          </div>
+          <section class="card" id="plane-form-card" hidden>
+            <div class="card-body">
+              <h3 id="plane-form-title" class="card-title"></h3>
+              <form id="plane-form" class="d-flex flex-column gap-3" novalidate>
+                <p class="form-text mt-0 mb-0" data-i18n="plane_alerts.match_help"></p>
+                <div class="row g-3">
+                <div class="col-12 col-md-4">
+                  <label for="plane-callsigns" class="form-label" data-i18n="plane_alerts.callsigns_label"></label>
+                  <input id="plane-callsigns" class="form-control" type="text" maxlength="340" autocomplete="off" autocapitalize="characters" spellcheck="false" data-i18n-attr="placeholder:plane_alerts.callsigns_placeholder" />
+                </div>
+                <div class="col-12 col-md-4">
+                  <label for="plane-types" class="form-label" data-i18n="plane_alerts.types_label"></label>
+                  <input id="plane-types" class="form-control" type="text" maxlength="340" autocomplete="off" autocapitalize="characters" spellcheck="false" data-i18n-attr="placeholder:plane_alerts.types_placeholder" />
+                </div>
+                <div class="col-12 col-md-4">
+                  <label for="plane-registrations" class="form-label" data-i18n="plane_alerts.registrations_label"></label>
+                  <input id="plane-registrations" class="form-control" type="text" maxlength="340" autocomplete="off" autocapitalize="characters" spellcheck="false" data-i18n-attr="placeholder:plane_alerts.registrations_placeholder" />
+                </div>
+                </div>
+                <details id="plane-classes-fold">
+                  <summary data-i18n="plane_alerts.classes_label"></summary>
+                  <div id="plane-classes" class="plane-classes pt-2"></div>
+                </details>
+                <div class="form-check form-switch mb-0">
+                  <input id="plane-military" class="form-check-input" type="checkbox" role="switch" />
+                  <label for="plane-military" class="form-check-label" data-i18n="plane_alerts.military_label"></label>
+                </div>
+                <div class="row g-3">
+                  <div class="col-12 col-md-6">
+                    <label for="plane-distance" class="form-label" id="plane-distance-label"></label>
+                    <input id="plane-distance" class="form-control" type="number" min="1" max="250" step="any" required aria-describedby="plane-distance-help" />
+                  </div>
+                  <div class="col-12 col-md-6">
+                    <label for="plane-zone" class="form-label" data-i18n="plane_alerts.zone_label"></label>
+                    <select id="plane-zone" class="form-select"></select>
+                  </div>
+                  <div id="plane-distance-help" class="col-12 form-text mt-1" data-i18n="plane_alerts.distance_help"></div>
+                </div>
+                <div>
+                  <label for="plane-name" class="form-label" data-i18n="plane_alerts.name_label"></label>
+                  <input id="plane-name" class="form-control" type="text" maxlength="80" autocomplete="off" />
+                </div>
+                <div class="d-flex flex-column gap-1">
+                  <p class="fw-semibold mb-1" data-i18n="ways.heading"></p>
+                  <div id="plane-ways" class="d-flex flex-column gap-1">
+                    <div id="plane-push-row" class="d-flex align-items-center gap-2">
+                      <div class="form-check form-switch me-auto mb-0">
+                        <input id="plane-push" class="form-check-input" type="checkbox" role="switch" />
+                        <label for="plane-push" class="form-check-label" data-i18n="ways.push"></label>
+                      </div>
+                      <a id="plane-push-setup" class="small" href="/notifications/devices" data-i18n="ways.set_up" hidden></a>
+                    </div>
+                    <div id="plane-pushover-row" class="d-flex align-items-center gap-2">
+                      <div class="form-check form-switch me-auto mb-0">
+                        <input id="plane-pushover" class="form-check-input" type="checkbox" role="switch" />
+                        <label for="plane-pushover" class="form-check-label" data-i18n="ways.pushover"></label>
+                      </div>
+                      <a id="plane-pushover-setup" class="small" href="/notifications/pushover" data-i18n="ways.set_up" hidden></a>
+                    </div>
+                    <div id="plane-ipb-row" class="d-flex align-items-center gap-2">
+                      <div class="form-check form-switch me-auto mb-0">
+                        <input id="plane-ipb" class="form-check-input" type="checkbox" role="switch" />
+                        <label for="plane-ipb" class="form-check-label" data-i18n="ways.ipb"></label>
+                      </div>
+                      <a id="plane-ipb-setup" class="small" href="/notifications/ipb" data-i18n="ways.set_up" hidden></a>
+                    </div>
+                    <div id="plane-urgency-field">
+                      <label for="plane-urgency" class="form-label mt-2" data-i18n="ways.urgency_label"></label>
+                      <select id="plane-urgency" class="form-select" aria-describedby="plane-urgency-help">
+                        <option value="quiet" data-i18n="ways.urgency_quiet"></option>
+                        <option value="normal" data-i18n="ways.urgency_normal"></option>
+                        <option value="high" data-i18n="ways.urgency_high"></option>
+                        <option value="emergency" data-i18n="ways.urgency_emergency"></option>
+                      </select>
+                      <div id="plane-urgency-help" class="form-text"></div>
+                    </div>
+                    <div id="plane-sound-field" hidden>
+                      <label for="plane-sound" class="form-label mt-2" data-i18n="ways.sound_label"></label>
+                      <div class="input-group">
+                        <select id="plane-sound" class="form-select" aria-describedby="plane-sound-help"></select>
+                        <button id="plane-sound-test" class="btn btn-outline-secondary" type="button" data-i18n="ways.sound_test"></button>
+                      </div>
+                      <div id="plane-sound-help" class="form-text"></div>
+                    </div>
+                    <p id="plane-silent" class="alert alert-warning py-2 mb-0 mt-2" role="status" data-i18n="ways.silent" hidden></p>
+                  </div>
+                </div>
+                <div id="plane-quiet-field">
+                  <div class="form-check form-switch">
+                    <input id="plane-quiet" class="form-check-input" type="checkbox" role="switch" />
+                    <label for="plane-quiet" class="form-check-label" data-i18n="zones.quiet_label"></label>
+                  </div>
+                  <div id="plane-quiet-times" class="row g-2 pt-1" hidden>
+                    <div class="col-6">
+                      <label for="plane-quiet-from" class="form-label small" data-i18n="zones.quiet_from"></label>
+                      <input id="plane-quiet-from" class="form-control" type="time" />
+                    </div>
+                    <div class="col-6">
+                      <label for="plane-quiet-to" class="form-label small" data-i18n="zones.quiet_to"></label>
+                      <input id="plane-quiet-to" class="form-control" type="time" />
+                    </div>
+                  </div>
+                  <div class="form-text" data-i18n="plane_alerts.quiet_help"></div>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="submit" class="btn btn-primary" data-i18n="plane_alerts.save_button"></button>
+                  <button id="plane-cancel" type="button" class="btn btn-outline-secondary ms-auto" data-i18n="ui.cancel"></button>
+                </div>
+              </form>
+            </div>
+          </section>
+          <p id="plane-alerts-empty" class="text-body-secondary mb-0" data-i18n="plane_alerts.empty" hidden></p>
+          <section class="card" id="plane-alerts-card" hidden>
+            <div class="card-body">
+              <ul id="plane-alerts-list" class="list-unstyled d-flex flex-column gap-3 mb-0"></ul>
             </div>
           </section>
         </section>
@@ -2314,6 +2441,7 @@
   <script src="/js/alerts.js"></script>
   <script src="/js/analysis.js"></script>
   <script src="/js/ways.js"></script>
+  <script src="/js/plane_alerts.js"></script>
   <script src="/js/alert_times.js"></script>
   <script src="/js/notifications.js"></script>
   <script src="/js/server_notifications.js"></script>

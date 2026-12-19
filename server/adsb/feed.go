@@ -85,8 +85,9 @@ type Asker struct {
 	// are asked about in the turns Areas leave over, so that looking around
 	// does not hold up alerts.
 	Views [][]Area
-	// Learning is the circles only watched to learn what flies there. They
-	// share the turns of Views, and never cost a reserve source a request.
+	// Learning is the circles watched to learn what flies there, and the wide
+	// ones of plane alerts. They share the turns of Views, and never cost a
+	// reserve source a request.
 	Learning []Area
 	Keys     map[ string ]Key
 	// Choice is the sources they want asked.

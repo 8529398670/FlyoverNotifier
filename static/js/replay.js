@@ -298,6 +298,7 @@ const Replay = {
   // Why the zone alerted: what was expected, and what it counts.
   why( reply ) {
     const rule = reply.rule;
+    if ( this.alert.plane_alert_id ) return this.fill( "replay.why_plane" , { alert: this.alert.plane_alert_name , distance: Units.distance( this.alert.distance_m ) } );
     if ( !rule ) return "";
     const values = { distance: Units.distance( this.alert.distance_m ) , altitude: Units.height( this.alert.altitude_ft ) , db: this.alert.loudest_db.toFixed( 0 ) , least: rule.heard_above_db.toFixed( 0 ) };
     const overhead = rule.mode === "overhead";

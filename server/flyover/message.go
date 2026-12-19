@@ -26,6 +26,22 @@ func Link( alert *models.FlyoverAlert ) ( path string ) {
 	return
 }
 
+// MessageUntil is when an alert is no longer worth delivering: once the
+// aircraft has passed, or for a chosen one a while after it came near.
+func MessageUntil( alert *models.FlyoverAlert ) ( until time.Time ) {
+	until = alert.PassAt
+	if least := alert.CreatedAt.Add( 10 * time.Minute ); alert.PlaneAlertID != "" && until.Before( least ) { until = least }
+	return
+}
+
+// Tag is the same for alerts that replace one another on a device.
+func Tag( alert *models.FlyoverAlert ) ( tag string ) {
+	from := alert.ZoneID
+	if alert.PlaneAlertID != "" { from = alert.PlaneAlertID }
+	tag = from + "-" + alert.Hex
+	return
+}
+
 // Text is an alert's title and body, in the person's units.
 func Text( words Words , alert *models.FlyoverAlert , units string , now time.Time ) ( title string , body string ) {
 	kind := alert.Type
@@ -33,6 +49,10 @@ func Text( words Words , alert *models.FlyoverAlert , units string , now time.Ti
 	what := alert.Name
 	if kind != "" { what += " (" + kind + ")" }
 	if alert.Military { what = words( "alerts.military_prefix" ) + " " + what }
+	if alert.PlaneAlertID != "" {
+		title , body = planeText( words , alert , what , units )
+		return
+	}
 	left := alert.PassAt.Sub( now )
 	when := words( "alerts.in_now" )
 	switch {
@@ -45,8 +65,25 @@ func Text( words Words , alert *models.FlyoverAlert , units string , now time.Ti
 
 	template := words( "alerts.body_aside" )
 	if alert.Overhead { template = words( "alerts.body_overhead" ) }
+	body = fill( words , alert , units , template )
+	return
+}
+
+// planeText is the same for an alert about a chosen aircraft, which says where
+// it is and not where it will be.
+func planeText( words Words , alert *models.FlyoverAlert , what string , units string ) ( title string , body string ) {
+	title = strings.NewReplacer( "{aircraft}" , what , "{distance}" , distance( alert.DistanceM , units ) , "{zone}" , alert.ZoneName ).Replace( words( "alerts.plane_title" ) )
+	template := words( "alerts.plane_body" )
+	if alert.Overhead {
+		title = strings.NewReplacer( "{aircraft}" , what , "{zone}" , alert.ZoneName ).Replace( words( "alerts.plane_title_over" ) )
+	}
+	body = strings.ReplaceAll( fill( words , alert , units , template ) , "{alert}" , alert.PlaneAlertName )
+	return
+}
+
+func fill( words Words , alert *models.FlyoverAlert , units string , template string ) ( text string ) {
 	from := compass[ int( math.Round( geo.Normalize( alert.FromDeg ) / 45 ) ) % len( compass ) ]
-	body = strings.NewReplacer(
+	text = strings.NewReplacer(
 		"{zone}" , alert.ZoneName ,
 		"{direction}" , words( "alerts.from_" + from ) ,
 		"{altitude}" , height( alert.AltitudeFt , units ) ,

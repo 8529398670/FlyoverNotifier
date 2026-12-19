@@ -343,6 +343,8 @@ type alertRow struct {
 	LoudestDb    float64   `json:"loudest_db" jsonschema_description:"A rough estimate of how loud it would be at the zone."`
 	Overhead     bool      `json:"overhead"`
 	Quiet        bool      `json:"quiet" jsonschema_description:"It fell in the zone's quiet hours, so it was not sent."`
+	PlaneAlertID   string  `json:"plane_alert_id" jsonschema_description:"The plane alert it came from (GET /api/plane-alerts, plane_alerts_list over MCP), empty when a zone sent it. The zone is then the one it was nearest to, and distance_m and altitude_ft are as they were when you were alerted."`
+	PlaneAlertName string  `json:"plane_alert_name"`
 	Recorded     bool      `json:"recorded" jsonschema_description:"Its flight was recorded: see GET /api/alerts/{id}/replay."`
 }
 
@@ -350,7 +352,7 @@ func ( alertRow ) APIName() ( name string ) { name = "FlyoverAlert"; return }
 
 type listAlertsRequest struct {
 	Page
-	Q    string `json:"q,omitempty" query:"q" jsonschema_description:"Keep alerts whose aircraft, type or zone contains this, in any case."`
+	Q    string `json:"q,omitempty" query:"q" jsonschema_description:"Keep alerts whose aircraft, type, zone or plane alert contains this, in any case."`
 	Sort string `json:"sort,omitempty" query:"sort" jsonschema:"enum=created_at,enum=name,enum=zone_name,enum=altitude_ft,enum=distance_m" jsonschema_description:"Field to sort the whole list by. Newest first without it."`
 	Direction
 }
@@ -375,9 +377,10 @@ func ( handlers *Handlers ) listAlerts( c fiber.Ctx , in *listAlertsRequest ) ( 
 			Registration: alert.Registration , Type: alert.Type , Description: alert.Description , Icon: flyover.AlertIcon( alert ) , Military: alert.Military,
 			CreatedAt: alert.CreatedAt , PassAt: alert.PassAt , DistanceM: alert.DistanceM , AltitudeFt: alert.AltitudeFt,
 			FromDeg: alert.FromDeg , LoudestDb: alert.LoudestDb , Overhead: alert.Overhead , Quiet: alert.Quiet , Recorded: alert.Recorded,
+			PlaneAlertID: alert.PlaneAlertID , PlaneAlertName: alert.PlaneAlertName,
 		} )
 	}
 	reply = &alertsReply{}
-	reply.Alerts , reply.Paged = sortedPage( matchRows( rows , in.Q , "name" , "type" , "description" , "zone_name" , "registration" ) , in.Sort , in.Direction , in.Page )
+	reply.Alerts , reply.Paged = sortedPage( matchRows( rows , in.Q , "name" , "type" , "description" , "zone_name" , "registration" , "plane_alert_name" ) , in.Sort , in.Direction , in.Page )
 	return
 }

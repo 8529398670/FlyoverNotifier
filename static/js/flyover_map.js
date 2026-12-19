@@ -617,8 +617,9 @@ const FlyoverMap = {
   addPopup( marker ) {
     const card = Dom.el( "div" , { class: "flight-card" } );
     const links = Dom.el( "div" , { class: "flight-links" } );
+    const alert = Dom.el( "details" , { class: "flight-alert" , attrs: { "data-write": "" } } );
     marker.popupCard = card;
-    marker.bindPopup( Dom.el( "div" , { children: [ card , links ] } ) , {
+    marker.bindPopup( Dom.el( "div" , { children: [ card , alert , links ] } ) , {
       className: "flight-popup",
       minWidth: 272,
       maxWidth: 272,
@@ -627,8 +628,20 @@ const FlyoverMap = {
       autoPanPaddingTopLeft: window.matchMedia( "(max-width: 575.98px)" ).matches ? [ 2 , 8 ] : [ 48 , 8 ],
       autoPanPaddingBottomRight: [ 2 , 8 ],
     } );
+    // Unfolded it is taller, so it is moved into sight. That puts it in the page
+    // again, which loses the focus.
+    alert.addEventListener( "toggle" , () => {
+      if ( !alert.open || !marker.isPopupOpen() ) return;
+      const popup = marker.getPopup();
+      popup.options.autoPan = true;
+      popup.update();
+      popup.options.autoPan = false;
+      alert.querySelector( "summary" ).focus( { preventScroll: true } );
+    } );
     marker.on( "popupopen" , () => {
       links.replaceChildren( ...this.links( marker.aircraft ) );
+      alert.open = false;
+      alert.replaceChildren( ...this.alertChoices( marker.aircraft ) );
       marker.popupHeight = 0;
       // On a map too short for all of it, it scrolls.
       marker.getPopup().options.maxHeight = Math.max( 160 , this.map.getSize().y - 80 );
@@ -731,6 +744,16 @@ const FlyoverMap = {
     const minutes = Math.max( 0 , Math.round( milliseconds / 60000 ) );
     if ( minutes < 60 ) return I18n.get( "map.length_minutes" ).replace( "{minutes}" , String( minutes ) );
     return I18n.get( "map.length_hours" ).replace( "{hours}" , String( Math.floor( minutes / 60 ) ) ).replace( "{minutes}" , String( minutes % 60 ) );
+  },
+
+  // Sets up an alert for this aircraft, or for others like it.
+  alertChoices( aircraft ) {
+    return [ Dom.el( "summary" , { text: I18n.get( "plane_alerts.choose" ) } ) ].concat( PlaneAlerts.choicesFor( aircraft ).map( ( choice ) => Dom.el( "button" , {
+      class: "btn btn-sm btn-outline-secondary",
+      text: choice.text,
+      attrs: { type: "button" },
+      on: { click: () => PlaneAlerts.start( choice.filled ) },
+    } ) ) );
   },
 
   // Where to read more about an aircraft.

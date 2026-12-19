@@ -451,25 +451,25 @@ func proxyHeader( cfg *config.Config ) ( result string ) {
 }
 
 // sendAlert words an alert for the person it is for, and sends it the ways
-// their zone says.
+// their zone or plane alert says.
 func sendAlert( manager *instances.Manager , notifier *push.Notifier , lang *language.Language ) ( send flyover.Alerter ) {
-	send = func( scope string , zone *models.Zone , alert *models.FlyoverAlert ) {
-		if zone.Push == false && zone.Pushover == false && zone.IPB == false { return }
+	send = func( scope string , alert *models.FlyoverAlert , ways models.AlertWays ) {
+		if ways.Push == false && ways.Pushover == false && ways.IPB == false { return }
 		units := models.UnitsUS
 		if store , release , err := manager.Acquire( scope ); err == nil {
-			if prefs , prefs_err := models.GetFlyoverPrefs( store , zone.UserID ); prefs_err == nil { units = prefs.Units }
+			if prefs , prefs_err := models.GetFlyoverPrefs( store , alert.UserID ); prefs_err == nil { units = prefs.Units }
 			release()
 		}
 		title , body := flyover.Text( lang.Get , alert , units , time.Now() )
-		notifier.Send( scope , zone.UserID , push.Message{
+		notifier.Send( scope , alert.UserID , push.Message{
 			Title: title,
 			Body:  body,
 			Path:  flyover.Link( alert ),
-			Tag:   zone.ID + "-" + alert.Hex,
-			Until: alert.PassAt,
-			Urgency: zone.Urgency,
-			Sound: zone.Sound,
-		} , push.Ways{ Push: zone.Push , Pushover: zone.Pushover , IPB: zone.IPB } )
+			Tag:   flyover.Tag( alert ),
+			Until: flyover.MessageUntil( alert ),
+			Urgency: ways.Urgency,
+			Sound: ways.Sound,
+		} , push.Ways{ Push: ways.Push , Pushover: ways.Pushover , IPB: ways.IPB } )
 	}
 	return
 }

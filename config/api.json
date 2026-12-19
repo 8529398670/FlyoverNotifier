@@ -738,6 +738,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "plane_alert_id": {
+            "description": "The plane alert it came from (GET /api/plane-alerts, plane_alerts_list over MCP), empty when a zone sent it. The zone is then the one it was nearest to, and distance_m and altitude_ft are as they were when you were alerted.",
+            "type": "string"
+          },
+          "plane_alert_name": {
+            "type": "string"
+          },
           "quiet": {
             "description": "It fell in the zone's quiet hours, so it was not sent.",
             "type": "boolean"
@@ -773,6 +780,8 @@
           "name",
           "overhead",
           "pass_at",
+          "plane_alert_id",
+          "plane_alert_name",
           "quiet",
           "recorded",
           "registration",
@@ -2232,6 +2241,127 @@
         "required": [
           "label",
           "name"
+        ],
+        "type": "object"
+      },
+      "PlaneAlert": {
+        "properties": {
+          "callsigns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "classes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "distance_m": {
+            "type": "number"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "in_reach": {
+            "description": "How many aircraft match and are near enough right now, as far as they have been looked for. One that is switched off is not looked for.",
+            "type": "integer"
+          },
+          "ipb": {
+            "type": "boolean"
+          },
+          "military_only": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "names": {
+            "description": "The first few of those, nearest first.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "no_place": {
+            "description": "True when there is nowhere to measure from: its zone is gone, no zone is switched on, or the zone follows you and does not know where you are. It tells about nothing until then.",
+            "type": "boolean"
+          },
+          "push": {
+            "type": "boolean"
+          },
+          "pushover": {
+            "type": "boolean"
+          },
+          "quiet_from": {
+            "type": "string"
+          },
+          "quiet_to": {
+            "type": "string"
+          },
+          "registrations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sound": {
+            "type": "string"
+          },
+          "time_zone": {
+            "type": "string"
+          },
+          "types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "urgency": {
+            "enum": [
+              "quiet",
+              "normal",
+              "high",
+              "emergency"
+            ],
+            "type": "string"
+          },
+          "zone_id": {
+            "description": "Empty for any zone that is switched on.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "callsigns",
+          "classes",
+          "created_at",
+          "distance_m",
+          "enabled",
+          "id",
+          "in_reach",
+          "ipb",
+          "military_only",
+          "name",
+          "names",
+          "no_place",
+          "push",
+          "pushover",
+          "quiet_from",
+          "quiet_to",
+          "registrations",
+          "sound",
+          "time_zone",
+          "types",
+          "urgency",
+          "zone_id"
         ],
         "type": "object"
       },
@@ -11115,7 +11245,7 @@
             }
           },
           {
-            "description": "Keep alerts whose aircraft, type or zone contains this, in any case.",
+            "description": "Keep alerts whose aircraft, type, zone or plane alert contains this, in any case.",
             "in": "query",
             "name": "q",
             "schema": {
@@ -21946,6 +22076,619 @@
           }
         ],
         "summary": "Suggest places while someone types",
+        "tags": [
+          "Flyovers"
+        ]
+      }
+    },
+    "/api/plane-alerts": {
+      "get": {
+        "description": "The aircraft you chose to hear about, by callsign, type, class or registration, and how many of them are near enough now. Nobody else can see them.",
+        "operationId": "get_api_plane_alerts",
+        "parameters": [
+          {
+            "description": "Rows to return. Default 200.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip: the next value of the previous page.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "classes": {
+                      "description": "Every class an alert can be for.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "max": {
+                      "description": "The most one person may have.",
+                      "type": "integer"
+                    },
+                    "next": {
+                      "description": "Offset of the next page, or null on the last one.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "plane_alerts": {
+                      "items": {
+                        "$ref": "#/components/schemas/PlaneAlert"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "classes",
+                    "max",
+                    "next",
+                    "plane_alerts",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List your plane alerts",
+        "tags": [
+          "Flyovers"
+        ]
+      },
+      "post": {
+        "description": "You are alerted when an aircraft that matches comes within the distance of your zones, whether or not it can be heard there or is heading there. Once for each aircraft, and again only after it was away for 15 minutes. Those already there when you create it are not alerted about. Give at least one of callsigns, types, classes, registrations and military_only.",
+        "operationId": "post_api_plane_alerts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "callsigns": {
+                    "description": "Such as JIA5420, or JIA* for an airline. * is any characters and ? any one, in any case. Here, in types and in registrations, any one entry is enough, and every field that has any must match.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "classes": {
+                    "description": "Classes of aircraft, such as helicopter or tanker: classes in GET /api/plane-alerts has them all, and icon in GET /api/aircraft is an aircraft's.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 30,
+                    "type": "array"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "distance_m": {
+                    "description": "How near it has to come to the edge of the zone, in meters: 1609 to 402336 (250 miles). Large distances ask the sources about more sky.",
+                    "maximum": 402337,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "ipb": {
+                    "description": "Send through iPB.",
+                    "type": "boolean"
+                  },
+                  "military_only": {
+                    "description": "Only military aircraft. On its own, every one of them.",
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "description": "Left out, it is named after what it matches.",
+                    "maxLength": 80,
+                    "type": "string"
+                  },
+                  "push": {
+                    "description": "Send to your own devices.",
+                    "type": "boolean"
+                  },
+                  "pushover": {
+                    "description": "Send through Pushover.",
+                    "type": "boolean"
+                  },
+                  "quiet_from": {
+                    "description": "HH:MM. Alerts from here to quiet_to are kept in the history and not sent.",
+                    "type": "string"
+                  },
+                  "quiet_to": {
+                    "description": "HH:MM, which may be the next morning.",
+                    "type": "string"
+                  },
+                  "registrations": {
+                    "description": "Registrations, such as N123AB or N*PD, or aircraft addresses (hex).",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "sound": {
+                    "description": "What Pushover plays, as for a zone.",
+                    "maxLength": 64,
+                    "type": "string"
+                  },
+                  "time_zone": {
+                    "description": "The time zone of the quiet hours, such as America/New_York.",
+                    "type": "string"
+                  },
+                  "types": {
+                    "description": "ICAO aircraft types, such as C17, B74* or CRJ?.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "urgency": {
+                    "description": "As for a zone. high when left out.",
+                    "enum": [
+                      "quiet",
+                      "normal",
+                      "high",
+                      "emergency"
+                    ],
+                    "type": "string"
+                  },
+                  "zone_id": {
+                    "description": "The zone it has to come near, from GET /api/zones (zones_list over MCP). Left out, any that is switched on.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "distance_m",
+                  "enabled",
+                  "ipb",
+                  "push",
+                  "pushover"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaneAlert"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Create a plane alert",
+        "tags": [
+          "Flyovers"
+        ]
+      }
+    },
+    "/api/plane-alerts/{plane_alert_id}": {
+      "post": {
+        "description": "Replaces every setting, so send them all.",
+        "operationId": "post_api_plane_alerts_plane_alert_id",
+        "parameters": [
+          {
+            "description": "The plane alert's id, from GET /api/plane-alerts (plane_alerts_list over MCP).",
+            "in": "path",
+            "name": "plane_alert_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "callsigns": {
+                    "description": "Such as JIA5420, or JIA* for an airline. * is any characters and ? any one, in any case. Here, in types and in registrations, any one entry is enough, and every field that has any must match.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "classes": {
+                    "description": "Classes of aircraft, such as helicopter or tanker: classes in GET /api/plane-alerts has them all, and icon in GET /api/aircraft is an aircraft's.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 30,
+                    "type": "array"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "distance_m": {
+                    "description": "How near it has to come to the edge of the zone, in meters: 1609 to 402336 (250 miles). Large distances ask the sources about more sky.",
+                    "maximum": 402337,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "ipb": {
+                    "description": "Send through iPB.",
+                    "type": "boolean"
+                  },
+                  "military_only": {
+                    "description": "Only military aircraft. On its own, every one of them.",
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "description": "Left out, it is named after what it matches.",
+                    "maxLength": 80,
+                    "type": "string"
+                  },
+                  "push": {
+                    "description": "Send to your own devices.",
+                    "type": "boolean"
+                  },
+                  "pushover": {
+                    "description": "Send through Pushover.",
+                    "type": "boolean"
+                  },
+                  "quiet_from": {
+                    "description": "HH:MM. Alerts from here to quiet_to are kept in the history and not sent.",
+                    "type": "string"
+                  },
+                  "quiet_to": {
+                    "description": "HH:MM, which may be the next morning.",
+                    "type": "string"
+                  },
+                  "registrations": {
+                    "description": "Registrations, such as N123AB or N*PD, or aircraft addresses (hex).",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "sound": {
+                    "description": "What Pushover plays, as for a zone.",
+                    "maxLength": 64,
+                    "type": "string"
+                  },
+                  "time_zone": {
+                    "description": "The time zone of the quiet hours, such as America/New_York.",
+                    "type": "string"
+                  },
+                  "types": {
+                    "description": "ICAO aircraft types, such as C17, B74* or CRJ?.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "urgency": {
+                    "description": "As for a zone. high when left out.",
+                    "enum": [
+                      "quiet",
+                      "normal",
+                      "high",
+                      "emergency"
+                    ],
+                    "type": "string"
+                  },
+                  "zone_id": {
+                    "description": "The zone it has to come near, from GET /api/zones (zones_list over MCP). Left out, any that is switched on.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "distance_m",
+                  "enabled",
+                  "ipb",
+                  "push",
+                  "pushover"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaneAlert"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Change a plane alert",
+        "tags": [
+          "Flyovers"
+        ]
+      }
+    },
+    "/api/plane-alerts/{plane_alert_id}/delete": {
+      "post": {
+        "description": "It can be put back for 10 minutes.",
+        "operationId": "post_api_plane_alerts_plane_alert_id_delete",
+        "parameters": [
+          {
+            "description": "The plane alert's id, from GET /api/plane-alerts (plane_alerts_list over MCP).",
+            "in": "path",
+            "name": "plane_alert_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Delete a plane alert",
+        "tags": [
+          "Flyovers"
+        ]
+      }
+    },
+    "/api/plane-alerts/{plane_alert_id}/restore": {
+      "post": {
+        "description": "Undoes a delete from the last 10 minutes.",
+        "operationId": "post_api_plane_alerts_plane_alert_id_restore",
+        "parameters": [
+          {
+            "description": "The plane alert's id, from GET /api/plane-alerts (plane_alerts_list over MCP).",
+            "in": "path",
+            "name": "plane_alert_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Put a deleted plane alert back",
         "tags": [
           "Flyovers"
         ]

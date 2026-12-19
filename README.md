@@ -219,6 +219,35 @@ before the warning time, so it does not shorten the warning. Two exceptions:
 Tapping an alert opens the map at that aircraft, with its details open. Once it
 is out of range, the alert's replay opens instead.
 
+### Alerts for chosen aircraft
+
+**Plane alerts** tells you when an aircraft you choose comes near your zones,
+whether or not you could hear it or it is heading there. Choose by any of these:
+
+| Field | Examples |
+| --- | --- |
+| Callsign | `JIA5420`, or `JIA*` for an airline |
+| Aircraft type | `C17`, `B74*`, `CRJ?` |
+| Registration or address | `N123AB`, `N*PD` |
+| Class of aircraft | Helicopter, fighter, refueling tanker and the others on the map |
+| Only military | On its own, every military aircraft |
+
+An aircraft has to match every field you fill in, and any one entry of a field
+is enough. `*` stands for anything and `?` for one character.
+
+**Alert me about this**, in the details of any aircraft on the map, opens the
+form filled in with its callsign, airline, registration, type or class.
+
+- It alerts within the distance you set, up to 250 miles from the edge of one
+  zone or of any that is on. It does not find aircraft farther away than that.
+- It alerts once for each aircraft, and again only after 15 minutes away. Those
+  already there when you save it are not alerted about.
+- Each has its own ways to notify you, urgency, sound, quiet hours and switch. A
+  zone's alert times and quiet hours do not apply to it.
+- Large distances cover more sky, which can make positions update less often.
+- The alerts are listed under **Past alerts** with the others, with **Replay**
+  and **Live**.
+
 ### Replaying an alert
 
 **Replay**, beside each alert under **Past alerts**, plays the flight on a map:

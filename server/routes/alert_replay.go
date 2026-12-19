@@ -98,7 +98,7 @@ func newReplayJudge( alert *models.FlyoverAlert , zone *models.ReplayZone , rule
 // nil when it is gone: its settings stand in for a rule that was not kept.
 func recordedJudge( alert *models.FlyoverAlert , replay *models.AlertReplay , zone *models.Zone ) ( judge *replayJudge ) {
 	judge = newReplayJudge( alert , replay.Zone , replay.Rule )
-	if judge.rule == nil && zone != nil { judge.rule = flyover.RuleOf( alert , &zone.ZoneSettings ) }
+	if judge.rule == nil && zone != nil && alert.PlaneAlertID == "" { judge.rule = flyover.RuleOf( alert , &zone.ZoneSettings ) }
 	return
 }
 
