@@ -62,6 +62,9 @@ const (
 	BucketPlaceSearches = "place_searches"
 	// BucketFlyoverAlerts is each person's alert history. See models/flyover_alert.go.
 	BucketFlyoverAlerts = "flyover_alerts"
+	// BucketAlertReplays is the flight behind each of those alerts. See
+	// models/alert_replay.go.
+	BucketAlertReplays  = "alert_replays"
 	// BucketZoneTraffic is what has flown near each zone, an hour to a record.
 	// See models/traffic.go.
 	BucketZoneTraffic   = "zone_traffic"
@@ -84,7 +87,7 @@ const (
 	BucketSchema      = "schema"
 )
 
-var bucketNames = []string{ BucketUsers , BucketSessions , BucketLoginTokens , BucketAPIKeys , BucketInviteLinks , BucketSignInChallenges , BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketFiles , BucketIPNames , BucketViewLinks , BucketMirrors , BucketMirrorLinks , BucketZones , BucketMaps , BucketMapShares , BucketPlaceSearches , BucketFlyoverAlerts , BucketZoneTraffic , BucketFlyoverPrefs , BucketSources , BucketPushSubscriptions , BucketPushKeys , BucketInstances , BucketMeta , BucketSchema }
+var bucketNames = []string{ BucketUsers , BucketSessions , BucketLoginTokens , BucketAPIKeys , BucketInviteLinks , BucketSignInChallenges , BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketFiles , BucketIPNames , BucketViewLinks , BucketMirrors , BucketMirrorLinks , BucketZones , BucketMaps , BucketMapShares , BucketPlaceSearches , BucketFlyoverAlerts , BucketAlertReplays , BucketZoneTraffic , BucketFlyoverPrefs , BucketSources , BucketPushSubscriptions , BucketPushKeys , BucketInstances , BucketMeta , BucketSchema }
 
 type Store struct {
 	bolt          *bolt.DB

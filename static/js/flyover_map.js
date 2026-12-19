@@ -142,6 +142,21 @@ const FlyoverMap = {
   credit: "",
   creditTimer: null,
 
+  openStreetMap( provider ) {
+    const credits = [ "&copy; <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap</a>" ];
+    // The search's free plan asks for this.
+    if ( provider === "geoapify" ) credits.push( "Powered by <a href=\"https://www.geoapify.com/\" target=\"_blank\" rel=\"noopener\">Geoapify</a>" );
+    // crossOrigin: this page only takes a picture from another site when it
+    // is asked for that way (Cross-Origin-Embedder-Policy). referrerPolicy:
+    // OpenStreetMap refuses tiles to a page that does not say where it is.
+    return L.tileLayer( "https://tile.openstreetmap.org/{z}/{x}/{y}.png" , {
+      maxZoom: 19,
+      crossOrigin: "anonymous",
+      referrerPolicy: "strict-origin-when-cross-origin",
+      attribution: credits.join( " | " ),
+    } );
+  },
+
   setBase( provider ) {
     if ( this.baseLayer && this.provider === provider ) return;
     this.provider = provider;
@@ -161,18 +176,7 @@ const FlyoverMap = {
       } );
       this.baseLayer.on( "load" , paint );
     } else {
-      // crossOrigin: this page only takes a picture from another site when it
-      // is asked for that way (Cross-Origin-Embedder-Policy). referrerPolicy:
-      // OpenStreetMap refuses tiles to a page that does not say where it is.
-      const credits = [ "&copy; <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap</a>" ];
-      // The search's free plan asks for this.
-      if ( provider === "geoapify" ) credits.push( "Powered by <a href=\"https://www.geoapify.com/\" target=\"_blank\" rel=\"noopener\">Geoapify</a>" );
-      this.baseLayer = L.tileLayer( "https://tile.openstreetmap.org/{z}/{x}/{y}.png" , {
-        maxZoom: 19,
-        crossOrigin: "anonymous",
-        referrerPolicy: "strict-origin-when-cross-origin",
-        attribution: credits.join( " | " ),
-      } );
+      this.baseLayer = this.openStreetMap( provider );
     }
     this.baseLayer.addTo( this.map );
     if ( !this.googleMark ) {

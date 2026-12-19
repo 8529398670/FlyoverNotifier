@@ -63,6 +63,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`admin_sync_mirror`](#admin_sync_mirror) | [`POST /api/admin/mirrors/{mirror_id}/sync`](api.md#post-apiadminmirrorsmirror_idsync) | admin keys | Bring a mirror up to date now (admin) |
 | [`aircraft_flight`](#aircraft_flight) | [`GET /api/aircraft/{hex}/flight`](api.md#get-apiaircrafthexflight) | any key | Where an aircraft is flying from and to, and where it has been |
 | [`aircraft_list`](#aircraft_list) | [`GET /api/aircraft`](api.md#get-apiaircraft) | any key | Aircraft on the map, or around you and your zones |
+| [`alert_replay`](#alert_replay) | [`GET /api/alerts/{id}/replay`](api.md#get-apialertsidreplay) | any key | The flight behind a past alert |
 | [`alerts_list`](#alerts_list) | [`GET /api/alerts`](api.md#get-apialerts) | any key | Your past alerts |
 | [`cancel_my_login_link`](#cancel_my_login_link) | [`POST /api/account/login-link/cancel`](api.md#post-apiaccountlogin-linkcancel) | any key | Stop your own login link working |
 | [`create_my_login_link`](#create_my_login_link) | [`POST /api/account/login-link`](api.md#post-apiaccountlogin-link) | any key | A login link for yourself |
@@ -1076,6 +1077,22 @@ With south, west, north and east: every aircraft in that box, wherever it is, an
 | `south` | number or null | no | -90 to 90 | With west, north and east: the part of the map to show, instead of what is around you and your zones. Positions there are then looked for, for 20 seconds after you last asked. |
 | `view` | string | no | at most 32 characters | Any word, to tell apart several boxes you are watching at once: up to 3. |
 | `west` | number or null | no | -180 to 180 | More than east when the box crosses the 180th meridian. |
+
+## alert_replay
+
+Where the aircraft was predicted to go when you were alerted, where it really went, and how near it came. Alerts from before flights were recorded have an estimated line at most.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/alerts/{id}/replay`](api.md#get-apialertsidreplay) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `id` | string | yes | at most 64 characters | The alert's id, from GET /api/alerts (alerts_list over MCP). |
 
 ## alerts_list
 

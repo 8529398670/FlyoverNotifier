@@ -2437,6 +2437,33 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "The flight behind a past alert"
+      },
+      "description": "Where the aircraft was predicted to go when you were alerted, where it really went, and how near it came. Alerts from before flights were recorded have an estimated line at most.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The alert's id, from GET /api/alerts (alerts_list over MCP).",
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "alert_replay",
+      "route": "GET /api/alerts/{id}/replay",
+      "title": "The flight behind a past alert"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Your past alerts"
       },
       "description": "Every aircraft you were alerted about, as it was predicted at that moment, newest first. Kept for flyover.history_days.",

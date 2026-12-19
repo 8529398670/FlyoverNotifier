@@ -1327,6 +1327,7 @@ alerts:
   table_distance: "Passed"
   table_altitude: "Altitude"
   table_warning: "Warning"
+  table_actions: "Actions"
   over: "Overhead"
   # How long before the pass the alert was sent.
   warning_seconds: "{count} sec"
@@ -1349,6 +1350,39 @@ alerts:
   from_nw: "northwest"
   test_title: "Test alert"
   test_body: "Alerts can reach you here."
+
+# The flight behind a past alert (static/js/replay.js).
+replay:
+  button: "Replay"
+  # An alert from before flights were recorded.
+  button_path: "Show path"
+  title: "{aircraft} at {zone}"
+  play: "Play"
+  pause: "Pause"
+  time_label: "Time in the flight"
+  speed_label: "Speed"
+  # {time} is a time of day, {distance} how far from the zone's edge, and
+  # {difference} one of the three below.
+  passed_over: "It flew over {zone} at {time}, {difference}."
+  passed_aside: "It came within {distance} of {zone} at {time}, {difference}."
+  as_predicted: "when predicted"
+  later: "{count} sec later than predicted"
+  earlier: "{count} sec earlier than predicted"
+  no_zone: "This zone goes where you go. Where you were is never saved, so only the flight is shown."
+  no_pass: "The recording ends before its nearest point to {zone}."
+  live: "Still being recorded. Open it again in a few minutes for the rest."
+  too_short: "Too little of this flight was heard to replay it."
+  estimated: "Approximate path. This alert is from before flights were recorded, so there is no replay. The zone is drawn where it is now."
+  none: "Too little was saved about this alert to draw its path. Newer alerts are recorded and can be replayed."
+  key_flown: "Where it flew"
+  key_predicted: "Predicted when you were alerted"
+  key_estimated: "Approximate path"
+  key_alert: "When you were alerted"
+  key_nearest: "Nearest to the zone"
+  # The moment shown, {when} from the two below.
+  now: "{time} · {when}"
+  before_alert: "{length} before the alert"
+  after_alert: "{length} after the alert"
 
 # What usually flies near a zone (static/js/analysis.js).
 analysis:

@@ -2,6 +2,7 @@
 const Alerts = {
   init() {
     Dom.show( Dom.get( "alerts-panel" ) , true );
+    Replay.init();
     Pager.search( "alerts-table" , "alerts-search" , () => this.refresh() );
     Pager.sortable( "alerts-table" , () => this.refresh() );
     Changes.watch( "flyover_alerts" , { screen: "alerts" , refresh: () => this.refresh() } );
@@ -17,6 +18,17 @@ const Alerts = {
     return Dom.el( "span" , { text } );
   },
 
+  // An alert from before flights were recorded has only its path to show.
+  replayButton( alert ) {
+    const text = I18n.get( alert.recorded ? "replay.button" : "replay.button_path" );
+    return Dom.el( "button" , {
+      class: "btn btn-sm btn-outline-secondary text-nowrap",
+      attrs: { type: "button" , "aria-label": text + ": " + alert.name },
+      text,
+      on: { click: () => Replay.open( alert ) },
+    } );
+  },
+
   refresh() {
     return Pager.load( "alerts-table" , "alerts" ,
       ( offset ) => Api.request( "/api/alerts" + Api.query( Object.assign( { offset } , Pager.params( "alerts-table" ) ) ) ) ,
@@ -25,11 +37,12 @@ const Alerts = {
         if ( alert.military ) name.appendChild( Dom.badge( I18n.get( "map.military" ) , "dark" ) );
         Dom.get( "alerts-table" ).querySelector( "tbody" ).appendChild( Dom.el( "tr" , { attrs: { "data-key": "alert-" + alert.id } , children: [
           Dom.el( "td" , { children: [ name , Dom.el( "div" , { class: "small text-body-secondary" , text: alert.description || alert.type } ) ] } ),
-          Dom.el( "td" , { class: "text-break" , text: [ alert.zone_name , alert.map_name ].filter( Boolean ).join( " · " ) } ),
+          Dom.el( "td" , { class: "text-break alert-zone" , text: [ alert.zone_name , alert.map_name ].filter( Boolean ).join( " · " ) } ),
           Dom.el( "td" , { children: [ Dom.when( alert.created_at ) ] } ),
           Dom.el( "td" , { text: alert.overhead ? I18n.get( "alerts.over" ) : Units.distance( alert.distance_m ) } ),
           Dom.el( "td" , { text: Units.height( alert.altitude_ft ) } ),
           Dom.el( "td" , { children: [ this.warning( alert ) ] } ),
+          Dom.el( "td" , { class: "text-md-end" , children: [ this.replayButton( alert ) ] } ),
         ] } ) );
       } );
   },

@@ -6,6 +6,7 @@
 //   - hearing.go estimates how loud it will be there;
 //   - live.go holds where people are, for zones that follow them;
 //   - traffic.go keeps what flies near each zone, for server/analysis;
+//   - replay.go records the flight behind each alert, to play it again;
 //   - engine.go puts it together every few seconds and decides who to tell;
 //   - message.go is the words.
 package flyover

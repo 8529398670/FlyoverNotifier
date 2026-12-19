@@ -38,6 +38,9 @@ type FlyoverAlert struct {
 	Overhead   bool      `json:"overhead"`
 	// Quiet is an alert that fell in the zone's quiet hours: kept, not sent.
 	Quiet bool `json:"quiet"`
+	// Recorded is whether its flight was followed: see AlertReplay. Alerts from
+	// before that was done have none.
+	Recorded bool `json:"recorded,omitempty"`
 }
 
 // SaveFlyoverAlert gives the alert its id and stores it.
@@ -192,6 +195,10 @@ func PurgeFlyover( store *db.Store , keep time.Duration ) ( removed int , err er
 			{ db.BucketFlyoverAlerts , func() any { return &FlyoverAlert{} } , func( item any ) bool {
 				alert := item.( *FlyoverAlert )
 				return here[ alert.UserID ] == false || alert.CreatedAt.Before( oldest )
+			} },
+			{ db.BucketAlertReplays , func() any { return &AlertReplay{} } , func( item any ) bool {
+				replay := item.( *AlertReplay )
+				return here[ replay.UserID ] == false || replay.CreatedAt.Before( oldest )
 			} },
 			{ db.BucketFlyoverPrefs , func() any { return &FlyoverPrefs{} } , func( item any ) bool { return here[ item.( *FlyoverPrefs ).UserID ] == false } },
 			{ db.BucketSources , func() any { return &SourceRecord{} } , func( item any ) bool {

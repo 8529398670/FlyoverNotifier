@@ -4528,6 +4528,7 @@ Text, as `text/plain`.
 | GET | [`/api/aircraft`](#get-apiaircraft) | Aircraft on the map, or around you and your zones | browser session or API key, anyone signed in |
 | GET | [`/api/aircraft/{hex}/flight`](#get-apiaircrafthexflight) | Where an aircraft is flying from and to, and where it has been | browser session or API key, anyone signed in |
 | GET | [`/api/alerts`](#get-apialerts) | Your past alerts | browser session or API key, anyone signed in |
+| GET | [`/api/alerts/{id}/replay`](#get-apialertsidreplay) | The flight behind a past alert | browser session or API key, anyone signed in |
 | POST | [`/api/chosen-map`](#post-apichosen-map) | Choose the map your devices show | browser session or API key, anyone signed in |
 | POST | [`/api/elevation`](#post-apielevation) | Look up the ground's height | browser session or API key, anyone signed in |
 | POST | [`/api/location`](#post-apilocation) | Say where you are | browser session or API key, anyone signed in |
@@ -4701,6 +4702,38 @@ Every aircraft you were alerted about, as it was predicted at that moment, newes
 | `alerts` | array of [`FlyoverAlert`](#flyoveralert) | yes |  |  |
 | `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
 | `total` | integer | yes |  |  |
+
+### GET /api/alerts/{id}/replay
+
+The flight behind a past alert
+
+Where the aircraft was predicted to go when you were alerted, where it really went, and how near it came. Alerts from before flights were recorded have an estimated line at most.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`alert_replay`](mcp.md#alert_replay) |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `id` | path | string | yes | at most 64 characters | The alert's id, from GET /api/alerts (alerts_list over MCP). |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `flown` | array of [`ReplayFix`](#replayfix) | yes |  | Where it went, from up to 5 minutes before the alert to 2 minutes after the expected pass. |
+| `kind` | string | yes | one of `recorded`, `estimated`, `none` | recorded: flown and predicted hold the flight. estimated: the alert is from before flights were recorded, and line is a straight line worked out from what was kept. none: too little was kept for that. |
+| `line` | array of object | yes |  | The estimated line, in the direction it flew. Empty unless kind is estimated. |
+| `line[].lat` | number | yes |  |  |
+| `line[].lon` | number | yes |  |  |
+| `live` | boolean | yes |  | True while it is still being recorded. |
+| `nearest` | [`ReplayNearest`](#replaynearest) or null | yes |  | Where it really came nearest to the zone. Null when not known, or not reached in what was recorded. |
+| `predicted` | array of [`ReplayFix`](#replayfix) | yes |  | Where it was expected to go when the alert was sent. |
+| `zone` | [`ReplayZone`](#replayzone) or null | yes |  | The zone as it was then, or for an alert that was not recorded as it is now. Null for a zone that follows you, whose place is never kept, and for one that is gone. |
 
 ### POST /api/chosen-map
 
@@ -6630,6 +6663,7 @@ The shapes the routes above refer to by name.
 | `overhead` | boolean | yes |  |  |
 | `pass_at` | string (date-time) | yes |  | When it was predicted to be nearest. |
 | `quiet` | boolean | yes |  | It fell in the zone's quiet hours, so it was not sent. |
+| `recorded` | boolean | yes |  | Its flight was recorded: see GET /api/alerts/{id}/replay. |
 | `registration` | string | yes |  |  |
 | `type` | string | yes |  |  |
 | `zone_id` | string | yes |  |  |
@@ -7038,6 +7072,38 @@ One of these:
 | `type` | string | yes |  |  |
 | `usual_minute` | integer | yes |  | When it usually comes, in minutes after midnight in time_zone. |
 | `watched_days` | integer | yes |  | On how many days the zone was watched at that time, since it first came. |
+
+### ReplayFix
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `altitude_ft` | number or null | yes |  | Above sea level, or null when not known. |
+| `at` | string (date-time) | yes |  |  |
+| `lat` | number | yes |  |  |
+| `lon` | number | yes |  |  |
+
+### ReplayNearest
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `altitude_ft` | number or null | yes |  | Above sea level, or null when not known. |
+| `at` | string (date-time) | yes |  |  |
+| `distance_m` | number | yes |  | From the zone's edge. 0 is over the zone. |
+| `lat` | number | yes |  |  |
+| `lon` | number | yes |  |  |
+
+### ReplayZone
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `center` | object | yes |  |  |
+| `center.lat` | number | yes |  |  |
+| `center.lon` | number | yes |  |  |
+| `points` | array of object | yes |  |  |
+| `points[].lat` | number | yes |  |  |
+| `points[].lon` | number | yes |  |  |
+| `radius_m` | number | yes |  |  |
+| `shape` | string | yes |  |  |
 
 ### Revoked
 

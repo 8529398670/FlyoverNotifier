@@ -65,6 +65,8 @@ type Engine struct {
 	sightings map[ sightingKey ]*sighting
 	seeded    map[ string ]bool
 	traffic   *traffic
+	// recordings is the flights of the latest alerts (replay.go).
+	recordings []*recording
 
 	stop chan struct{}
 	done sync.WaitGroup
@@ -115,6 +117,7 @@ func ( engine *Engine ) Close() {
 	close( engine.stop )
 	engine.done.Wait()
 	engine.keepTraffic( time.Now() )
+	engine.keepReplays()
 }
 
 // safely keeps one bad look from ending all the ones after it.
@@ -199,6 +202,7 @@ func ( engine *Engine ) look( now time.Time ) {
 
 // lookAt checks one instance's zones and answers what its people need asked.
 func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( adsb.Choice ) []adsb.Aircraft , now time.Time ) ( askers []adsb.Asker , err error ) {
+	engine.follow( scope , store , aircraft , now )
 	zones , err := models.ListZones( store , 0 )
 	if err != nil { return }
 	located := engine.live.People( scope )
@@ -267,11 +271,13 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 			if engine.due( zone , each , &pass , now ) == false { continue }
 			alert := newAlert( zone , each , &pass , now )
 			if in != nil { alert.MapID , alert.MapName = in.ID , in.Name }
+			alert.Recorded = true
 			if save_err := models.SaveFlyoverAlert( store , alert ); save_err != nil {
 				err = save_err
 				return
 			}
 			engine.sightings[ sightingKey{ zone.ID , each.Hex } ].alerted = now
+			engine.record( scope , alert , zone , each , &pass , choice , now )
 			told = true
 			if alert.Quiet == false { engine.alert( scope , zone , alert ) }
 		}

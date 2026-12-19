@@ -230,6 +230,21 @@ Empty switches Pushover off.
 
 An aircraft alerts once per zone, and again only after 15 minutes away.
 
+### Replaying an alert
+
+**Replay**, beside each alert under **Past alerts**, plays the flight on a map:
+the path predicted when you were alerted (dashed red), where it really flew
+(teal), and how near it came, and when.
+
+- Each alert's flight is recorded from up to 5 minutes before it, as far as the
+  aircraft was already being heard, to 2 minutes after the expected pass.
+- A zone that goes where you go is left out of the replay, because where you
+  were is never saved. The flight still shows.
+- Alerts from before this was recorded have **Show path** instead: a straight,
+  approximate line, worked out from the direction it came from and, when the
+  zone has it, what **Analysis** learned. Some have too little for that.
+- A replay is deleted with its alert, after `flyover.history_days`.
+
 ## Analysis
 
 The **Analysis** screen shows what usually flies near each zone: the busy hours

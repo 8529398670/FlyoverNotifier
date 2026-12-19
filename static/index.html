@@ -1114,6 +1114,7 @@
                       <th scope="col" data-sort="distance_m"><button type="button" class="th-sort" data-i18n="alerts.table_distance"></button></th>
                       <th scope="col" data-sort="altitude_ft"><button type="button" class="th-sort" data-i18n="alerts.table_altitude"></button></th>
                       <th scope="col" data-i18n="alerts.table_warning"></th>
+                      <th scope="col" class="text-end"><span class="visually-hidden" data-i18n="alerts.table_actions"></span></th>
                     </tr>
                   </thead>
                   <tbody></tbody>
@@ -2307,6 +2308,36 @@
     </div>
   </div>
 
+  <!-- The flight behind a past alert: see js/replay.js. -->
+  <div id="replay-modal" class="modal fade" tabindex="-1" aria-labelledby="replay-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-fullscreen-sm-down">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 id="replay-title" class="modal-title fs-5 text-break"></h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" data-i18n-attr="aria-label:nav.close"></button>
+        </div>
+        <div class="modal-body vstack gap-3">
+          <p id="replay-summary" class="mb-0" role="status"></p>
+          <div id="replay-map" class="flyover-map replay-map"></div>
+          <div id="replay-controls" class="vstack gap-2 flex-grow-0" hidden>
+            <div class="d-flex align-items-center gap-3">
+              <button id="replay-play" type="button" class="btn btn-primary replay-play"><i id="replay-play-icon" class="bi bi-play-fill" aria-hidden="true"></i></button>
+              <input id="replay-time" type="range" class="form-range" min="0" step="1" data-i18n-attr="aria-label:replay.time_label" />
+              <select id="replay-speed" class="form-select w-auto flex-shrink-0" data-i18n-attr="aria-label:replay.speed_label">
+                <option value="1">1&times;</option>
+                <option value="5">5&times;</option>
+                <option value="10" selected>10&times;</option>
+                <option value="30">30&times;</option>
+              </select>
+            </div>
+            <div id="replay-now" class="small text-body-secondary replay-now"></div>
+          </div>
+          <div id="replay-key" class="d-flex flex-wrap align-content-start column-gap-3 row-gap-1 small"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- What ? opens: see shortcuts.js. -->
   <div id="shortcuts-modal" class="modal fade" tabindex="-1" aria-labelledby="shortcuts-title" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -2396,6 +2427,7 @@
   <script src="/js/places.js"></script>
   <script src="/js/zones.js"></script>
   <script src="/js/follow.js"></script>
+  <script src="/js/replay.js"></script>
   <script src="/js/alerts.js"></script>
   <script src="/js/analysis.js"></script>
   <script src="/js/ways.js"></script>

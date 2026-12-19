@@ -27,11 +27,20 @@ type Fix struct {
 	At time.Time
 }
 
+// Heard is a Fix with the height there.
+type Heard struct {
+	Fix
+	AltitudeFt  float64
+	HasAltitude bool
+}
+
 // heard is a position kept from a source's reports, with the heading there.
 type heard struct {
 	Fix
-	track  float64
-	source string
+	track        float64
+	source       string
+	altitude_ft  float64
+	has_altitude bool
 }
 
 // Flown is where an aircraft has been on its present flight, oldest first and
@@ -79,6 +88,15 @@ func ( feed *Feed ) heardOf( hex string , choice Choice ) ( result []heard ) {
 	return
 }
 
+// Heard is the positions kept of one aircraft since a moment, from the admitted
+// sources, oldest first.
+func ( feed *Feed ) Heard( hex string , choice Choice , since time.Time ) ( result []Heard ) {
+	for _ , each := range feed.heardOf( hex , choice ) {
+		if each.At.Before( since ) == false { result = append( result , Heard{ each.Fix , each.altitude_ft , each.has_altitude } ) }
+	}
+	return
+}
+
 // keepTrail adds a fresh report to what is kept. feed.lock is held.
 func ( feed *Feed ) keepTrail( fresh *Aircraft ) {
 	id := fixID{ fresh.Hex , fresh.Source }
@@ -93,5 +111,5 @@ func ( feed *Feed ) keepTrail( fresh *Aircraft ) {
 		if turned == false && fresh.SeenAt.Sub( last.At ) < trailEvery { return }
 	}
 	if len( kept ) >= trailMost { kept = slices.Delete( kept , 0 , 1 ) }
-	feed.trails[ id ] = append( kept , heard{ Fix{ geo.Point{ Lat: fresh.Lat , Lon: fresh.Lon } , fresh.SeenAt } , fresh.TrackDeg , fresh.Source } )
+	feed.trails[ id ] = append( kept , heard{ Fix{ geo.Point{ Lat: fresh.Lat , Lon: fresh.Lon } , fresh.SeenAt } , fresh.TrackDeg , fresh.Source , fresh.AltitudeFt , fresh.HasAltitude } )
 }

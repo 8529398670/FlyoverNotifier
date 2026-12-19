@@ -348,6 +348,7 @@ type alertRow struct {
 	LoudestDb    float64   `json:"loudest_db" jsonschema_description:"A rough estimate of how loud it would be at the zone."`
 	Overhead     bool      `json:"overhead"`
 	Quiet        bool      `json:"quiet" jsonschema_description:"It fell in the zone's quiet hours, so it was not sent."`
+	Recorded     bool      `json:"recorded" jsonschema_description:"Its flight was recorded: see GET /api/alerts/{id}/replay."`
 }
 
 func ( alertRow ) APIName() ( name string ) { name = "FlyoverAlert"; return }
@@ -378,7 +379,7 @@ func ( handlers *Handlers ) listAlerts( c fiber.Ctx , in *listAlertsRequest ) ( 
 			ID: alert.ID , ZoneID: alert.ZoneID , ZoneName: alert.ZoneName , MapID: alert.MapID , MapName: alert.MapName , Hex: alert.Hex , Name: alert.Name,
 			Registration: alert.Registration , Type: alert.Type , Description: alert.Description , Icon: flyover.AlertIcon( alert ) , Military: alert.Military,
 			CreatedAt: alert.CreatedAt , PassAt: alert.PassAt , DistanceM: alert.DistanceM , AltitudeFt: alert.AltitudeFt,
-			FromDeg: alert.FromDeg , LoudestDb: alert.LoudestDb , Overhead: alert.Overhead , Quiet: alert.Quiet,
+			FromDeg: alert.FromDeg , LoudestDb: alert.LoudestDb , Overhead: alert.Overhead , Quiet: alert.Quiet , Recorded: alert.Recorded,
 		} )
 	}
 	reply = &alertsReply{}
