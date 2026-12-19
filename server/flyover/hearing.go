@@ -126,6 +126,29 @@ func Loudness( kind string , meters float64 ) ( db float64 ) {
 	return
 }
 
+// audibleFor is how far through the air a kind is as loud as db, or louder.
+func audibleFor( kind string , db float64 ) ( meters float64 ) {
+	// Loudness only falls with the distance.
+	near , far := float64( nearestM ) , float64( 2 * audibleMostM )
+	if Loudness( kind , near ) < db { return }
+	for far - near > 1 {
+		middle := ( near + far ) / 2
+		if Loudness( kind , middle ) >= db { near = middle } else { far = middle }
+	}
+	meters = near
+	return
+}
+
+// Reach is how far to the side a kind is heard, at db or more, when it flies
+// that many meters above the ground. ok is false when it is too high, or too
+// quiet, to be heard from anywhere below.
+func Reach( kind string , above_m float64 , db float64 ) ( meters float64 , ok bool ) {
+	through , above := audibleFor( kind , db ) , math.Max( 0 , above_m )
+	if through == 0 || through < above { return }
+	meters , ok = math.Sqrt( through * through - above * above ) , true
+	return
+}
+
 // Sensitivities run from 1, only what is loud, to 5, anything that might be
 // made out somewhere quiet.
 const (

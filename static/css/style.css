@@ -628,6 +628,7 @@ body:has(.view-active #zone-form-card:not([hidden])) .toast-container { margin-b
 .replay-now { min-height: 1.5em; font-variant-numeric: tabular-nums; }
 .replay-line { display: inline-block; width: 1.75rem; margin-inline-end: 0.5rem; border-top: 3px solid; vertical-align: middle; }
 .replay-line.is-dashed { border-top-style: dashed; }
+.replay-line.is-dotted { border-top-style: dotted; }
 .flyover-map .leaflet-control-attribution { font-size: 0.7rem; }
 /* Placing a zone: what is on the map is faint, and a tap goes through it to
    the map. The zone's own dots stay under the finger. */

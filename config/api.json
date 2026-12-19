@@ -820,6 +820,37 @@
         ],
         "type": "object"
       },
+      "HearableArea": {
+        "properties": {
+          "outline": {
+            "description": "The corners, in order, the first not repeated.",
+            "items": {
+              "properties": {
+                "lat": {
+                  "type": "number"
+                },
+                "lon": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "lat",
+                "lon"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "reach_m": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "outline",
+          "reach_m"
+        ],
+        "type": "object"
+      },
       "IPNames": {
         "properties": {
           "names": {
@@ -2312,18 +2343,39 @@
             "format": "date-time",
             "type": "string"
           },
+          "counts": {
+            "description": "Whether the zone's rule takes this position for a pass.",
+            "type": "boolean"
+          },
+          "db": {
+            "description": "A rough estimate of how loud it was at the zone's nearest edge from here. Null when its height, the zone or the rule is not known.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "lat": {
             "type": "number"
           },
           "lon": {
             "type": "number"
+          },
+          "reach_m": {
+            "description": "How far outside the zone's edge it counts as hearable at this height. hearable has the outline. Null when it is too high to be heard at all, when that does not matter to the zone, or when db is null.",
+            "type": [
+              "number",
+              "null"
+            ]
           }
         },
         "required": [
           "altitude_ft",
           "at",
+          "counts",
+          "db",
           "lat",
-          "lon"
+          "lon",
+          "reach_m"
         ],
         "type": "object"
       },
@@ -2340,6 +2392,17 @@
             "format": "date-time",
             "type": "string"
           },
+          "counts": {
+            "description": "Whether the zone's rule takes this position for a pass.",
+            "type": "boolean"
+          },
+          "db": {
+            "description": "A rough estimate of how loud it was at the zone's nearest edge from here. Null when its height, the zone or the rule is not known.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "distance_m": {
             "description": "From the zone's edge. 0 is over the zone.",
             "type": "number"
@@ -2349,14 +2412,64 @@
           },
           "lon": {
             "type": "number"
+          },
+          "reach_m": {
+            "description": "How far outside the zone's edge it counts as hearable at this height. hearable has the outline. Null when it is too high to be heard at all, when that does not matter to the zone, or when db is null.",
+            "type": [
+              "number",
+              "null"
+            ]
           }
         },
         "required": [
           "altitude_ft",
           "at",
+          "counts",
+          "db",
           "distance_m",
           "lat",
-          "lon"
+          "lon",
+          "reach_m"
+        ],
+        "type": "object"
+      },
+      "ReplayRule": {
+        "properties": {
+          "elevation_ft": {
+            "description": "The ground's height that was used, 0 for a zone that follows you.",
+            "type": "number"
+          },
+          "heard_above_db": {
+            "description": "The least estimated level at the zone's edge that counts as hearable. Not used by overhead.",
+            "type": "number"
+          },
+          "kind": {
+            "description": "What the aircraft was taken to sound like, such as helicopter or airliner.",
+            "type": "string"
+          },
+          "max_altitude_ft": {
+            "type": "number"
+          },
+          "mode": {
+            "enum": [
+              "hearing",
+              "overhead",
+              "military"
+            ],
+            "type": "string"
+          },
+          "saved": {
+            "description": "True when this is the rule as it was when you were alerted. False when that was not kept, and it is worked out from the zone's settings now.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "elevation_ft",
+          "heard_above_db",
+          "kind",
+          "max_altitude_ft",
+          "mode",
+          "saved"
         ],
         "type": "object"
       },
@@ -11004,7 +11117,7 @@
     },
     "/api/alerts/{id}/replay": {
       "get": {
-        "description": "Where the aircraft was predicted to go when you were alerted, where it really went, and how near it came. Alerts from before flights were recorded have an estimated line at most.",
+        "description": "Where the aircraft was predicted to go when you were alerted, where it really went, how near it came, and what your zone counted as hearable. Alerts from before flights were recorded have an estimated line at most.",
         "operationId": "get_api_alerts_id_replay",
         "parameters": [
           {
@@ -11028,6 +11141,13 @@
                       "description": "Where it went, from up to 5 minutes before the alert to 2 minutes after the expected pass.",
                       "items": {
                         "$ref": "#/components/schemas/ReplayFix"
+                      },
+                      "type": "array"
+                    },
+                    "hearable": {
+                      "description": "Where the aircraft counts as hearable from the zone, once for each reach_m among the positions. It is wider the lower it flies.",
+                      "items": {
+                        "$ref": "#/components/schemas/HearableArea"
                       },
                       "type": "array"
                     },
@@ -11074,12 +11194,30 @@
                         }
                       ]
                     },
+                    "pass_reach_m": {
+                      "description": "The reach_m at the height it was expected to pass at.",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
                     "predicted": {
                       "description": "Where it was expected to go when the alert was sent.",
                       "items": {
                         "$ref": "#/components/schemas/ReplayFix"
                       },
                       "type": "array"
+                    },
+                    "rule": {
+                      "description": "What the zone counted as a pass. Null when that was not kept and the zone is gone.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/ReplayRule"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "zone": {
                       "description": "The zone as it was then, or for an alert that was not recorded as it is now. Null for a zone that follows you, whose place is never kept, and for one that is gone.",
@@ -11095,11 +11233,14 @@
                   },
                   "required": [
                     "flown",
+                    "hearable",
                     "kind",
                     "line",
                     "live",
                     "nearest",
+                    "pass_reach_m",
                     "predicted",
+                    "rule",
                     "zone"
                   ],
                   "type": "object"

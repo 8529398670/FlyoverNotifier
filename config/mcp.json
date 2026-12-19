@@ -2434,7 +2434,7 @@
         "readOnlyHint": true,
         "title": "The flight behind a past alert"
       },
-      "description": "Where the aircraft was predicted to go when you were alerted, where it really went, and how near it came. Alerts from before flights were recorded have an estimated line at most.",
+      "description": "Where the aircraft was predicted to go when you were alerted, where it really went, how near it came, and what your zone counted as hearable. Alerts from before flights were recorded have an estimated line at most.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {

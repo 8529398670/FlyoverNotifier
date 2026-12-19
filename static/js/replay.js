@@ -11,6 +11,11 @@ const Replay = {
   flownLine: null,
   flownEdge: null,
   marker: null,
+  // Where the aircraft counts as hearable at the height it is shown at, and
+  // the outlines for every height in this replay, by how far they reach.
+  area: null,
+  outlines: new Map(),
+  rule: null,
   alert: null,
   // The flown path: { at (ms) , lat , lon , altitude_ft }, oldest first.
   flown: [],
@@ -20,7 +25,7 @@ const Replay = {
   lastFrame: 0,
   // Counts openings, so a slow answer cannot fill a later one.
   turn: 0,
-  colors: { flown: "#00796b" , predicted: "#c62828" , zone: "#1f5fd6" },
+  colors: { flown: "#00796b" , predicted: "#c62828" , zone: "#1f5fd6" , hearable: "#b26a00" },
 
   init() {
     const element = Dom.get( "replay-modal" );
@@ -44,6 +49,7 @@ const Replay = {
     Dom.text( Dom.get( "replay-title" ) , this.fill( "replay.title" , { aircraft: alert.name , zone: alert.zone_name } ) );
     Dom.text( Dom.get( "replay-summary" ) , I18n.get( "ui.loading" ) );
     Dom.show( Dom.get( "replay-controls" ) , false );
+    Dom.show( Dom.get( "replay-why" ) , false );
     Dom.swap( Dom.get( "replay-key" ) );
     if ( this.layer ) this.layer.clearLayers();
     bootstrap.Modal.getOrCreateInstance( Dom.get( "replay-modal" ) ).show();
@@ -146,39 +152,55 @@ const Replay = {
     this.layer.clearLayers();
     this.origin = null;
     this.marker = null;
+    this.area = null;
+    this.rule = reply.rule;
     const timed = ( fixes ) => this.near( fixes ).map( ( fix ) => Object.assign( fix , { at: Date.parse( fix.at ) } ) );
     this.flown = timed( reply.flown );
     const predicted = timed( reply.predicted );
     const line = this.near( reply.line );
     const bounds = L.latLngBounds( this.flown.concat( predicted , line ).map( ( point ) => [ point.lat , point.lon ] ) );
-    if ( reply.zone ) bounds.extend( this.drawZone( reply.zone ).getBounds() );
     const key = [];
+    this.outlines = new Map( reply.hearable.map( ( area ) => [ area.reach_m , this.near( area.outline ).map( ( point ) => [ point.lat , point.lon ] ) ] ) );
+    if ( this.outlines.size > 0 ) {
+      // Under the zone, which is inside it.
+      this.area = L.polygon( [] , { interactive: false , color: this.colors.hearable , weight: 2 , dashArray: "3 5" , fillOpacity: 0.14 } ).addTo( this.layer );
+      this.showArea( reply.pass_reach_m );
+      if ( reply.pass_reach_m !== null ) bounds.extend( this.area.getBounds() );
+      key.push( [ "replay.key_hearable" , this.colors.hearable , "dotted" ] );
+    }
+    if ( reply.zone ) {
+      bounds.extend( this.drawZone( reply.zone ).getBounds() );
+      key.push( [ "replay.key_zone" , this.colors.zone , "" ] );
+    }
     if ( predicted.length > 1 ) {
       this.line( predicted , { color: this.colors.predicted , dashArray: "8 6" } );
-      key.push( [ "replay.key_predicted" , this.colors.predicted , true ] );
+      key.push( [ "replay.key_predicted" , this.colors.predicted , "dashed" ] );
     }
     if ( line.length > 1 ) {
       this.line( line , { color: this.colors.predicted , dashArray: "8 6" } );
       this.addMarker( line[ 0 ] , this.heading( line[ 0 ] , line[ 1 ] ) );
-      key.push( [ "replay.key_estimated" , this.colors.predicted , true ] );
+      key.push( [ "replay.key_estimated" , this.colors.predicted , "dashed" ] );
     }
     const replayable = this.flown.length > 1;
     if ( replayable ) {
       // The whole of it faint, and over that what has been flown so far.
       L.polyline( this.flown.map( ( fix ) => [ fix.lat , fix.lon ] ) , { interactive: false , color: this.colors.flown , weight: 3 , opacity: 0.45 } ).addTo( this.layer );
       [ this.flownEdge , this.flownLine ] = this.line( [] , { color: this.colors.flown } );
-      key.push( [ "replay.key_flown" , this.colors.flown , false ] );
+      key.push( [ "replay.key_flown" , this.colors.flown , "" ] );
       const alerted = this.placeAt( Date.parse( this.alert.created_at ) );
       this.dot( alerted , I18n.get( "replay.key_alert" ) , { color: this.colors.predicted , fillColor: "#ffffff" } );
       if ( reply.nearest ) this.dot( this.near( [ reply.nearest ] )[ 0 ] , I18n.get( "replay.key_nearest" ) , { color: "#ffffff" , fillColor: this.colors.flown } );
       this.addMarker( this.flown[ 0 ] , 0 );
     }
-    Dom.swap( Dom.get( "replay-key" ) , ...key.map( ( [ text , color , dashed ] ) => {
-      const sample = Dom.el( "span" , { class: "replay-line" + ( dashed ? " is-dashed" : "" ) , attrs: { "aria-hidden": "true" } } );
+    Dom.swap( Dom.get( "replay-key" ) , ...key.map( ( [ text , color , style ] ) => {
+      const sample = Dom.el( "span" , { class: "replay-line" + ( style ? " is-" + style : "" ) , attrs: { "aria-hidden": "true" } } );
       sample.style.borderColor = color;
       return Dom.el( "span" , { children: [ sample , Dom.el( "span" , { text: I18n.get( text ) } ) ] } );
     } ) );
     Dom.text( Dom.get( "replay-summary" ) , this.summary( reply ) );
+    const why = this.why( reply );
+    Dom.text( Dom.get( "replay-why" ) , why );
+    Dom.show( Dom.get( "replay-why" ) , why !== "" );
     Dom.show( Dom.get( "replay-controls" ) , replayable );
     this.map.invalidateSize();
     if ( bounds.isValid() ) this.map.fitBounds( bounds.pad( 0.08 ) , { animate: false , maxZoom: 15 } );
@@ -194,6 +216,23 @@ const Replay = {
     if ( zone.shape === "polygon" ) return L.polygon( this.near( zone.points ).map( ( point ) => [ point.lat , point.lon ] ) , style ).addTo( this.layer );
     const center = this.near( [ zone.center ] )[ 0 ];
     return L.circle( [ center.lat , center.lon ] , Object.assign( { radius: zone.radius_m } , style ) ).addTo( this.layer );
+  },
+
+  // With no reach it is too high to be heard from anywhere.
+  showArea( reach_m ) {
+    if ( this.area ) this.area.setLatLngs( this.outlines.get( reach_m ) || [] );
+  },
+
+  // Why the zone alerted: what was expected, and what it counts.
+  why( reply ) {
+    const rule = reply.rule;
+    if ( !rule ) return "";
+    const values = { distance: Units.distance( this.alert.distance_m ) , altitude: Units.height( this.alert.altitude_ft ) , db: this.alert.loudest_db.toFixed( 0 ) , least: rule.heard_above_db.toFixed( 0 ) };
+    const overhead = rule.mode === "overhead";
+    const parts = [ overhead ? I18n.get( "replay.why_overhead" ) : this.fill( this.alert.overhead ? "replay.why_over" : "replay.why_aside" , values ) ];
+    if ( !overhead ) parts.push( this.fill( rule.mode === "military" ? "replay.why_least_military" : "replay.why_least" , values ) );
+    if ( !rule.saved ) parts.push( I18n.get( "replay.why_now" ) );
+    return parts.join( " " );
   },
 
   addMarker( point , heading ) {
@@ -246,6 +285,8 @@ const Replay = {
       lon: between( from.lon , to.lon ),
       altitude_ft: known ? between( from.altitude_ft , to.altitude_ft ) : null,
       heading: this.heading( from , to ),
+      // The estimates are for the nearer of the two.
+      near: part < 0.5 ? from : to,
     };
   },
 
@@ -261,7 +302,13 @@ const Replay = {
     const when = this.fill( "replay.now" , { time: this.clock( this.at ) , when: this.fromAlert() } );
     slider.value = String( Math.round( ( this.at - this.flown[ 0 ].at ) / 1000 ) );
     slider.setAttribute( "aria-valuetext" , when );
-    Dom.text( Dom.get( "replay-now" ) , place.altitude_ft === null ? when : when + " · " + Units.height( place.altitude_ft ) );
+    this.showArea( place.near.reach_m );
+    const now = [ when ];
+    if ( place.altitude_ft !== null ) now.push( Units.height( place.altitude_ft ) );
+    if ( place.near.db !== null && this.rule && this.rule.mode !== "overhead" ) {
+      now.push( this.fill( place.near.counts ? "replay.loud_counts" : "replay.loud_less" , { db: place.near.db.toFixed( 0 ) } ) );
+    }
+    Dom.text( Dom.get( "replay-now" ) , now.join( " · " ) );
   },
 
   fromAlert() {

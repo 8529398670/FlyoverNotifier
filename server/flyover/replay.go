@@ -71,7 +71,7 @@ func Expected( aircraft *adsb.Aircraft , length time.Duration , now time.Time ) 
 func ( engine *Engine ) record( scope string , alert *models.FlyoverAlert , zone *models.Zone , aircraft *adsb.Aircraft , pass *Pass , choice adsb.Choice , now time.Time ) {
 	current := &recording{ scope: scope , hex: aircraft.Hex , choice: choice , until: alert.PassAt.Add( ReplayAfter ) , heard: now }
 	current.replay = &models.AlertReplay{
-		AlertID: alert.ID , UserID: alert.UserID , CreatedAt: alert.CreatedAt , Zone: models.ReplayZoneOf( &zone.ZoneSettings ),
+		AlertID: alert.ID , UserID: alert.UserID , CreatedAt: alert.CreatedAt , Zone: models.ReplayZoneOf( &zone.ZoneSettings ) , Rule: RuleOf( alert , &zone.ZoneSettings ),
 		Predicted: Expected( aircraft , ( pass.ClosestIn + time.Minute ).Round( step ) , now ) , Flown: []models.ReplayFix{},
 	}
 	for _ , each := range engine.feed.Heard( aircraft.Hex , choice , now.Add( -replayBefore ) ) {
@@ -136,6 +136,54 @@ func ( engine *Engine ) keepReplays() {
 		if err != nil { log.Printf( "[flyover] %s: a replay was not kept: %v" , current.scope , err ) }
 	}
 	engine.recordings = nil
+}
+
+// RuleOf is what a zone with these settings counts as a pass of the aircraft
+// an alert was about.
+func RuleOf( alert *models.FlyoverAlert , settings *models.ZoneSettings ) ( rule *models.ReplayRule ) {
+	rule = &models.ReplayRule{ Mode: settings.Mode , Kind: KindOf( alertAircraft( alert ) ) , HeardAboveDb: HeardAbove( settings.Sensitivity ) , MaxAltitudeFt: settings.MaxAltitudeFt }
+	if settings.Shape != models.ShapeFollow { rule.ElevationFt = settings.ElevationFt }
+	return
+}
+
+// reachEveryM is what a Hearing's reach is rounded to, so that a flight has
+// few different areas to draw.
+const reachEveryM = 50
+
+// Hearing is how one position counted for a zone.
+type Hearing struct {
+	// Db is the estimated level at the zone's nearest edge.
+	Db float64
+	// ReachM is how far from that edge the aircraft is heard at the height it
+	// had. Audible is false when it is too high to be heard at all.
+	ReachM  float64
+	Audible bool
+	// Counts is whether the zone's rule took it for a pass there.
+	Counts bool
+}
+
+// Judge is how a zone's rule counted a position. known is false without a
+// place or a height to go by.
+func Judge( zone *models.ReplayZone , rule *models.ReplayRule , fix models.ReplayFix ) ( heard Hearing , known bool ) {
+	if zone == nil || rule == nil || fix.AltitudeFt == nil { return }
+	shape := shapeOfReplay( zone )
+	aside := shape.Distance( shape.Plane.Flatten( fix.Point ) )
+	above := math.Max( 0 , *fix.AltitudeFt - rule.ElevationFt ) * geo.MetersPerFt
+	heard.Db = Loudness( rule.Kind , math.Hypot( aside , above ) )
+	heard.ReachM , heard.Audible = Reach( rule.Kind , above , rule.HeardAboveDb )
+	heard.ReachM = math.Round( heard.ReachM / reachEveryM ) * reachEveryM
+	heard.Counts = heard.Db >= rule.HeardAboveDb
+	if rule.Mode == models.ModeOverhead { heard.Counts = aside == 0 }
+	if rule.MaxAltitudeFt > 0 && *fix.AltitudeFt > rule.MaxAltitudeFt { heard.Counts = false }
+	known = true
+	return
+}
+
+// HearableArea is the outline of where an aircraft is heard from a zone's edge
+// with that reach.
+func HearableArea( zone *models.ReplayZone , reach_m float64 ) ( outline []geo.Point ) {
+	outline = shapeOfReplay( zone ).Grown( reach_m )
+	return
 }
 
 // shapeOfReplay is the zone to measure from.

@@ -220,6 +220,11 @@ is out of range, the alert's replay opens instead.
 the path predicted when you were alerted (dashed red), where it really flew
 (teal), and how near it came, and when.
 
+- **Where it counts as hearable** is shaded around the zone, for the height the
+  aircraft had at that moment: the lower it flies, the wider it is. While the
+  aircraft is inside it, the zone counts it. A line above the map says what was
+  expected when you were alerted and what the zone counts. The levels are
+  estimates from the kind of aircraft, its distance and its height.
 - Each alert's flight is recorded from up to 5 minutes before it, as far as the
   aircraft was already being heard, to 2 minutes after the expected pass.
 - A zone that goes where you go is left out of the replay, because where you

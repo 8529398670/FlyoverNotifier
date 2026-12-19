@@ -1334,6 +1334,19 @@ replay:
   key_estimated: "Approximate path"
   key_alert: "When you were alerted"
   key_nearest: "Nearest to the zone"
+  key_zone: "The zone"
+  key_hearable: "Where it counts as hearable, at its height then"
+  # Why the zone alerted. {distance} is from the zone's edge, {db} how loud it
+  # was expected to be there and {least} what the zone counts.
+  why_aside: "Why it alerted: it was expected to pass {distance} from the zone's edge at {altitude}, about {db} dB there."
+  why_over: "Why it alerted: it was expected to pass over the zone at {altitude}, about {db} dB there."
+  why_least: "This zone counts {least} dB and up as hearable."
+  why_least_military: "This zone counts military aircraft of {least} dB and up."
+  why_overhead: "Why it alerted: it was expected to cross the zone."
+  why_now: "The zone's settings at the time were not saved, so its settings now are used."
+  # How loud it is at the zone at the moment shown, an estimate.
+  loud_counts: "about {db} dB at the zone, counts as hearable"
+  loud_less: "about {db} dB at the zone, too quiet to count"
   # The moment shown, {when} from the two below.
   now: "{time} · {when}"
   before_alert: "{length} before the alert"

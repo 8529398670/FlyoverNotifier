@@ -574,7 +574,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.listAlerts , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "GET" , "/api/alerts/{id}/replay" , apidoc.Op{
 		Summary: "The flight behind a past alert",
-		Description: "Where the aircraft was predicted to go when you were alerted, where it really went, and how near it came. Alerts from before flights were recorded have an estimated line at most.",
+		Description: "Where the aircraft was predicted to go when you were alerted, where it really went, how near it came, and what your zone counted as hearable. Alerts from before flights were recorded have an estimated line at most.",
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 404 },
 	} , handlers.alertReplay , handlers.Guard.RequireLogin )
@@ -2042,7 +2042,7 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	server.Register( mcp.ForRoute( "GET /api/alerts/{id}/replay" , handlers.alertReplay , mcp.Tool{
 		Name: "alert_replay",
 		Title: "The flight behind a past alert",
-		Description: "Where the aircraft was predicted to go when you were alerted, where it really went, and how near it came. Alerts from before flights were recorded have an estimated line at most.",
+		Description: "Where the aircraft was predicted to go when you were alerted, where it really went, how near it came, and what your zone counted as hearable. Alerts from before flights were recorded have an estimated line at most.",
 		ReadOnly: true,
 	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/alerts" , handlers.listAlerts , mcp.Tool{

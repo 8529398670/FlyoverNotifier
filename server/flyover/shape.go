@@ -70,6 +70,29 @@ func ( shape *Shape ) Distance( spot geo.XY ) ( meters float64 ) {
 	return
 }
 
+// outlineCorners is how many corners a Grown outline has.
+const outlineCorners = 120
+
+// Grown is the outline of everywhere within that many meters of the shape, as
+// seen from the middle of it: a hollow that cannot be seen from there is
+// filled in.
+func ( shape *Shape ) Grown( meters float64 ) ( outline []geo.Point ) {
+	for corner := 0; corner < outlineCorners; corner++ {
+		angle := 2 * math.Pi * float64( corner ) / outlineCorners
+		away := shape.ReachM + meters
+		// Nothing is nearer than Distance says, so stepping in by that much
+		// never goes past the edge.
+		for away > 0 {
+			over := shape.Distance( geo.XY{ X: away * math.Sin( angle ) , Y: away * math.Cos( angle ) } ) - meters
+			if over <= 0 { break }
+			away -= math.Max( over , 1 )
+		}
+		away = math.Max( away , 0 )
+		outline = append( outline , shape.Plane.Unflatten( geo.XY{ X: away * math.Sin( angle ) , Y: away * math.Cos( angle ) } ) )
+	}
+	return
+}
+
 // toSegment is the distance from a spot to the line between two others.
 func toSegment( spot geo.XY , a geo.XY , b geo.XY ) ( meters float64 ) {
 	along := geo.XY{ X: b.X - a.X , Y: b.Y - a.Y }

@@ -4697,7 +4697,7 @@ Every aircraft you were alerted about, as it was predicted at that moment, newes
 
 The flight behind a past alert
 
-Where the aircraft was predicted to go when you were alerted, where it really went, and how near it came. Alerts from before flights were recorded have an estimated line at most.
+Where the aircraft was predicted to go when you were alerted, where it really went, how near it came, and what your zone counted as hearable. Alerts from before flights were recorded have an estimated line at most.
 
 |  |  |
 |---|---|
@@ -4716,13 +4716,16 @@ Where the aircraft was predicted to go when you were alerted, where it really we
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `flown` | array of [`ReplayFix`](#replayfix) | yes |  | Where it went, from up to 5 minutes before the alert to 2 minutes after the expected pass. |
+| `hearable` | array of [`HearableArea`](#hearablearea) | yes |  | Where the aircraft counts as hearable from the zone, once for each reach_m among the positions. It is wider the lower it flies. |
 | `kind` | string | yes | one of `recorded`, `estimated`, `none` | recorded: flown and predicted hold the flight. estimated: the alert is from before flights were recorded, and line is a straight line worked out from what was kept. none: too little was kept for that. |
 | `line` | array of object | yes |  | The estimated line, in the direction it flew. Empty unless kind is estimated. |
 | `line[].lat` | number | yes |  |  |
 | `line[].lon` | number | yes |  |  |
 | `live` | boolean | yes |  | True while it is still being recorded. |
 | `nearest` | [`ReplayNearest`](#replaynearest) or null | yes |  | Where it really came nearest to the zone. Null when not known, or not reached in what was recorded. |
+| `pass_reach_m` | number or null | yes |  | The reach_m at the height it was expected to pass at. |
 | `predicted` | array of [`ReplayFix`](#replayfix) | yes |  | Where it was expected to go when the alert was sent. |
+| `rule` | [`ReplayRule`](#replayrule) or null | yes |  | What the zone counted as a pass. Null when that was not kept and the zone is gone. |
 | `zone` | [`ReplayZone`](#replayzone) or null | yes |  | The zone as it was then, or for an alert that was not recorded as it is now. Null for a zone that follows you, whose place is never kept, and for one that is gone. |
 
 ### POST /api/elevation
@@ -6398,6 +6401,15 @@ The shapes the routes above refer to by name.
 | `zone_id` | string | yes |  |  |
 | `zone_name` | string | yes |  |  |
 
+### HearableArea
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `outline` | array of object | yes |  | The corners, in order, the first not repeated. |
+| `outline[].lat` | number | yes |  |  |
+| `outline[].lon` | number | yes |  |  |
+| `reach_m` | number | yes |  |  |
+
 ### IPNames
 
 | Field | Type | Required | Limits | Description |
@@ -6796,8 +6808,11 @@ One of these:
 |---|---|---|---|---|
 | `altitude_ft` | number or null | yes |  | Above sea level, or null when not known. |
 | `at` | string (date-time) | yes |  |  |
+| `counts` | boolean | yes |  | Whether the zone's rule takes this position for a pass. |
+| `db` | number or null | yes |  | A rough estimate of how loud it was at the zone's nearest edge from here. Null when its height, the zone or the rule is not known. |
 | `lat` | number | yes |  |  |
 | `lon` | number | yes |  |  |
+| `reach_m` | number or null | yes |  | How far outside the zone's edge it counts as hearable at this height. hearable has the outline. Null when it is too high to be heard at all, when that does not matter to the zone, or when db is null. |
 
 ### ReplayNearest
 
@@ -6805,9 +6820,23 @@ One of these:
 |---|---|---|---|---|
 | `altitude_ft` | number or null | yes |  | Above sea level, or null when not known. |
 | `at` | string (date-time) | yes |  |  |
+| `counts` | boolean | yes |  | Whether the zone's rule takes this position for a pass. |
+| `db` | number or null | yes |  | A rough estimate of how loud it was at the zone's nearest edge from here. Null when its height, the zone or the rule is not known. |
 | `distance_m` | number | yes |  | From the zone's edge. 0 is over the zone. |
 | `lat` | number | yes |  |  |
 | `lon` | number | yes |  |  |
+| `reach_m` | number or null | yes |  | How far outside the zone's edge it counts as hearable at this height. hearable has the outline. Null when it is too high to be heard at all, when that does not matter to the zone, or when db is null. |
+
+### ReplayRule
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `elevation_ft` | number | yes |  | The ground's height that was used, 0 for a zone that follows you. |
+| `heard_above_db` | number | yes |  | The least estimated level at the zone's edge that counts as hearable. Not used by overhead. |
+| `kind` | string | yes |  | What the aircraft was taken to sound like, such as helicopter or airliner. |
+| `max_altitude_ft` | number | yes |  |  |
+| `mode` | string | yes | one of `hearing`, `overhead`, `military` |  |
+| `saved` | boolean | yes |  | True when this is the rule as it was when you were alerted. False when that was not kept, and it is worked out from the zone's settings now. |
 
 ### ReplayZone
 

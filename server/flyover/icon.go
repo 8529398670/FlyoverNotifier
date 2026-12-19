@@ -167,9 +167,15 @@ func kindKnown( aircraft *adsb.Aircraft ) ( result bool ) {
 
 // AlertIcon is the icon of the aircraft an alert was about.
 func AlertIcon( alert *models.FlyoverAlert ) ( icon string ) {
-	icon = IconOf( &adsb.Aircraft{
+	icon = IconOf( alertAircraft( alert ) )
+	return
+}
+
+// alertAircraft is what an alert says about its aircraft.
+func alertAircraft( alert *models.FlyoverAlert ) ( aircraft *adsb.Aircraft ) {
+	aircraft = &adsb.Aircraft{
 		Hex: alert.Hex , Flight: alert.Name , Registration: alert.Registration , Type: alert.Type,
 		Description: alert.Description , Category: alert.Category , Military: alert.Military,
-	} )
+	}
 	return
 }

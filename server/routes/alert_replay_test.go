@@ -37,6 +37,23 @@ func TestAlertReplay( t *testing.T ) {
 	if status != 200 || reply[ "kind" ] != "recorded" || reply[ "live" ] != false || len( reply[ "flown" ].( []any ) ) != 25 { t.Fatalf( "%d %v" , status , reply ) }
 	if nearest := reply[ "nearest" ].( map[ string ]any ); nearest[ "distance_m" ] != 0.0 { t.Fatalf( "%v" , nearest ) }
 
+	// Nothing said how high it was, so nothing says how loud.
+	if rule := reply[ "rule" ].( map[ string ]any ); rule[ "saved" ] != false || rule[ "heard_above_db" ] != 48.0 { t.Fatalf( "%v" , rule ) }
+	if first := reply[ "flown" ].( []any )[ 0 ].( map[ string ]any ); first[ "db" ] != nil || first[ "reach_m" ] != nil { t.Fatalf( "%v" , first ) }
+
+	heard := save( fixture.alice.ID , zone.ID , true )
+	feet := 3000.0
+	replay.AlertID , replay.Rule = heard.ID , &models.ReplayRule{ Mode: models.ModeHearing , Kind: "regional" , HeardAboveDb: 54 }
+	for index := range replay.Flown { replay.Flown[ index ].AltitudeFt = &feet }
+	if err = models.SaveAlertReplay( fixture.store , replay ); err != nil { t.Fatal( err ) }
+	_ , reply = get( heard )
+	flown := reply[ "flown" ].( []any )
+	if rule := reply[ "rule" ].( map[ string ]any ); rule[ "saved" ] != true || rule[ "heard_above_db" ] != 54.0 { t.Fatalf( "%v" , rule ) }
+	if flown[ 0 ].( map[ string ]any )[ "counts" ] != false || flown[ 12 ].( map[ string ]any )[ "counts" ] != true { t.Fatalf( "%v" , flown ) }
+	reaches := map[ any ]bool{}
+	for _ , area := range reply[ "hearable" ].( []any ) { reaches[ area.( map[ string ]any )[ "reach_m" ] ] = true }
+	if reaches[ flown[ 0 ].( map[ string ]any )[ "reach_m" ] ] == false { t.Fatalf( "no outline for %v in %v" , flown[ 0 ] , reaches ) }
+
 	if status , reply = get( save( fixture.alice.ID , zone.ID , true ) ); status != 200 || reply[ "kind" ] != "estimated" || len( reply[ "line" ].( []any ) ) != 3 { t.Fatalf( "%d %v" , status , reply ) }
 	if status , reply = get( save( fixture.alice.ID , zone.ID , false ) ); status != 200 || reply[ "kind" ] != "none" { t.Fatalf( "%d %v" , status , reply ) }
 	if status , reply = get( save( fixture.alice.ID , "gone" , true ) ); status != 200 || reply[ "kind" ] != "none" || reply[ "zone" ] != nil { t.Fatalf( "%d %v" , status , reply ) }

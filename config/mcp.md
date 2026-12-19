@@ -1070,7 +1070,7 @@ With south, west, north and east: every aircraft in that box, wherever it is, an
 
 ## alert_replay
 
-Where the aircraft was predicted to go when you were alerted, where it really went, and how near it came. Alerts from before flights were recorded have an estimated line at most.
+Where the aircraft was predicted to go when you were alerted, where it really went, how near it came, and what your zone counted as hearable. Alerts from before flights were recorded have an estimated line at most.
 
 |  |  |
 |---|---|
