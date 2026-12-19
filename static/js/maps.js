@@ -1,5 +1,6 @@
-// Saved maps: the picker over the map, and the form that names one and says
-// how its zones alert. The map itself is flyover_map.js, its zones zones.js.
+// Saved maps: the picker over the map, the form that names one and says how
+// its zones alert, and what each map's card on the Maps & zones screen says and
+// does. The map itself is flyover_map.js, its zones and the cards zones.js.
 //
 // With no map chosen, every zone shows wherever the map is scrolled. With one
 // chosen, only its own zones do, and new ones go in it.
@@ -45,8 +46,8 @@ const Maps = {
     Dom.onPress( Dom.get( "maps-share-stop" ) , () => this.share( this.current() , false ) );
     Dom.onPress( Dom.get( "maps-share-copy" ) , () => Dom.copy( Dom.get( "maps-share-link" ) ) );
     SharedMap.init();
-    Dom.onPress( Dom.get( "maps-watch-go" ) , () => this.watch( Number( Dom.get( "maps-watch-length" ).value ) ) );
-    Dom.onPress( Dom.get( "maps-watch-stop" ) , () => this.watch( 0 ) );
+    Dom.onPress( Dom.get( "maps-watch-go" ) , () => this.watch( this.current() , Number( Dom.get( "maps-watch-length" ).value ) ) );
+    Dom.onPress( Dom.get( "maps-watch-stop" ) , () => this.watch( this.current() , 0 ) );
     Dom.get( "maps-watch-length" ).addEventListener( "change" , ( event ) => window.localStorage.setItem( this.lengthKey , event.target.value ) );
     AlertTimes.init( "maps" );
     Ways.init( "maps" );
@@ -238,16 +239,27 @@ const Maps = {
   watchText( row , zones ) {
     if ( zones.length === 0 ) return I18n.get( "maps.watch_no_zones" );
     if ( this.watched( row ) ) return I18n.get( "maps.watch_on" ).replace( "{time}" , () => this.untilText( row.watch_until ) );
-    const line = row.alerts ? I18n.get( "maps.watch_times" ).replace( "{times}" , () => AlertTimes.summary( row.windows ) ) : I18n.get( "maps.watch_off" );
+    let line = I18n.get( "maps.watch_off" );
+    if ( row.alerts ) line = row.windows.length === 0 ? I18n.get( "maps.watch_always" ) : I18n.get( "maps.watch_times" ).replace( "{times}" , () => AlertTimes.summary( row.windows ) );
     return zones.some( ( zone ) => zone.alert_when !== "" ) ? line + " " + I18n.get( "maps.watch_own" ) : line;
+  },
+
+  // A map that always alerts has nothing to start.
+  starts( row ) {
+    return !row.alerts || row.windows.length > 0;
+  },
+
+  // How long this browser last watched a map for.
+  lastLength() {
+    const last = Number( window.localStorage.getItem( this.lengthKey ) );
+    return this.lengths.includes( last ) ? last : 60;
   },
 
   paintWatch() {
     window.clearTimeout( this.watchTimer );
     const row = this.current();
     const on = Boolean( row ) && this.watched( row );
-    // A map that always alerts has nothing to start, so nothing to say here.
-    const starts = Boolean( row ) && ( !row.alerts || row.windows.length > 0 );
+    const starts = Boolean( row ) && this.starts( row );
     Dom.show( Dom.get( "maps-watch" ) , on || starts );
     if ( !on && !starts ) return;
     const zones = Zones.rows.filter( ( zone ) => zone.map_id === row.id && zone.enabled );
@@ -259,16 +271,14 @@ const Maps = {
     const select = Dom.get( "maps-watch-length" );
     if ( select.options.length === 0 ) {
       select.replaceChildren( ...this.lengths.map( ( minutes ) => Dom.el( "option" , { text: this.lengthText( minutes ) , attrs: { value: String( minutes ) } } ) ) );
-      const last = Number( window.localStorage.getItem( this.lengthKey ) );
-      select.value = String( this.lengths.includes( last ) ? last : 60 );
+      select.value = String( this.lastLength() );
     }
     // It ends by itself, so the page says so then.
     if ( on ) this.watchTimer = window.setTimeout( () => Zones.paint() , new Date( row.watch_until ) - new Date() + 500 );
   },
 
-  // Watches the chosen map for that many minutes from now; 0 stops.
-  async watch( minutes ) {
-    const row = this.current();
+  // Watches a map for that many minutes from now; 0 stops.
+  async watch( row , minutes ) {
     if ( !row ) return;
     try {
       await Api.post( "/api/maps/" + row.id + "/watch" , { minutes } );
@@ -311,7 +321,7 @@ const Maps = {
     const row = this.current();
     Dom.show( Dom.get( "maps-edit" ) , Boolean( row ) );
     Dom.show( Dom.get( "maps-delete" ) , Boolean( row ) );
-    Dom.text( Dom.get( "zones-heading" ) , row ? I18n.get( "maps.zones_heading" ).replace( "{map}" , () => row.name ) : I18n.get( "nav.zones" ) );
+    Dom.text( Dom.get( "zones-heading" ) , row ? I18n.get( "maps.zones_heading" ).replace( "{map}" , () => row.name ) : I18n.get( "zones.list_heading" ) );
     Dom.text( Dom.get( "maps-summary" ) , row ? this.summary( row ) : "" );
     Dom.show( Dom.get( "maps-summary" ) , Boolean( row ) );
     this.paintWatch();
@@ -325,6 +335,53 @@ const Maps = {
     const line = silent ? I18n.get( "maps.summary_silent" ) : I18n.get( "maps.summary_on" ).replace( "{ways}" , Ways.summary( row ) );
     if ( !row.quiet_from ) return line;
     return line + " " + I18n.get( "maps.summary_quiet" ).replace( "{from}" , row.quiet_from ).replace( "{to}" , row.quiet_to );
+  },
+
+  // ---- its card on the Maps & zones screen
+
+  // Opens the Map screen with this map chosen.
+  goTo( row ) {
+    Nav.show( "map" );
+    if ( row.id === this.chosen ) this.show( row );
+    else this.choose( row.id );
+  },
+
+  // What a card says over its zones. zones is all the map has.
+  cardHead( row , zones ) {
+    const on = zones.filter( ( zone ) => zone.enabled );
+    const button = ( text , look , click ) => Dom.el( "button" , { class: "btn btn-sm " + look , text , attrs: { type: "button" } , on: { click } } );
+    const title = Dom.el( "div" , { class: "d-flex flex-wrap align-items-center gap-2 mb-1" , children: [
+      Dom.el( "h3" , { class: "card-title text-break mb-0" , text: row.name } ),
+      row.shared && Dom.badge( I18n.get( "maps.shared_button" ) , "info" ),
+    ].filter( Boolean ) } );
+    const status = zones.length === 0 ? I18n.get( "maps.card_empty" ) : this.watchText( row , on ) + " " + this.summary( row );
+    const watched = this.watched( row );
+    const length = this.lastLength();
+    const actions = Dom.rowActions( row.name , [
+      watched && button( I18n.get( "maps.watch_stop" ) , "btn-outline-danger" , () => this.watch( row , 0 ) ),
+      !watched && this.starts( row ) && on.length > 0 && button( I18n.get( "zones.watch_go" ).replace( "{length}" , () => this.lengthText( length ) ) , "btn-success" , () => this.watch( row , length ) ),
+      button( I18n.get( "zones.add_button" ) , "btn-outline-primary" , () => {
+        this.goTo( row );
+        // One already being made in this map is carried on with.
+        if ( !Zones.draft ) Zones.add();
+      } ),
+      button( I18n.get( "maps.edit_button" ) , "btn-outline-secondary" , () => {
+        this.goTo( row );
+        this.open( row );
+      } ),
+      button( I18n.get( row.shared ? "maps.shared_button" : "maps.share_button" ) , "btn-outline-secondary" , () => {
+        this.goTo( row );
+        this.openShare( true );
+      } ),
+      button( I18n.get( "maps.delete_button" ) , "btn-outline-danger" , () => this.remove( row ) ),
+    ] , 3 );
+    actions.setAttribute( "data-write" , "" );
+    return [
+      title,
+      Dom.el( "p" , { class: "small text-body-secondary mb-2" , text: status } ),
+      // Apart from the others, which someone who may only look does not get.
+      Dom.el( "div" , { class: "d-flex flex-wrap gap-2" , children: [ button( I18n.get( "maps.open_button" ) , "btn-outline-secondary" , () => this.goTo( row ) ) , actions ] } ),
+    ];
   },
 
   // ---- the form
@@ -395,10 +452,10 @@ const Maps = {
     return saved;
   },
 
-  // Undoes erase.
-  async putBack( id ) {
+  // Undoes erase. choose is whether to open the map too.
+  async putBack( id , choose = true ) {
     await Api.post( "/api/maps/" + id + "/restore" );
-    this.remember( id );
+    if ( choose ) this.remember( id );
     await Zones.refresh();
   },
 
@@ -448,13 +505,14 @@ const Maps = {
 
   async remove( row ) {
     if ( !row ) return;
+    const chosen = row.id === this.chosen;
     this.close();
     Zones.close();
     try {
       await Undo.run( {
         label: I18n.get( Zones.rows.some( ( zone ) => zone.map_id === row.id ) ? "undo.map_delete_zones" : "undo.map_delete" ) , toast: true,
         do: () => this.erase( row.id ),
-        undo: () => this.putBack( row.id ),
+        undo: () => this.putBack( row.id , chosen ),
       } );
     } catch ( error ) { App.showError( error.message ); }
   },

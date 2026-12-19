@@ -42,7 +42,7 @@ nav:
   appearance: "Appearance"
   shortcuts: "Shortcuts"
   map: "Map"
-  zones: "Zones"
+  zones: "Maps & zones"
   alerts: "Past alerts"
   analysis: "Analysis"
   notifications: "Notifications"
@@ -1186,11 +1186,16 @@ maps:
   watch_time: "{days} {from} to {to}"
   watch_every_day: "every day"
   watch_off: "Not watching."
+  watch_always: "Watching all the time."
   # After either of those, when some of its zones say themselves when to alert.
   watch_own: "Zones with times of their own keep to those."
   watch_no_zones: "Nothing to watch: this map has no switched-on zones."
   save_button: "Save map"
   zones_heading: "Zones in {map}"
+  # On the Maps & zones screen: each map's card, and the button over them.
+  open_button: "Open"
+  card_new: "New map"
+  card_empty: "No zones in this map yet."
   # Under that heading.
   summary_silent: "Alerts are only kept under Past alerts."
   # {ways} is names from ways below.
@@ -1208,13 +1213,16 @@ shared_map:
   # Beside a zone that goes around its owner.
   follow: "goes around whoever has the map"
 
-# Zones: their own screen, a chosen map's list and the form (static/js/zones.js).
+# Zones: the Maps & zones screen, a chosen map's list and the form (static/js/zones.js).
 zones:
-  heading: "Your zones"
+  heading: "Maps & zones"
+  # Over the list beside the map, with no map chosen.
+  list_heading: "Zones"
   empty: "No zones here yet. Add a place to watch."
-  # Under the Zones screen's heading. {on} is how many are switched on.
-  count: "Zones: {count}. Switched on: {on}."
-  see_all: "See all your zones"
+  # Under the Maps & zones screen's heading. {on} is how many zones are
+  # switched on.
+  count: "Maps: {maps}. Zones: {count}, {on} switched on."
+  see_all: "See all your maps and zones"
   show_button: "Show on map"
   add_button: "Add a zone"
   new_title: "New zone"

@@ -1,5 +1,5 @@
-// The person's zones: the Zones screen with every one of them, the chosen
-// map's list beside the map, and the form with its drawing.
+// The person's zones: the Maps & zones screen with every map and zone, the
+// chosen map's list beside the map, and the form with its drawing.
 //
 // A zone being made or changed is this.draft: the settings the API takes, plus
 // id for one that exists. The map shows it in its own layer until it is saved.
@@ -26,6 +26,10 @@ const Zones = {
       Nav.show( "map" );
       // One already being made is carried on with.
       if ( !this.draft ) this.add();
+    } );
+    Dom.get( "all-maps-new" ).addEventListener( "click" , () => {
+      Nav.show( "map" );
+      Maps.open( null );
     } );
     [ "circle" , "polygon" , "follow" ].forEach( ( shape ) => {
       Dom.get( "zone-shape-" + shape ).addEventListener( "click" , () => this.setShape( shape ) );
@@ -94,7 +98,7 @@ const Zones = {
     const shown = this.rows.filter( ( zone ) => Maps.holds( zone ) );
     FlyoverMap.drawZones( shown.filter( ( zone ) => !this.draft || zone.id !== this.draft.id ) , this.position );
     FlyoverMap.showHere( this.position );
-    // With no map chosen the list would be the Zones screen again.
+    // With no map chosen the list would be the Maps & zones screen again.
     const listed = Maps.current() ? shown : [];
     Dom.show( Dom.get( "zones-list" ) , listed.length > 0 );
     Dom.show( Dom.get( "zones-empty" ) , shown.length === 0 );
@@ -108,26 +112,30 @@ const Zones = {
   // A watch ends by itself, so the page says so then.
   paintLater() {
     window.clearTimeout( this.watchTimer );
-    const ends = this.rows.filter( ( zone ) => Maps.watched( zone ) ).map( ( zone ) => new Date( zone.watch_until ) - new Date() );
+    const ends = this.rows.concat( Maps.rows ).filter( ( row ) => Maps.watched( row ) ).map( ( row ) => new Date( row.watch_until ) - new Date() );
     if ( ends.length > 0 ) this.watchTimer = window.setTimeout( () => this.paint() , Math.min( ...ends ) + 500 );
   },
 
-  // The Zones screen: a card for each map that has zones, then one for the
-  // zones in no map.
+  // The Maps & zones screen: a card for each map, with or without zones, then
+  // one for the zones in no map.
   paintAll() {
     const on = this.rows.filter( ( zone ) => zone.enabled ).length;
-    Dom.text( Dom.get( "all-zones-count" ) , this.rows.length === 0 ? I18n.get( "zones.empty" )
-      : I18n.get( "zones.count" ).replace( "{count}" , String( this.rows.length ) ).replace( "{on}" , String( on ) ) );
-    const card = ( key , heading , zones ) => zones.length > 0 && Dom.el( "section" , { class: "card" , attrs: { "data-key": "zones-of-" + key } , children: [
+    const count = Maps.rows.length + this.rows.length === 0 ? I18n.get( "zones.empty" ) : I18n.get( "zones.count" );
+    Dom.text( Dom.get( "all-zones-count" ) , count.replace( "{maps}" , String( Maps.rows.length ) ).replace( "{count}" , String( this.rows.length ) ).replace( "{on}" , String( on ) ) );
+    const card = ( key , head , zones ) => Dom.el( "section" , { class: "card" , attrs: { "data-key": "zones-of-" + key } , children: [
       Dom.el( "div" , { class: "card-body" , children: [
-        heading && Dom.el( "h3" , { class: "card-title text-break" , text: heading } ),
-        Dom.el( "ul" , { class: "list-unstyled d-flex flex-column gap-3 mb-0" , children: zones.map( ( zone ) => this.row( zone , true ) ) } ),
+        ...head,
+        zones.length > 0 && Dom.el( "ul" , { class: "list-unstyled d-flex flex-column gap-3 mb-0" + ( key === "none" ? "" : " border-top mt-3 pt-3" ) , children: zones.map( ( zone ) => this.row( zone , true ) ) } ),
       ].filter( Boolean ) } ),
     ] } );
     const loose = this.rows.filter( ( zone ) => !Maps.find( zone.map_id ) );
-    Dom.swap( Dom.get( "all-zones" ),
-      ...Maps.rows.map( ( map ) => card( map.id , map.name , this.rows.filter( ( zone ) => zone.map_id === map.id ) ) ),
-      card( "none" , loose.length < this.rows.length ? I18n.get( "zones.map_none" ) : "" , loose ) );
+    const heading = Maps.rows.length > 0 ? [ Dom.el( "h3" , { class: "card-title" , text: I18n.get( "zones.map_none" ) } ) ] : [];
+    const cards = Maps.rows.map( ( map ) => {
+      const zones = this.rows.filter( ( zone ) => zone.map_id === map.id );
+      return card( map.id , Maps.cardHead( map , zones ) , zones );
+    } );
+    if ( loose.length > 0 ) cards.push( card( "none" , heading , loose ) );
+    Dom.swap( Dom.get( "all-zones" ) , ...cards );
   },
 
   // Opens the Map screen with the zone on it: a chosen map hides the zones
@@ -137,7 +145,7 @@ const Zones = {
     if ( !Maps.holds( zone ) ) Maps.choose( Maps.find( zone.map_id ) ? zone.map_id : "" );
   },
 
-  // all is whether the row is on the Zones screen, away from the map.
+  // all is whether the row is on the Maps & zones screen, away from the map.
   row( zone , all = false ) {
     const name = Dom.el( "div" , { class: "d-flex flex-wrap align-items-center gap-2" , children: [ Dom.el( "span" , { class: "fw-semibold text-break" , text: zone.name } ) ] } );
     const map = Maps.find( zone.map_id );

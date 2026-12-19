@@ -1107,12 +1107,13 @@
           </div>
         </section>
 
-        <!-- Every zone, whatever map it is in: js/zones.js. -->
+        <!-- Every map and the zones in it: js/zones.js. -->
         <section class="view" data-view="zones" data-path="/zones" id="zones-panel" data-no-track hidden>
           <h2 class="view-title" data-i18n="zones.heading"></h2>
           <p id="all-zones-count" class="view-description"></p>
-          <div data-write>
+          <div class="d-flex flex-wrap gap-2" data-write>
             <button id="all-zones-add" type="button" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><span data-i18n="zones.add_button"></span></button>
+            <button id="all-maps-new" type="button" class="btn btn-outline-primary"><i class="bi bi-map me-1" aria-hidden="true"></i><span data-i18n="maps.card_new"></span></button>
           </div>
           <div id="all-zones" class="d-flex flex-column gap-3"></div>
         </section>

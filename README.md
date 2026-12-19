@@ -34,9 +34,9 @@ over https.
 
 ## Zones
 
-The **Zones** screen lists every zone you have, grouped by saved map, with how
-many are switched on. **Show on map** goes to one. The Map screen lists only the
-zones of the map that is open.
+The **Maps & zones** screen has a card for each saved map, with its zones in it,
+then one for the zones in no map. **Show on map** goes to a zone. The Map screen
+lists only the zones of the map that is open.
 
 **Add a zone**, on either screen, asks three things:
 
@@ -73,7 +73,7 @@ with the page closed. The position is kept in memory only, and forgotten after 1
 minutes. An API key can send it too: `POST /api/location`.
 
 Every device that is allowed to use its location gets a zone of its own, named
-after the device and listed under **Zones**. It goes around that device only.
+after the device and listed under **Maps & zones**. It goes around that device only.
 
 - The device is recognized by an id its browser keeps, so it keeps its one zone.
   Clearing the site's data makes it a new device, and so does another browser or
@@ -161,7 +161,9 @@ zone does not end up in it.
 
 **Save as a map** keeps the place and zoom under a name, with zones and
 notifications of its own. Pick one from the list above the map, or **All my
-zones** for everything.
+zones** for everything. **Maps & zones** lists every map, empty ones too, where
+you can open, edit, share or delete it, add a zone to it, or press **Go**.
+**New map** there saves the place the map is showing.
 
 - Zones added while a map is open go in it. A zone can be moved to another
   map from its own form.
