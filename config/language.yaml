@@ -1353,7 +1353,7 @@ alerts:
 # What usually flies near a zone (static/js/analysis.js).
 analysis:
   heading: "Analysis"
-  description: "What usually flies near each of your zones, and when. It learns while a zone is on, and gets better with time."
+  description: "What usually flies near each of your zones, and when. It learns while a zone is on, even when its map is not alerting, and gets better with time."
   no_zones: "Add a zone that stays in one place, and this starts learning what flies near it."
   zone_label: "Zone"
   near_label: "How close"

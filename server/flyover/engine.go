@@ -214,6 +214,7 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 	records , err := models.SourcesWithKeys( store )
 	if err != nil { return }
 	areas := map[ uint64 ][]adsb.Area{}
+	learning := map[ uint64 ][]adsb.Area{}
 	choices := map[ uint64 ]adsb.Choice{}
 	choiceOf := func( user_id uint64 ) ( choice adsb.Choice , choice_err error ) {
 		choice , known := choices[ user_id ]
@@ -231,22 +232,29 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 	}
 	told := false
 	for _ , zone := range zones {
+		if zone.Enabled == false || active[ zone.UserID ] == false { continue }
 		in := maps[ zone.MapID ]
 		zone = zone.Under( in , now )
-		if zone.Enabled == false || active[ zone.UserID ] == false { continue }
-		if in != nil && in.AlertsWithin( now , time.Duration( zone.LeadMinutes ) * time.Minute ) == false { continue }
+		// A zone that is on learns all the time, whenever its map alerts.
+		alerting := zone.Enabled && ( in == nil || in.AlertsWithin( now , time.Duration( zone.LeadMinutes ) * time.Minute ) )
+		if alerting == false && zone.TrafficPlace() == "" { continue }
 		spot , has_spot := engine.live.For( scope , zone )
 		wanted , ok := WantedFor( zone , spot , has_spot )
 		if ok == false { continue }
-		areas[ zone.UserID ] = append( areas[ zone.UserID ] , AreaFor( wanted ) )
+		area := []adsb.Area{ AreaFor( wanted ) }
+		if alerting {
+			areas[ zone.UserID ] = append( areas[ zone.UserID ] , area... )
+		} else {
+			learning[ zone.UserID ] = append( learning[ zone.UserID ] , area... )
+		}
 		choice , choice_err := choiceOf( zone.UserID )
 		if choice_err != nil {
 			err = choice_err
 			return
 		}
 		seen := aircraft( choice )
-		area := []adsb.Area{ AreaFor( wanted ) }
 		engine.traffic.observe( scope , zone , seen , engine.feed.Waiting( area , choice ) == false && engine.feed.Healthy( area , choice ) , now )
+		if alerting == false { continue }
 		for index := range seen {
 			each := &seen[ index ]
 			if zone.Mode == models.ModeMilitary && each.Military == false { continue }
@@ -272,13 +280,16 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 	for user_id := range viewing {
 		if _ , has := areas[ user_id ]; has == false && active[ user_id ] { areas[ user_id ] = nil }
 	}
+	for user_id := range learning {
+		if _ , has := areas[ user_id ]; has == false { areas[ user_id ] = nil }
+	}
 	for user_id , wanted := range areas {
 		choice , choice_err := choiceOf( user_id )
 		if choice_err != nil {
 			err = choice_err
 			return
 		}
-		askers = append( askers , adsb.Asker{ Areas: wanted , Views: viewing[ user_id ] , Choice: choice , Keys: engine.keysFor( scope , store , records , user_id ) } )
+		askers = append( askers , adsb.Asker{ Areas: wanted , Views: viewing[ user_id ] , Learning: learning[ user_id ] , Choice: choice , Keys: engine.keysFor( scope , store , records , user_id ) } )
 	}
 	if told && engine.Tell != nil { engine.Tell( scope , "flyover_alerts" ) }
 	// What was learned is not worth stopping the alerts for.

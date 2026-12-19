@@ -33,20 +33,35 @@ func TestAWatchAlertsUntilItEnds( t *testing.T ) {
 
 	now := time.Now()
 	settings := config.NewStaticHolder( cfg )
-	// alerts is how many a fresh engine sends, and whether it asks for the area.
-	alerts := func( store *db.Store ) ( sent int , asked int ) {
+	// alerts is how many a fresh engine sends, and how many areas it asks for
+	// to alert about and only to learn from. It learns either way.
+	alerts := func( store *db.Store ) ( sent int , asked int , learning int ) {
 		engine := NewEngine( manager , settings , adsb.New( manager.Control() , settings ) , NewLive() , NewViews() , func( string , *models.Zone , *models.FlyoverAlert ) { sent++ } )
 		engine.seeded[ instance.IID ] = true
 		askers , look_err := engine.lookAt( instance.IID , store , func( adsb.Choice ) []adsb.Aircraft { return []adsb.Aircraft{ *flying( now , 270 , 5000 , 90 ) } } , now )
 		if look_err != nil { t.Fatal( look_err ) }
-		asked = len( askers )
+		for _ , asker := range askers { asked , learning = asked + len( asker.Areas ) , learning + len( asker.Learning ) }
+		if len( engine.traffic.passing ) != 1 { t.Fatalf( "%d visits are being learned from" , len( engine.traffic.passing ) ) }
 		return
 	}
-	if sent , asked := alerts( store ); sent != 0 || asked != 0 { t.Fatalf( "not started: %d %d" , sent , asked ) }
+	if sent , asked , learning := alerts( store ); sent != 0 || asked != 0 || learning != 1 { t.Fatalf( "not started: %d %d %d" , sent , asked , learning ) }
 	for length , want := range map[ time.Duration ]int{ time.Hour: 1 , 20 * time.Second: 0 } {
 		if _ , err = models.WatchMap( store , user.ID , saved.ID , length , now ); err != nil { t.Fatal( err ) }
-		if sent , asked := alerts( store ); sent != want || asked != 1 { t.Fatalf( "%s: %d %d" , length , sent , asked ) }
+		if sent , asked , learning := alerts( store ); sent != want || asked != 1 || learning != 0 { t.Fatalf( "%s: %d %d %d" , length , sent , asked , learning ) }
 	}
 	if _ , err = models.WatchMap( store , user.ID , saved.ID , time.Hour , now.Add( -2 * time.Hour ) ); err != nil { t.Fatal( err ) }
-	if sent , asked := alerts( store ); sent != 0 || asked != 0 { t.Fatalf( "over: %d %d" , sent , asked ) }
+	if sent , asked , learning := alerts( store ); sent != 0 || asked != 0 || learning != 1 { t.Fatalf( "over: %d %d %d" , sent , asked , learning ) }
+
+	// Only a zone that is on and stays in one place learns.
+	zones , err := models.ListZones( store , user.ID )
+	if err != nil { t.Fatal( err ) }
+	off , follows := zones[ 0 ].ZoneSettings , zones[ 0 ].ZoneSettings
+	off.Enabled , follows.Shape = false , models.ShapeFollow
+	for _ , settings_now := range []models.ZoneSettings{ off , follows } {
+		if _ , err = models.UpdateZone( store , user.ID , zones[ 0 ].ID , settings_now , nil , models.Keep{} ); err != nil { t.Fatal( err ) }
+		live := NewLive()
+		engine := NewEngine( manager , settings , adsb.New( manager.Control() , settings ) , live , NewViews() , func( string , *models.Zone , *models.FlyoverAlert ) {} )
+		askers , look_err := engine.lookAt( instance.IID , store , func( adsb.Choice ) []adsb.Aircraft { return []adsb.Aircraft{ *flying( now , 270 , 5000 , 90 ) } } , now )
+		if look_err != nil || len( askers ) != 0 || len( engine.traffic.passing ) != 0 { t.Fatalf( "%s %v: %v %v" , settings_now.Shape , settings_now.Enabled , askers , look_err ) }
+	}
 }

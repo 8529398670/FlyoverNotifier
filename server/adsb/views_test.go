@@ -87,3 +87,22 @@ func TestSomewhereNewIsAskedAboutFirst( t *testing.T ) {
 	if _ , due = feed.next( source , state , now.Add( source.Gap - time.Millisecond ) ); due { t.Fatal( "faster than the source allows" ) }
 	if area , due = feed.next( source , state , now.Add( source.Gap ) ); due == false || area != coarse( denver ) { t.Fatalf( "%v %v" , area , due ) }
 }
+
+func TestLearningTakesTurnsLeftOverAndNoReserveSource( t *testing.T ) {
+	feed , _ , fake := testFeed( t )
+	feed.Watch( []Asker{ { Learning: []Area{ paris } } } )
+	for _ , source := range Sources {
+		state := feed.lanes[ laneID{ source.Name , ServerHolder } ]
+		if source.Reserve && len( state.areas ) + len( state.views ) + len( state.places ) != 0 { t.Fatalf( "%s is to be asked" , source.Name ) }
+	}
+	if feed.Waiting( []Area{ paris } , Choice{} ) == false { t.Fatal( "answered before it was asked" ) }
+	feed.step( time.Now() )
+	feed.done.Wait()
+	if fake.count( "fi:" ) != 1 || feed.Waiting( []Area{ paris } , Choice{} ) { t.Fatalf( "%v" , fake.asked ) }
+
+	feed , _ , _ = testFeed( t )
+	learning := []Area{}
+	for column := 0; column < 9; column++ { learning = append( learning , Area{ Lat: 0 , Lon: float64( column * 8 ) , RadiusNm: 240 } ) }
+	feed.Watch( []Asker{ { Areas: []Area{ boston } , Learning: learning } } )
+	if count := turns( feed , 10 * time.Minute ); len( count ) != 10 || count[ coarse( boston ) ] < 50 { t.Fatalf( "%v" , count ) }
+}

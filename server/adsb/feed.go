@@ -85,7 +85,10 @@ type Asker struct {
 	// are asked about in the turns Areas leave over, so that looking around
 	// does not hold up alerts.
 	Views [][]Area
-	Keys  map[ string ]Key
+	// Learning is the circles only watched to learn what flies there. They
+	// share the turns of Views, and never cost a reserve source a request.
+	Learning []Area
+	Keys     map[ string ]Key
 	// Choice is the sources they want asked.
 	Choice Choice
 }
@@ -255,6 +258,7 @@ func ( feed *Feed ) Watch( askers []Asker ) {
 			all = append( all , view... )
 		}
 		for _ , area := range all { every[ placeOf( area , asker.Choice ) ] = true }
+		for _ , area := range asker.Learning { every[ placeOf( area , asker.Choice ) ] = true }
 		for _ , source := range Sources {
 			if asker.Choice.Wants( source.Name ) == false { continue }
 			id := laneID{ source.Name , ServerHolder }
@@ -265,7 +269,7 @@ func ( feed *Feed ) Watch( askers []Asker ) {
 			wanted[ id ] = append( wanted[ id ] , asker.Areas... )
 			if places[ id ] == nil { places[ id ] = map[ place ]bool{} }
 			// A reserve source has too few requests for the whole of a wide map.
-			views := all
+			views := slices.Concat( all , asker.Learning )
 			if source.Reserve { views = middles }
 			viewed[ id ] = append( viewed[ id ] , views... )
 			for _ , area := range append( views[ :len( views ):len( views ) ] , asker.Areas... ) { places[ id ][ placeOf( area , asker.Choice ) ] = true }

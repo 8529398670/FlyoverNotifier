@@ -171,6 +171,9 @@ server does the watching, so you can press Go, close the page and drive. Go also
 overrides the map's and its zones' quiet hours. A zone that goes where you go
 still needs the page open, to know where you are.
 
+Outside those times the map's zones send nothing, but keep learning for the
+Analysis screen. Switching a zone off stops that too.
+
 Over the API: `POST /api/maps/{map_id}/watch` with `minutes`, 0 to stop.
 
 ### Sharing a map
@@ -231,9 +234,10 @@ and days, the most seen types, callsigns and aircraft, which way they fly, and
 
 - Every aircraft that comes within 10 miles of a zone's edge is kept, not only
   those you were alerted about. **How close** picks which of them count.
-- It learns only while the zone is on, and while its map alerts. Rates are for
-  the time watched, so hours it was off do not count as quiet. It asks the
-  sources for nothing more than alerts already do.
+- It learns all the time a zone is on, also when its map is not alerting. Rates
+  are for the time watched, so hours it was off do not count as quiet.
+- Outside alert times it asks only the main sources, and alerts go first. With
+  only reserve sources ticked, it learns only while the map alerts.
 - A flight is expected once it has come at about the same time on 3 days. Its
   chance comes from how often it did, with recent weeks and the same weekday
   counting for more, so it adapts when a schedule changes.

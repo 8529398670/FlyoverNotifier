@@ -63,7 +63,7 @@ func TestTheKeysAPersonsZonesAreAskedWith( t *testing.T ) {
 }
 
 // A zone alerts the way its map says when it uses the map's notifications,
-// and a map whose alerts are off asks for nothing.
+// and a map whose alerts are off asks only to learn.
 func TestAMapsNotificationsAreItsZones( t *testing.T ) {
 	folder := t.TempDir()
 	cfg := &config.Config{ ProjectName: "Test" , AppDir: folder , DatabasePath: filepath.Join( folder , "test.db" ) , SecretKey: strings.Repeat( "ab" , 32 ) , Flyover: config.FlyoverSection{ Enabled: true } }
@@ -103,7 +103,7 @@ func TestAMapsNotificationsAreItsZones( t *testing.T ) {
 
 	settings.Alerts = false
 	if _ , err = models.UpdateMap( store , user.ID , saved.ID , settings , models.Keep{} ); err != nil { t.Fatal( err ) }
-	if askers , _ := engine.lookAt( instance.IID , store , coming , now ); len( askers ) != 0 { t.Fatalf( "%v" , askers ) }
+	if askers , _ := engine.lookAt( instance.IID , store , coming , now ); len( askers ) != 1 || len( askers[ 0 ].Areas ) != 0 || len( askers[ 0 ].Learning ) != 2 { t.Fatalf( "%v" , askers ) }
 	engine.views.Look( instance.IID , user.ID , "" , []adsb.Area{ { Lat: 48 , Lon: 2 , RadiusNm: 50 } } )
 	if askers , _ := engine.lookAt( instance.IID , store , coming , now ); len( askers ) != 1 || len( askers[ 0 ].Views ) != 1 { t.Fatalf( "an open map is not asked for: %v" , askers ) }
 }
