@@ -223,6 +223,28 @@ Empty switches Pushover off.
 
 An aircraft alerts once per zone, and again only after 15 minutes away.
 
+## Analysis
+
+The **Analysis** screen shows what usually flies near each zone: the busy hours
+and days, the most seen types, callsigns and aircraft, which way they fly, and
+**Expected next**, the flights that keep coming at about the same time.
+
+- Every aircraft that comes within 10 miles of a zone's edge is kept, not only
+  those you were alerted about. **How close** picks which of them count.
+- It learns only while the zone is on, and while its map alerts. Rates are for
+  the time watched, so hours it was off do not count as quiet. It asks the
+  sources for nothing more than alerts already do.
+- A flight is expected once it has come at about the same time on 3 days. Its
+  chance comes from how often it did, with recent weeks and the same weekday
+  counting for more, so it adapts when a schedule changes.
+- Resizing a circle keeps what it learned. Moving a zone, or changing a drawn
+  one, starts over; putting it back finds it again.
+- A zone that goes where you go is left out: nothing about where you have been
+  is kept.
+- `flyover.traffic_days` is how long it is kept, 90 days at first.
+
+Over the API: `GET /api/zones/{zone_id}/analysis`.
+
 ## Where aircraft come from
 
 | Source | Key | Use |

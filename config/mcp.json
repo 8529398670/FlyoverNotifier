@@ -4660,6 +4660,52 @@
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "What usually flies near one of your zones"
+      },
+      "description": "Learned from every aircraft that came near the zone while it was watched: the busy hours, the most seen types, callsigns and aircraft, and the flights that keep coming at about the same time, with when each is expected next. Rates are for the time watched, so hours the zone was off do not count as quiet. Moving the zone starts it over.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "description": "How many days back to look, 30 without it. Nothing is kept longer than flyover.traffic_days.",
+            "maximum": 365,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "time_zone": {
+            "description": "Whose clock the hours and weekdays go by, such as America/New_York. UTC without it.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "within_m": {
+            "description": "How close to the zone's edge an aircraft must have come to count, in meters: 0 is over the zone, and 5000 without it.",
+            "maximum": 16100,
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "zone_id": {
+            "description": "The zone's id, from GET /api/zones (zones_list over MCP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "zone_id"
+        ],
+        "type": "object"
+      },
+      "name": "zone_analysis",
+      "route": "GET /api/zones/{zone_id}/analysis",
+      "title": "What usually flies near one of your zones"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
         "readOnlyHint": false,
         "title": "Create a zone"
       },

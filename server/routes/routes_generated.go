@@ -1678,6 +1678,12 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 403 , 404 },
 	} , handlers.updateZone , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "GET" , "/api/zones/{zone_id}/analysis" , apidoc.Op{
+		Summary: "What usually flies near one of your zones",
+		Description: "Learned from every aircraft that came near the zone while it was watched: the busy hours, the most seen types, callsigns and aircraft, and the flights that keep coming at about the same time, with when each is expected next. Rates are for the time watched, so hours the zone was off do not count as quiet. Moving the zone starts it over.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 404 , 409 },
+	} , handlers.zoneAnalysis , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/zones/{zone_id}/delete" , apidoc.Op{
 		Summary: "Delete a zone",
 		Description: "It can be put back for 10 minutes.",
@@ -2403,6 +2409,12 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Name: "whoami",
 		Title: "Who am I",
 		Description: "The account this API key belongs to, the role it acts with (role -- never higher than the key's own scope), and the account's own role.",
+		ReadOnly: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "GET /api/zones/{zone_id}/analysis" , handlers.zoneAnalysis , mcp.Tool{
+		Name: "zone_analysis",
+		Title: "What usually flies near one of your zones",
+		Description: "Learned from every aircraft that came near the zone while it was watched: the busy hours, the most seen types, callsigns and aircraft, and the flights that keep coming at about the same time, with when each is expected next. Rates are for the time watched, so hours the zone was off do not count as quiet. Moving the zone starts it over.",
 		ReadOnly: true,
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/zones" , handlers.createZone , mcp.Tool{

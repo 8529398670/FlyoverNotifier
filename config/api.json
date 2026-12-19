@@ -2239,6 +2239,70 @@
         ],
         "type": "object"
       },
+      "RegularFlight": {
+        "properties": {
+          "chance": {
+            "description": "How likely it is to come that day, 0 to 1, from how often it has, with recent weeks and the same weekday counting for more.",
+            "type": "number"
+          },
+          "description": {
+            "type": "string"
+          },
+          "early_minute": {
+            "description": "Most visits are between this and late_minute, which is the smaller when they cross midnight.",
+            "type": "integer"
+          },
+          "icon": {
+            "description": "The class of aircraft it looks like, for drawing it.",
+            "type": "string"
+          },
+          "late_minute": {
+            "type": "integer"
+          },
+          "military": {
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The callsign, or the registration of an aircraft that sends none.",
+            "type": "string"
+          },
+          "next_at": {
+            "description": "When it is expected next.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "seen_days": {
+            "description": "On how many days it came at about this time.",
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          },
+          "usual_minute": {
+            "description": "When it usually comes, in minutes after midnight in time_zone.",
+            "type": "integer"
+          },
+          "watched_days": {
+            "description": "On how many days the zone was watched at that time, since it first came.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "chance",
+          "description",
+          "early_minute",
+          "icon",
+          "late_minute",
+          "military",
+          "name",
+          "next_at",
+          "seen_days",
+          "type",
+          "usual_minute",
+          "watched_days"
+        ],
+        "type": "object"
+      },
       "Revoked": {
         "properties": {
           "api_keys": {
@@ -3056,6 +3120,111 @@
         ],
         "type": "object"
       },
+      "TrafficCount": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "description": {
+            "description": "The aircraft's long name, as it was on the latest visit.",
+            "type": "string"
+          },
+          "icon": {
+            "description": "The class of aircraft it looks like, for drawing it.",
+            "type": "string"
+          },
+          "last_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "description",
+          "icon",
+          "last_at",
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
+      "TrafficDirection": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "direction": {
+            "enum": [
+              "n",
+              "ne",
+              "e",
+              "se",
+              "s",
+              "sw",
+              "w",
+              "nw"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "direction"
+        ],
+        "type": "object"
+      },
+      "TrafficSlot": {
+        "properties": {
+          "hour": {
+            "type": "integer"
+          },
+          "per_hour": {
+            "description": "Aircraft in each hour watched, or null when this time has been watched for less than half an hour.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "visits": {
+            "type": "integer"
+          },
+          "watched_hours": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "hour",
+          "per_hour",
+          "visits",
+          "watched_hours"
+        ],
+        "type": "object"
+      },
+      "TrafficWeekday": {
+        "properties": {
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/TrafficSlot"
+            },
+            "type": "array"
+          },
+          "weekday": {
+            "description": "0 is Sunday.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hours",
+          "weekday"
+        ],
+        "type": "object"
+      },
       "TransferPart": {
         "properties": {
           "clashes": {
@@ -3564,6 +3733,130 @@
           "urgency",
           "use_map_alerts",
           "waiting"
+        ],
+        "type": "object"
+      },
+      "ZoneAnalysis": {
+        "properties": {
+          "aircraft": {
+            "description": "How many different aircraft.",
+            "type": "integer"
+          },
+          "busiest_hour": {
+            "description": "The hour of the day with the most aircraft for the time watched, 0-23, or null when not known.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "directions": {
+            "description": "Which way they were flying.",
+            "items": {
+              "$ref": "#/components/schemas/TrafficDirection"
+            },
+            "type": "array"
+          },
+          "flights": {
+            "description": "The most seen callsigns, up to 10.",
+            "items": {
+              "$ref": "#/components/schemas/TrafficCount"
+            },
+            "type": "array"
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/TrafficSlot"
+            },
+            "type": "array"
+          },
+          "median_altitude_ft": {
+            "description": "Half of them were higher than this as they passed. 0 without visits.",
+            "type": "number"
+          },
+          "military": {
+            "type": "integer"
+          },
+          "overhead": {
+            "description": "How many of the visits crossed the zone itself.",
+            "type": "integer"
+          },
+          "per_day": {
+            "description": "Visits in 24 hours of watching.",
+            "type": "number"
+          },
+          "registrations": {
+            "description": "The most seen single aircraft, up to 10.",
+            "items": {
+              "$ref": "#/components/schemas/TrafficCount"
+            },
+            "type": "array"
+          },
+          "regulars": {
+            "description": "Flights that came at about the same time on 3 days or more and are expected again, soonest first, up to 100.",
+            "items": {
+              "$ref": "#/components/schemas/RegularFlight"
+            },
+            "type": "array"
+          },
+          "regulars_total": {
+            "type": "integer"
+          },
+          "since": {
+            "description": "The first hour watched in the days asked for, or null when there is none yet.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "types": {
+            "description": "The most seen, up to 10.",
+            "items": {
+              "$ref": "#/components/schemas/TrafficCount"
+            },
+            "type": "array"
+          },
+          "visits": {
+            "description": "Aircraft that came close enough. One that stays near, or comes back within 10 minutes, is one visit.",
+            "type": "integer"
+          },
+          "watched_days": {
+            "description": "On how many days it was watched at all.",
+            "type": "integer"
+          },
+          "watched_hours": {
+            "type": "number"
+          },
+          "week": {
+            "items": {
+              "$ref": "#/components/schemas/TrafficWeekday"
+            },
+            "type": "array"
+          },
+          "zone_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "aircraft",
+          "busiest_hour",
+          "directions",
+          "flights",
+          "hours",
+          "median_altitude_ft",
+          "military",
+          "overhead",
+          "per_day",
+          "registrations",
+          "regulars",
+          "regulars_total",
+          "since",
+          "types",
+          "visits",
+          "watched_days",
+          "watched_hours",
+          "week",
+          "zone_id"
         ],
         "type": "object"
       }
@@ -23564,6 +23857,97 @@
           }
         ],
         "summary": "Change a zone",
+        "tags": [
+          "Flyovers"
+        ]
+      }
+    },
+    "/api/zones/{zone_id}/analysis": {
+      "get": {
+        "description": "Learned from every aircraft that came near the zone while it was watched: the busy hours, the most seen types, callsigns and aircraft, and the flights that keep coming at about the same time, with when each is expected next. Rates are for the time watched, so hours the zone was off do not count as quiet. Moving the zone starts it over.",
+        "operationId": "get_api_zones_zone_id_analysis",
+        "parameters": [
+          {
+            "description": "The zone's id, from GET /api/zones (zones_list over MCP).",
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many days back to look, 30 without it. Nothing is kept longer than flyover.traffic_days.",
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "maximum": 365,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How close to the zone's edge an aircraft must have come to count, in meters: 0 is over the zone, and 5000 without it.",
+            "in": "query",
+            "name": "within_m",
+            "schema": {
+              "maximum": 16100,
+              "minimum": 0,
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Whose clock the hours and weekdays go by, such as America/New_York. UTC without it.",
+            "in": "query",
+            "name": "time_zone",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZoneAnalysis"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "What usually flies near one of your zones",
         "tags": [
           "Flyovers"
         ]

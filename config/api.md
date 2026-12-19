@@ -4553,6 +4553,7 @@ Text, as `text/plain`.
 | GET | [`/api/zones`](#get-apizones) | List your zones | browser session or API key, anyone signed in |
 | POST | [`/api/zones`](#post-apizones) | Create a zone | browser session or API key, anyone signed in |
 | POST | [`/api/zones/{zone_id}`](#post-apizoneszone_id) | Change a zone | browser session or API key, anyone signed in |
+| GET | [`/api/zones/{zone_id}/analysis`](#get-apizoneszone_idanalysis) | What usually flies near one of your zones | browser session or API key, anyone signed in |
 | POST | [`/api/zones/{zone_id}/delete`](#post-apizoneszone_iddelete) | Delete a zone | browser session or API key, anyone signed in |
 | POST | [`/api/zones/{zone_id}/restore`](#post-apizoneszone_idrestore) | Put a deleted zone back | browser session or API key, anyone signed in |
 
@@ -5448,6 +5449,31 @@ Replaces every setting of the zone, so send them all. Left out, pushover, urgenc
 **Reply 200**: Success
 
 [`Zone`](#zone).
+
+### GET /api/zones/{zone_id}/analysis
+
+What usually flies near one of your zones
+
+Learned from every aircraft that came near the zone while it was watched: the busy hours, the most seen types, callsigns and aircraft, and the flights that keep coming at about the same time, with when each is expected next. Rates are for the time watched, so hours the zone was off do not count as quiet. Moving the zone starts it over.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`zone_analysis`](mcp.md#zone_analysis) |
+| Errors | 400, 401, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `zone_id` | path | string | yes |  | The zone's id, from GET /api/zones (zones_list over MCP). |
+| `days` | query | integer | no | 0 to 365 | How many days back to look, 30 without it. Nothing is kept longer than flyover.traffic_days. |
+| `within_m` | query | number or null | no | 0 to 16100 | How close to the zone's edge an aircraft must have come to count, in meters: 0 is over the zone, and 5000 without it. |
+| `time_zone` | query | string | no | at most 64 characters | Whose clock the hours and weekdays go by, such as America/New_York. UTC without it. |
+
+**Reply 200**: Success
+
+[`ZoneAnalysis`](#zoneanalysis).
 
 ### POST /api/zones/{zone_id}/delete
 
@@ -6969,6 +6995,23 @@ One of these:
 | `id` | string | yes |  | What a zone's or a map's sound is set to. |
 | `name` | string | yes |  |  |
 
+### RegularFlight
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `chance` | number | yes |  | How likely it is to come that day, 0 to 1, from how often it has, with recent weeks and the same weekday counting for more. |
+| `description` | string | yes |  |  |
+| `early_minute` | integer | yes |  | Most visits are between this and late_minute, which is the smaller when they cross midnight. |
+| `icon` | string | yes |  | The class of aircraft it looks like, for drawing it. |
+| `late_minute` | integer | yes |  |  |
+| `military` | boolean | yes |  |  |
+| `name` | string | yes |  | The callsign, or the registration of an aircraft that sends none. |
+| `next_at` | string (date-time) | yes |  | When it is expected next. |
+| `seen_days` | integer | yes |  | On how many days it came at about this time. |
+| `type` | string | yes |  |  |
+| `usual_minute` | integer | yes |  | When it usually comes, in minutes after midnight in time_zone. |
+| `watched_days` | integer | yes |  | On how many days the zone was watched at that time, since it first came. |
+
 ### Revoked
 
 | Field | Type | Required | Limits | Description |
@@ -7156,6 +7199,40 @@ One of these:
 | `second` | string | yes |  | Says where you are: active nav item, headings, info. |
 | `surface` | string | no |  | Cards. Left out: the mode's own. |
 
+### TrafficCount
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `count` | integer | yes |  |  |
+| `description` | string | yes |  | The aircraft's long name, as it was on the latest visit. |
+| `icon` | string | yes |  | The class of aircraft it looks like, for drawing it. |
+| `last_at` | string (date-time) | yes |  |  |
+| `name` | string | yes |  |  |
+| `type` | string | yes |  |  |
+
+### TrafficDirection
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `count` | integer | yes |  |  |
+| `direction` | string | yes | one of `n`, `ne`, `e`, `se`, `s`, `sw`, `w`, `nw` |  |
+
+### TrafficSlot
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `hour` | integer | yes |  |  |
+| `per_hour` | number or null | yes |  | Aircraft in each hour watched, or null when this time has been watched for less than half an hour. |
+| `visits` | integer | yes |  |  |
+| `watched_hours` | number | yes |  |  |
+
+### TrafficWeekday
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `hours` | array of [`TrafficSlot`](#trafficslot) | yes |  |  |
+| `weekday` | integer | yes |  | 0 is Sunday. |
+
 ### TransferPart
 
 | Field | Type | Required | Limits | Description |
@@ -7280,3 +7357,27 @@ One of these:
 | `urgency` | string | yes | one of `quiet`, `normal`, `high`, `emergency` |  |
 | `use_map_alerts` | boolean | yes |  | True when the map's push, pushover, ipb, urgency, sound and quiet hours are used in place of the zone's own. |
 | `waiting` | boolean | yes |  | True for a follow zone with no position from the last 10 minutes: it is watching nothing. |
+
+### ZoneAnalysis
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `aircraft` | integer | yes |  | How many different aircraft. |
+| `busiest_hour` | integer or null | yes |  | The hour of the day with the most aircraft for the time watched, 0-23, or null when not known. |
+| `directions` | array of [`TrafficDirection`](#trafficdirection) | yes |  | Which way they were flying. |
+| `flights` | array of [`TrafficCount`](#trafficcount) | yes |  | The most seen callsigns, up to 10. |
+| `hours` | array of [`TrafficSlot`](#trafficslot) | yes |  |  |
+| `median_altitude_ft` | number | yes |  | Half of them were higher than this as they passed. 0 without visits. |
+| `military` | integer | yes |  |  |
+| `overhead` | integer | yes |  | How many of the visits crossed the zone itself. |
+| `per_day` | number | yes |  | Visits in 24 hours of watching. |
+| `registrations` | array of [`TrafficCount`](#trafficcount) | yes |  | The most seen single aircraft, up to 10. |
+| `regulars` | array of [`RegularFlight`](#regularflight) | yes |  | Flights that came at about the same time on 3 days or more and are expected again, soonest first, up to 100. |
+| `regulars_total` | integer | yes |  |  |
+| `since` | string (date-time) or null | yes |  | The first hour watched in the days asked for, or null when there is none yet. |
+| `types` | array of [`TrafficCount`](#trafficcount) | yes |  | The most seen, up to 10. |
+| `visits` | integer | yes |  | Aircraft that came close enough. One that stays near, or comes back within 10 minutes, is one visit. |
+| `watched_days` | integer | yes |  | On how many days it was watched at all. |
+| `watched_hours` | number | yes |  |  |
+| `week` | array of [`TrafficWeekday`](#trafficweekday) | yes |  |  |
+| `zone_id` | string | yes |  |  |

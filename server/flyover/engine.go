@@ -64,6 +64,7 @@ type Engine struct {
 	// Only look touches these, from one goroutine.
 	sightings map[ sightingKey ]*sighting
 	seeded    map[ string ]bool
+	traffic   *traffic
 
 	stop chan struct{}
 	done sync.WaitGroup
@@ -79,6 +80,7 @@ func NewEngine( manager *instances.Manager , settings *config.Holder , feed *ads
 		alert:     alert,
 		sightings: map[ sightingKey ]*sighting{},
 		seeded:    map[ string ]bool{},
+		traffic:   newTraffic(),
 		stop:      make( chan struct{} ),
 	}
 	return
@@ -112,6 +114,7 @@ func ( engine *Engine ) Start() {
 func ( engine *Engine ) Close() {
 	close( engine.stop )
 	engine.done.Wait()
+	engine.keepTraffic( time.Now() )
 }
 
 // safely keeps one bad look from ending all the ones after it.
@@ -242,6 +245,8 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 			return
 		}
 		seen := aircraft( choice )
+		area := []adsb.Area{ AreaFor( wanted ) }
+		engine.traffic.observe( scope , zone , seen , engine.feed.Waiting( area , choice ) == false && engine.feed.Healthy( area , choice ) , now )
 		for index := range seen {
 			each := &seen[ index ]
 			if zone.Mode == models.ModeMilitary && each.Military == false { continue }
@@ -276,6 +281,10 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 		askers = append( askers , adsb.Asker{ Areas: wanted , Views: viewing[ user_id ] , Choice: choice , Keys: engine.keysFor( scope , store , records , user_id ) } )
 	}
 	if told && engine.Tell != nil { engine.Tell( scope , "flyover_alerts" ) }
+	// What was learned is not worth stopping the alerts for.
+	if engine.traffic.due( scope , now ) {
+		if traffic_err := engine.saveTraffic( scope , store , now ); traffic_err != nil { log.Printf( "[flyover] %s: what flew near was not kept: %v" , scope , traffic_err ) }
+	}
 	return
 }
 

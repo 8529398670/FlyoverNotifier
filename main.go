@@ -313,7 +313,9 @@ func run() ( err error ) {
 	registry.Register( "flyover-history" , 6 * time.Hour , jobs.PerScope( manager , func( store *db.Store ) jobs.Func {
 		return func() ( note string , err error ) {
 			removed , err := models.PurgeFlyover( store , time.Duration( settings.Get().Flyover.HistoryDays ) * 24 * time.Hour )
-			note = fmt.Sprintf( "removed %d rows" , removed )
+			if err != nil { return }
+			traffic , err := models.PurgeTraffic( store , time.Duration( settings.Get().Flyover.TrafficDays ) * 24 * time.Hour )
+			note = fmt.Sprintf( "removed %d rows, %d hours of traffic" , removed , traffic )
 			return
 		}
 	} ) )

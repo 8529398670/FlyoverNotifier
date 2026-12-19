@@ -72,6 +72,7 @@
           <a class="nav-link" href="/map" data-nav="map"><i class="bi bi-map" aria-hidden="true"></i><span data-i18n="nav.map"></span></a>
           <a class="nav-link" href="/zones" data-nav="zones"><i class="bi bi-geo-alt" aria-hidden="true"></i><span data-i18n="nav.zones"></span></a>
           <a class="nav-link" href="/alerts" data-nav="alerts"><i class="bi bi-airplane" aria-hidden="true"></i><span data-i18n="nav.alerts"></span></a>
+          <a class="nav-link" href="/analysis" data-nav="analysis"><i class="bi bi-bar-chart" aria-hidden="true"></i><span data-i18n="nav.analysis"></span></a>
           <a class="nav-link" href="/notifications" data-nav="notifications"><i class="bi bi-bell" aria-hidden="true"></i><span data-i18n="nav.notifications"></span></a>
           <a class="nav-link" href="/source-keys" data-nav="source-keys"><i class="bi bi-broadcast-pin" aria-hidden="true"></i><span data-i18n="nav.source_keys"></span></a>
           <a class="nav-link" href="/address-search" data-nav="place-providers"><i class="bi bi-search" aria-hidden="true"></i><span data-i18n="nav.place_providers"></span></a>
@@ -1120,6 +1121,109 @@
               </div>
             </div>
           </section>
+        </section>
+
+        <!-- What usually flies near a zone: js/analysis.js. -->
+        <section class="view view-wide" data-view="analysis" data-path="/analysis" id="analysis-panel" data-no-track hidden>
+          <h2 class="view-title" data-i18n="analysis.heading"></h2>
+          <p class="view-description" data-i18n="analysis.description"></p>
+          <p id="analysis-no-zones" class="mb-0" hidden><span data-i18n="analysis.no_zones"></span> <a href="/zones" data-i18n="nav.zones"></a></p>
+          <div id="analysis-controls" class="row g-3" hidden>
+            <div class="col-12 col-md-4">
+              <label for="analysis-zone" class="form-label" data-i18n="analysis.zone_label"></label>
+              <select id="analysis-zone" class="form-select"></select>
+            </div>
+            <div class="col-6 col-md-4">
+              <label for="analysis-near" class="form-label" data-i18n="analysis.near_label"></label>
+              <select id="analysis-near" class="form-select"></select>
+            </div>
+            <div class="col-6 col-md-4">
+              <label for="analysis-days" class="form-label" data-i18n="analysis.days_label"></label>
+              <select id="analysis-days" class="form-select">
+                <option value="7" data-i18n="analysis.days_7"></option>
+                <option value="30" data-i18n="analysis.days_30" selected></option>
+                <option value="90" data-i18n="analysis.days_90"></option>
+              </select>
+            </div>
+            <p id="analysis-status" class="col-12 text-body-secondary mb-0" role="status"></p>
+          </div>
+          <div id="analysis-results" class="d-flex flex-column gap-3" hidden>
+            <div id="analysis-tiles" class="analysis-tiles"></div>
+            <section class="card">
+              <div class="card-body">
+                <h3 class="card-title" data-i18n="analysis.regulars_heading"></h3>
+                <p class="card-text text-body-secondary" data-i18n="analysis.regulars_help"></p>
+                <p id="analysis-regulars-empty" class="mb-0" data-i18n="analysis.regulars_empty" hidden></p>
+                <div class="table-responsive">
+                  <table id="analysis-regulars-table" class="table table-hover align-middle mb-0" hidden>
+                    <thead>
+                      <tr>
+                        <th scope="col" data-i18n="analysis.table_flight"></th>
+                        <th scope="col" data-i18n="analysis.table_next"></th>
+                        <th scope="col" data-i18n="analysis.table_chance"></th>
+                        <th scope="col" data-i18n="analysis.table_seen"></th>
+                      </tr>
+                    </thead>
+                    <tbody></tbody>
+                  </table>
+                </div>
+                <button id="analysis-regulars-all" type="button" class="btn btn-outline-secondary mt-3" hidden></button>
+              </div>
+            </section>
+            <div class="row g-3">
+              <div class="col-12 col-lg-6">
+                <section class="card h-100">
+                  <div class="card-body">
+                    <h3 class="card-title" data-i18n="analysis.hours_heading"></h3>
+                    <p class="card-text small text-body-secondary" data-i18n="analysis.hours_help"></p>
+                    <ol id="analysis-hours" class="analysis-hours list-unstyled mb-0"></ol>
+                  </div>
+                </section>
+              </div>
+              <div class="col-12 col-lg-6">
+                <section class="card h-100">
+                  <div class="card-body">
+                    <h3 class="card-title" data-i18n="analysis.week_heading"></h3>
+                    <p class="card-text small text-body-secondary" data-i18n="analysis.week_help"></p>
+                    <table id="analysis-week" class="analysis-week"></table>
+                  </div>
+                </section>
+              </div>
+              <div class="col-12 col-lg-6">
+                <section class="card h-100">
+                  <div class="card-body">
+                    <h3 class="card-title" data-i18n="analysis.types_heading"></h3>
+                    <ul id="analysis-types" class="analysis-counts list-unstyled mb-0"></ul>
+                  </div>
+                </section>
+              </div>
+              <div class="col-12 col-lg-6">
+                <section class="card h-100">
+                  <div class="card-body">
+                    <h3 class="card-title" data-i18n="analysis.flights_heading"></h3>
+                    <ul id="analysis-flights" class="analysis-counts list-unstyled mb-0"></ul>
+                  </div>
+                </section>
+              </div>
+              <div class="col-12 col-lg-6">
+                <section class="card h-100">
+                  <div class="card-body">
+                    <h3 class="card-title" data-i18n="analysis.registrations_heading"></h3>
+                    <ul id="analysis-registrations" class="analysis-counts list-unstyled mb-0"></ul>
+                  </div>
+                </section>
+              </div>
+              <div class="col-12 col-lg-6">
+                <section class="card h-100">
+                  <div class="card-body">
+                    <h3 class="card-title" data-i18n="analysis.directions_heading"></h3>
+                    <ul id="analysis-directions" class="analysis-counts list-unstyled mb-0"></ul>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+          <div id="analysis-tip" class="analysis-tip" aria-hidden="true" hidden></div>
         </section>
 
         <!-- How alerts reach you: js/notifications.js. -->
@@ -2293,6 +2397,7 @@
   <script src="/js/zones.js"></script>
   <script src="/js/follow.js"></script>
   <script src="/js/alerts.js"></script>
+  <script src="/js/analysis.js"></script>
   <script src="/js/ways.js"></script>
   <script src="/js/notifications.js"></script>
   <script src="/js/server_notifications.js"></script>

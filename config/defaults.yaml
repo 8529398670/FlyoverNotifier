@@ -319,6 +319,9 @@ flyover:
   enabled: true                    # [live]
   # How many days of past alerts each person keeps, 1 to 365.
   history_days: 30                 # [live]
+  # How many days of what flew near each zone the Analysis screen learns from,
+  # 7 to 365. A zone by a busy airport takes about 10 MB for 90 days.
+  traffic_days: 90                 # [live]
   # Where each source is asked. Change one only if the service moves, or to
   # point it at a compatible server of your own.
   adsbfi_url: "https://opendata.adsb.fi/api/v3"              # [live]

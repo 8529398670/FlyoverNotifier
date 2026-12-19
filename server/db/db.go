@@ -8,6 +8,7 @@
 package db
 
 import (
+	bytes "bytes"
 	json "encoding/json"
 	errors "errors"
 	fmt "fmt"
@@ -61,6 +62,9 @@ const (
 	BucketPlaceSearches = "place_searches"
 	// BucketFlyoverAlerts is each person's alert history. See models/flyover_alert.go.
 	BucketFlyoverAlerts = "flyover_alerts"
+	// BucketZoneTraffic is what has flown near each zone, an hour to a record.
+	// See models/traffic.go.
+	BucketZoneTraffic   = "zone_traffic"
 	// BucketFlyoverPrefs is each person's units and iPB key. See models/flyover_prefs.go.
 	BucketFlyoverPrefs  = "flyover_prefs"
 	// BucketSources is the ADS-B source keys and their used budgets: the
@@ -80,7 +84,7 @@ const (
 	BucketSchema      = "schema"
 )
 
-var bucketNames = []string{ BucketUsers , BucketSessions , BucketLoginTokens , BucketAPIKeys , BucketInviteLinks , BucketSignInChallenges , BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketFiles , BucketIPNames , BucketViewLinks , BucketMirrors , BucketMirrorLinks , BucketZones , BucketMaps , BucketMapShares , BucketPlaceSearches , BucketFlyoverAlerts , BucketFlyoverPrefs , BucketSources , BucketPushSubscriptions , BucketPushKeys , BucketInstances , BucketMeta , BucketSchema }
+var bucketNames = []string{ BucketUsers , BucketSessions , BucketLoginTokens , BucketAPIKeys , BucketInviteLinks , BucketSignInChallenges , BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketFiles , BucketIPNames , BucketViewLinks , BucketMirrors , BucketMirrorLinks , BucketZones , BucketMaps , BucketMapShares , BucketPlaceSearches , BucketFlyoverAlerts , BucketZoneTraffic , BucketFlyoverPrefs , BucketSources , BucketPushSubscriptions , BucketPushKeys , BucketInstances , BucketMeta , BucketSchema }
 
 type Store struct {
 	bolt          *bolt.DB
@@ -573,6 +577,21 @@ func ( store *Store ) ForEach( bucket string , newItem func() any , visit func( 
 	return
 }
 
+// ForEachFrom is ForEach over the keys that begin with prefix, from start on.
+// start has to begin with prefix too.
+func ( store *Store ) ForEachFrom( bucket string , prefix []byte , start []byte , newItem func() any , visit func( key []byte , item any ) bool ) ( err error ) {
+	err = store.bolt.View( func( tx *bolt.Tx ) ( tx_err error ) {
+		cursor := tx.Bucket( []byte( bucket ) ).Cursor()
+		for key , value := cursor.Seek( start ); key != nil && bytes.HasPrefix( key , prefix ); key , value = cursor.Next() {
+			item := newItem()
+			if tx_err = store.decode( bucket , key , value , item ); tx_err != nil { return }
+			if visit( append( []byte( nil ) , key... ) , item ) == false { return }
+		}
+		return
+	} )
+	return
+}
+
 // NextSequence hands out monotonic ids inside bolt's own transaction, so two
 // concurrent creates can never collide on the same id.
 func ( store *Store ) NextSequence( bucket string ) ( result uint64 , err error ) {
@@ -759,6 +778,22 @@ func ( tx *Tx ) DeleteWhere( bucket string , newItem func() any , match func( ke
 	} )
 	if err != nil { return }
 	target := tx.tx.Bucket( []byte( bucket ) )
+	for _ , key := range doomed {
+		if err = target.Delete( key ); err != nil { return }
+	}
+	removed = len( doomed )
+	return
+}
+
+// DeleteKeys is DeleteWhere for a match that needs only the key, so no record
+// is opened.
+func ( tx *Tx ) DeleteKeys( bucket string , match func( key []byte ) bool ) ( removed int , err error ) {
+	target := tx.tx.Bucket( []byte( bucket ) )
+	doomed := [][]byte{}
+	cursor := target.Cursor()
+	for key , _ := cursor.First(); key != nil; key , _ = cursor.Next() {
+		if match( key ) { doomed = append( doomed , append( []byte( nil ) , key... ) ) }
+	}
 	for _ , key := range doomed {
 		if err = target.Delete( key ); err != nil { return }
 	}

@@ -5,6 +5,7 @@
 //   - predict.go moves an aircraft forward and finds how it passes the place;
 //   - hearing.go estimates how loud it will be there;
 //   - live.go holds where people are, for zones that follow them;
+//   - traffic.go keeps what flies near each zone, for server/analysis;
 //   - engine.go puts it together every few seconds and decides who to tell;
 //   - message.go is the words.
 package flyover

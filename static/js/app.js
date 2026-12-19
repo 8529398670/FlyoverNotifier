@@ -350,7 +350,11 @@ const App = {
       Mcp.init( me );
       loading.push( Files.init( me ) );
       // Units and the map's zones come from one request each, in that order.
-      loading.push( Notifications.init( me ).then( () => FlyoverMap.init( me ) ) );
+      const units = Notifications.init( me );
+      loading.push( units.then( () => FlyoverMap.init( me ) ) );
+      // Shown at once, so its path works while the units are on their way.
+      Dom.show( Dom.get( "analysis-panel" ) , true );
+      loading.push( units.then( () => Analysis.init() ) );
       Alerts.init( me );
       loading.push( SourceKeys.init( me , this.isAdmin( me ) ) );
       loading.push( PlaceProviders.init( me , this.isAdmin( me ) ) );

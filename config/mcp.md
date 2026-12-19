@@ -121,6 +121,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`sources_set_key`](#sources_set_key) | [`POST /api/sources/{name}/key`](api.md#post-apisourcesnamekey) | any key | Set your own key for a source |
 | [`sources_set_shared`](#sources_set_shared) | [`POST /api/sources/shared`](api.md#post-apisourcesshared) | any key | Choose whether you see shared positions |
 | [`whoami`](#whoami) | [`GET /api/me`](api.md#get-apime) | any key | Who am I |
+| [`zone_analysis`](#zone_analysis) | [`GET /api/zones/{zone_id}/analysis`](api.md#get-apizoneszone_idanalysis) | any key | What usually flies near one of your zones |
 | [`zones_create`](#zones_create) | [`POST /api/zones`](api.md#post-apizones) | any key | Create a zone |
 | [`zones_delete`](#zones_delete) | [`POST /api/zones/{zone_id}/delete`](api.md#post-apizoneszone_iddelete) | any key | Delete a zone |
 | [`zones_list`](#zones_list) | [`GET /api/zones`](api.md#get-apizones) | any key | List your zones |
@@ -2109,6 +2110,25 @@ The account this API key belongs to, the role it acts with (role -- never higher
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+
+## zone_analysis
+
+Learned from every aircraft that came near the zone while it was watched: the busy hours, the most seen types, callsigns and aircraft, and the flights that keep coming at about the same time, with when each is expected next. Rates are for the time watched, so hours the zone was off do not count as quiet. Moving the zone starts it over.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/zones/{zone_id}/analysis`](api.md#get-apizoneszone_idanalysis) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `days` | integer | no | 0 to 365 | How many days back to look, 30 without it. Nothing is kept longer than flyover.traffic_days. |
+| `time_zone` | string | no | at most 64 characters | Whose clock the hours and weekdays go by, such as America/New_York. UTC without it. |
+| `within_m` | number or null | no | 0 to 16100 | How close to the zone's edge an aircraft must have come to count, in meters: 0 is over the zone, and 5000 without it. |
+| `zone_id` | string | yes |  | The zone's id, from GET /api/zones (zones_list over MCP). |
 
 ## zones_create
 
