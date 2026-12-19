@@ -4528,6 +4528,8 @@ Text, as `text/plain`.
 | GET | [`/api/aircraft`](#get-apiaircraft) | Aircraft on the map, or around you and your zones | browser session or API key, anyone signed in |
 | GET | [`/api/aircraft/{hex}/flight`](#get-apiaircrafthexflight) | Where an aircraft is flying from and to, and where it has been | browser session or API key, anyone signed in |
 | GET | [`/api/alerts`](#get-apialerts) | Your past alerts | browser session or API key, anyone signed in |
+| GET | [`/api/alerts/flying`](#get-apialertsflying) | Which past alerts' aircraft are still in the air | browser session or API key, anyone signed in |
+| GET | [`/api/alerts/{id}/live`](#get-apialertsidlive) | Follow a past alert's aircraft | browser session or API key, anyone signed in |
 | GET | [`/api/alerts/{id}/replay`](#get-apialertsidreplay) | The flight behind a past alert | browser session or API key, anyone signed in |
 | POST | [`/api/elevation`](#post-apielevation) | Look up the ground's height | browser session or API key, anyone signed in |
 | POST | [`/api/location`](#post-apilocation) | Say where you are | browser session or API key, anyone signed in |
@@ -4694,6 +4696,55 @@ Every aircraft you were alerted about, as it was predicted at that moment, newes
 | `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
 | `total` | integer | yes |  |  |
 
+### GET /api/alerts/flying
+
+Which past alerts' aircraft are still in the air
+
+Looks at the aircraft of your alerts from the last 12 hours, the newest 50 of them. Follow one with GET /api/alerts/{id}/live (alert_live over MCP). One that is not listed may still be flying where no receiver hears it.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`alerts_flying`](mcp.md#alerts_flying) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ids` | array of string | yes |  | The alerts whose aircraft is in the air now, on the same flight. |
+
+### GET /api/alerts/{id}/live
+
+Follow a past alert's aircraft
+
+Where the aircraft of one of your alerts is now, if it is still on that flight, wherever that is. Ask every 5 seconds or so to follow it: for 20 seconds after each question it is looked for where it is, not only around your zones. Only for alerts from the last 12 hours.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`alert_live`](mcp.md#alert_live) |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `id` | path | string | yes | at most 64 characters | The alert's id, from GET /api/alerts (alerts_list over MCP). |
+| `since` | query | string | no | at most 40 characters | Leave out positions up to this moment, as RFC 3339: the at of the last one you have. Without it, those since the alert. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `aircraft` | [`LiveAircraft`](#liveaircraft) or null | yes |  | Where it is now. Null unless flying. |
+| `flown` | array of [`ReplayFix`](#replayfix) | yes |  | Where it has been since, oldest first, up to now. A stretch nobody heard is missing. |
+| `hearable` | array of [`HearableArea`](#hearablearea) | yes |  | As in GET /api/alerts/{id}/replay, for the reach_m of these positions. |
+| `path` | array of object | yes |  | Where it is expected to go in the next 4 minutes. |
+| `path[].lat` | number | yes |  |  |
+| `path[].lon` | number | yes |  |  |
+| `state` | string | yes | one of `flying`, `landed`, `lost`, `searching` | landed: it is on the ground, or on another flight since. lost: no receiver hears it now. searching: it could not be looked for just now, so ask again in a few seconds. |
+
 ### GET /api/alerts/{id}/replay
 
 The flight behind a past alert
@@ -4716,13 +4767,13 @@ Where the aircraft was predicted to go when you were alerted, where it really we
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `flown` | array of [`ReplayFix`](#replayfix) | yes |  | Where it went, from up to 5 minutes before the alert to 2 minutes after the expected pass. |
+| `flown` | array of [`ReplayFix`](#replayfix) | yes |  | Where it went, from up to 5 minutes before the alert, for as long as it was heard, to 1 hour after the expected pass. Less often from 2 minutes after the pass on. |
 | `hearable` | array of [`HearableArea`](#hearablearea) | yes |  | Where the aircraft counts as hearable from the zone, once for each reach_m among the positions. It is wider the lower it flies. |
 | `kind` | string | yes | one of `recorded`, `estimated`, `none` | recorded: flown and predicted hold the flight. estimated: the alert is from before flights were recorded, and line is a straight line worked out from what was kept. none: too little was kept for that. |
 | `line` | array of object | yes |  | The estimated line, in the direction it flew. Empty unless kind is estimated. |
 | `line[].lat` | number | yes |  |  |
 | `line[].lon` | number | yes |  |  |
-| `live` | boolean | yes |  | True while it is still being recorded. |
+| `live` | boolean | yes |  | True while it is still being recorded. GET /api/alerts/{id}/live (alert_live over MCP) has where it is now. |
 | `nearest` | [`ReplayNearest`](#replaynearest) or null | yes |  | Where it really came nearest to the zone. Null when not known, or not reached in what was recorded. |
 | `pass_reach_m` | number or null | yes |  | The reach_m at the height it was expected to pass at. |
 | `predicted` | array of [`ReplayFix`](#replayfix) | yes |  | Where it was expected to go when the alert was sent. |
@@ -6515,6 +6566,21 @@ One of these:
 | `challenge` | string | yes |  |  |
 | `two_factor` | boolean | yes |  |  |
 
+### LiveAircraft
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `altitude_ft` | number or null | yes |  | Above sea level, or null when not known. |
+| `at` | string (date-time) | yes |  |  |
+| `counts` | boolean | yes |  | Whether the zone's rule takes this position for a pass. |
+| `db` | number or null | yes |  | A rough estimate of how loud it was at the zone's nearest edge from here. Null when its height, the zone or the rule is not known. |
+| `lat` | number | yes |  |  |
+| `lon` | number | yes |  |  |
+| `reach_m` | number or null | yes |  | How far outside the zone's edge it counts as hearable at this height. hearable has the outline. Null when it is too high to be heard at all, when that does not matter to the zone, long after the pass when it is nowhere near, or when db is null. |
+| `source` | string | yes |  |  |
+| `speed_kt` | number | yes |  |  |
+| `track_deg` | number | yes |  |  |
+
 ### LivePosition
 
 | Field | Type | Required | Limits | Description |
@@ -6839,7 +6905,7 @@ One of these:
 | `db` | number or null | yes |  | A rough estimate of how loud it was at the zone's nearest edge from here. Null when its height, the zone or the rule is not known. |
 | `lat` | number | yes |  |  |
 | `lon` | number | yes |  |  |
-| `reach_m` | number or null | yes |  | How far outside the zone's edge it counts as hearable at this height. hearable has the outline. Null when it is too high to be heard at all, when that does not matter to the zone, or when db is null. |
+| `reach_m` | number or null | yes |  | How far outside the zone's edge it counts as hearable at this height. hearable has the outline. Null when it is too high to be heard at all, when that does not matter to the zone, long after the pass when it is nowhere near, or when db is null. |
 
 ### ReplayNearest
 
@@ -6852,7 +6918,7 @@ One of these:
 | `distance_m` | number | yes |  | From the zone's edge. 0 is over the zone. |
 | `lat` | number | yes |  |  |
 | `lon` | number | yes |  |  |
-| `reach_m` | number or null | yes |  | How far outside the zone's edge it counts as hearable at this height. hearable has the outline. Null when it is too high to be heard at all, when that does not matter to the zone, or when db is null. |
+| `reach_m` | number or null | yes |  | How far outside the zone's edge it counts as hearable at this height. hearable has the outline. Null when it is too high to be heard at all, when that does not matter to the zone, long after the pass when it is nowhere near, or when db is null. |
 
 ### ReplayRule
 

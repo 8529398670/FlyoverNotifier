@@ -325,6 +325,9 @@ flyover:
   # Where each source is asked. Change one only if the service moves, or to
   # point it at a compatible server of your own.
   adsbfi_url: "https://opendata.adsb.fi/api/v3"              # [live]
+  # Where adsb.fi looks up one aircraft by its address, for following one that
+  # has left the area around your zones. Empty switches that off.
+  adsbfi_aircraft_url: "https://opendata.adsb.fi/api/v2"     # [live]
   flyitaly_url: "https://api.flyitalyadsb.com/v2"            # [live]
   airplaneslive_url: "https://api.airplanes.live/v2"         # [live]
   adsblol_url: "https://api.adsb.lol/v2"                     # [live]

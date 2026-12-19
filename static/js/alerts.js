@@ -1,12 +1,39 @@
 // Past alerts: every aircraft the person was warned about.
 const Alerts = {
+  // The ids of those whose aircraft is in the air now, asked for again every
+  // minute while the screen is open.
+  flying: new Set(),
+  flyingMs: 60000,
+
   init() {
     Dom.show( Dom.get( "alerts-panel" ) , true );
     Replay.init();
     Pager.search( "alerts-table" , "alerts-search" , () => this.refresh() );
     Pager.sortable( "alerts-table" , () => this.refresh() );
     Changes.watch( "flyover_alerts" , { screen: "alerts" , refresh: () => this.refresh() } );
+    window.setInterval( () => {
+      if ( Nav.current() === "alerts" && !document.hidden ) this.askFlying();
+    } , this.flyingMs );
     return this.refresh();
+  },
+
+  async askFlying() {
+    try {
+      const reply = await Api.request( "/api/alerts/flying" );
+      this.flying = new Set( reply.ids );
+    } catch ( error ) { return; /* the replay can still be opened */ }
+    Dom.get( "alerts-table" ).querySelectorAll( "[data-live]" ).forEach( ( button ) => Dom.show( button , this.flying.has( button.dataset.live ) ) );
+  },
+
+  liveButton( alert ) {
+    const button = Dom.el( "button" , {
+      class: "btn btn-sm btn-outline-danger live-button",
+      attrs: { type: "button" , "data-live": alert.id , "aria-label": I18n.get( "replay.live_button" ) + ": " + alert.name },
+      children: [ Dom.el( "span" , { class: "live-dot" , attrs: { "aria-hidden": "true" } } ) , Dom.el( "span" , { text: I18n.get( "replay.live_button" ) } ) ],
+      on: { click: () => Replay.open( alert , true ) },
+    } );
+    Dom.show( button , this.flying.has( alert.id ) );
+    return button;
   },
 
   warning( alert ) {
@@ -29,7 +56,12 @@ const Alerts = {
     } );
   },
 
-  refresh() {
+  async refresh() {
+    await this.load();
+    this.askFlying();
+  },
+
+  load() {
     return Pager.load( "alerts-table" , "alerts" ,
       ( offset ) => Api.request( "/api/alerts" + Api.query( Object.assign( { offset } , Pager.params( "alerts-table" ) ) ) ) ,
       ( alert ) => {
@@ -42,7 +74,7 @@ const Alerts = {
           Dom.el( "td" , { text: alert.overhead ? I18n.get( "alerts.over" ) : Units.distance( alert.distance_m ) } ),
           Dom.el( "td" , { text: Units.height( alert.altitude_ft ) } ),
           Dom.el( "td" , { children: [ this.warning( alert ) ] } ),
-          Dom.el( "td" , { class: "text-md-end" , children: [ this.replayButton( alert ) ] } ),
+          Dom.el( "td" , { class: "text-md-end" , children: [ Dom.el( "div" , { class: "d-flex flex-wrap justify-content-md-end gap-2" , children: [ this.liveButton( alert ) , this.replayButton( alert ) ] } ) ] } ),
         ] } ) );
       } );
   },

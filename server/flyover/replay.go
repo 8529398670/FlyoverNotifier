@@ -3,6 +3,7 @@ package flyover
 import (
 	log "log"
 	math "math"
+	strings "strings"
 	time "time"
 
 	adsb "flyovernotifier/server/adsb"
@@ -16,6 +17,11 @@ const (
 	// ReplayAfter how much after the pass was expected.
 	replayBefore = 5 * time.Minute
 	ReplayAfter  = 2 * time.Minute
+	// ReplayMost is how long after the pass the recording goes on, for as long
+	// as the aircraft is still heard, and replayLaterApart the least time
+	// between two positions from ReplayAfter on.
+	ReplayMost       = time.Hour
+	replayLaterApart = 20 * time.Second
 	// replayLost is how long an aircraft can go unheard before its recording
 	// ends.
 	replayLost = 90 * time.Second
@@ -24,6 +30,8 @@ const (
 	replayApart = 3 * time.Second
 	// replaySaveEvery is how often a recording is written down as it goes.
 	replaySaveEvery = 20 * time.Second
+	// replaySaveLater is the same from ReplayAfter on.
+	replaySaveLater = 2 * time.Minute
 	// replayStep is how far apart the points of a predicted path are.
 	replayStep = 10 * time.Second
 	// estimateM is how far an estimated line goes on each side of the pass.
@@ -38,6 +46,8 @@ type recording struct {
 	hex    string
 	choice adsb.Choice
 	replay *models.AlertReplay
+	// past is when the part around the pass is over, until when all of it is.
+	past   time.Time
 	until  time.Time
 	heard  time.Time
 	saved  time.Time
@@ -69,7 +79,7 @@ func Expected( aircraft *adsb.Aircraft , length time.Duration , now time.Time ) 
 
 // record begins following the aircraft an alert was about.
 func ( engine *Engine ) record( scope string , alert *models.FlyoverAlert , zone *models.Zone , aircraft *adsb.Aircraft , pass *Pass , choice adsb.Choice , now time.Time ) {
-	current := &recording{ scope: scope , hex: aircraft.Hex , choice: choice , until: alert.PassAt.Add( ReplayAfter ) , heard: now }
+	current := &recording{ scope: scope , hex: aircraft.Hex , choice: choice , past: alert.PassAt.Add( ReplayAfter ) , until: alert.PassAt.Add( ReplayMost ) , heard: now }
 	current.replay = &models.AlertReplay{
 		AlertID: alert.ID , UserID: alert.UserID , CreatedAt: alert.CreatedAt , Zone: models.ReplayZoneOf( &zone.ZoneSettings ) , Rule: RuleOf( alert , &zone.ZoneSettings ),
 		Predicted: Expected( aircraft , ( pass.ClosestIn + time.Minute ).Round( step ) , now ) , Flown: []models.ReplayFix{},
@@ -83,7 +93,9 @@ func ( engine *Engine ) record( scope string , alert *models.FlyoverAlert , zone
 
 func ( current *recording ) add( fix models.ReplayFix ) ( added bool ) {
 	flown := current.replay.Flown
-	if len( flown ) > 0 && fix.At.Sub( flown[ len( flown ) - 1 ].At ) < replayApart { return }
+	apart := replayApart
+	if fix.At.After( current.past ) { apart = replayLaterApart }
+	if len( flown ) > 0 && fix.At.Sub( flown[ len( flown ) - 1 ].At ) < apart { return }
 	current.replay.Flown = append( flown , fix )
 	added = true
 	return
@@ -111,7 +123,9 @@ func ( engine *Engine ) follow( scope string , store *db.Store , aircraft func( 
 			landed = seen[ index ].OnGround
 		}
 		current.replay.Done = landed || now.After( current.until ) || now.Sub( current.heard ) > replayLost
-		if current.replay.Done || now.Sub( current.saved ) >= replaySaveEvery {
+		every := replaySaveEvery
+		if now.After( current.past ) { every = replaySaveLater }
+		if current.replay.Done || now.Sub( current.saved ) >= every {
 			current.saved = now
 			if err := models.SaveAlertReplay( store , current.replay ); err != nil {
 				log.Printf( "[flyover] %s: a replay was not kept: %v" , scope , err )
@@ -155,9 +169,11 @@ type Hearing struct {
 	// Db is the estimated level at the zone's nearest edge.
 	Db float64
 	// ReachM is how far from that edge the aircraft is heard at the height it
-	// had. Audible is false when it is too high to be heard at all.
+	// had. Audible is false when it is too high to be heard at all, and Near
+	// when it is so far away that nothing could be.
 	ReachM  float64
 	Audible bool
+	Near    bool
 	// Counts is whether the zone's rule took it for a pass there.
 	Counts bool
 }
@@ -172,6 +188,7 @@ func Judge( zone *models.ReplayZone , rule *models.ReplayRule , fix models.Repla
 	heard.Db = Loudness( rule.Kind , math.Hypot( aside , above ) )
 	heard.ReachM , heard.Audible = Reach( rule.Kind , above , rule.HeardAboveDb )
 	heard.ReachM = math.Round( heard.ReachM / reachEveryM ) * reachEveryM
+	heard.Near = aside <= audibleMostM
 	heard.Counts = heard.Db >= rule.HeardAboveDb
 	if rule.Mode == models.ModeOverhead { heard.Counts = aside == 0 }
 	if rule.MaxAltitudeFt > 0 && *fix.AltitudeFt > rule.MaxAltitudeFt { heard.Counts = false }
@@ -193,6 +210,36 @@ func shapeOfReplay( zone *models.ReplayZone ) ( shape *Shape ) {
 	} else {
 		shape = NewCircle( zone.Center , zone.RadiusM )
 	}
+	return
+}
+
+// AroundPass is the part of a flown path that belongs to the pass an alert was
+// about. What comes after is a flight that may well come back.
+func AroundPass( alert *models.FlyoverAlert , flown []models.ReplayFix ) ( part []models.ReplayFix ) {
+	part = flown
+	for index := range flown {
+		if flown[ index ].At.After( alert.PassAt.Add( ReplayAfter ) ) {
+			part = flown[ :index ]
+			return
+		}
+	}
+	return
+}
+
+// SameFlight is whether an aircraft with an alert's address is still on the
+// flight it was on then.
+func SameFlight( alert *models.FlyoverAlert , aircraft *adsb.Aircraft ) ( same bool ) {
+	// An alert is named by the callsign when there was one.
+	named := alert.Name != alert.Registration && strings.EqualFold( alert.Name , alert.Hex ) == false
+	same = aircraft.Hex == alert.Hex && ( named == false || aircraft.Flight == "" || aircraft.Flight == alert.Name )
+	return
+}
+
+// FollowArea is the circle to ask about to keep hearing an aircraft that is
+// here. It stays the same over some of the way, so that following one does not
+// look like a new place every few seconds.
+func FollowArea( here geo.Point ) ( area adsb.Area ) {
+	area = adsb.Area{ Lat: math.Round( here.Lat * 2 ) / 2 , Lon: math.Round( here.Lon * 2 ) / 2 , RadiusNm: 45 }
 	return
 }
 

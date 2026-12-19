@@ -1106,6 +1106,67 @@
           }
         ]
       },
+      "LiveAircraft": {
+        "properties": {
+          "altitude_ft": {
+            "description": "Above sea level, or null when not known.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "counts": {
+            "description": "Whether the zone's rule takes this position for a pass.",
+            "type": "boolean"
+          },
+          "db": {
+            "description": "A rough estimate of how loud it was at the zone's nearest edge from here. Null when its height, the zone or the rule is not known.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lon": {
+            "type": "number"
+          },
+          "reach_m": {
+            "description": "How far outside the zone's edge it counts as hearable at this height. hearable has the outline. Null when it is too high to be heard at all, when that does not matter to the zone, long after the pass when it is nowhere near, or when db is null.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "speed_kt": {
+            "type": "number"
+          },
+          "track_deg": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "altitude_ft",
+          "at",
+          "counts",
+          "db",
+          "lat",
+          "lon",
+          "reach_m",
+          "source",
+          "speed_kt",
+          "track_deg"
+        ],
+        "type": "object"
+      },
       "LivePosition": {
         "properties": {
           "at": {
@@ -2361,7 +2422,7 @@
             "type": "number"
           },
           "reach_m": {
-            "description": "How far outside the zone's edge it counts as hearable at this height. hearable has the outline. Null when it is too high to be heard at all, when that does not matter to the zone, or when db is null.",
+            "description": "How far outside the zone's edge it counts as hearable at this height. hearable has the outline. Null when it is too high to be heard at all, when that does not matter to the zone, long after the pass when it is nowhere near, or when db is null.",
             "type": [
               "number",
               "null"
@@ -2414,7 +2475,7 @@
             "type": "number"
           },
           "reach_m": {
-            "description": "How far outside the zone's edge it counts as hearable at this height. hearable has the outline. Null when it is too high to be heard at all, when that does not matter to the zone, or when db is null.",
+            "description": "How far outside the zone's edge it counts as hearable at this height. hearable has the outline. Null when it is too high to be heard at all, when that does not matter to the zone, long after the pass when it is nowhere near, or when db is null.",
             "type": [
               "number",
               "null"
@@ -11150,6 +11211,186 @@
         ]
       }
     },
+    "/api/alerts/flying": {
+      "get": {
+        "description": "Looks at the aircraft of your alerts from the last 12 hours, the newest 50 of them. Follow one with GET /api/alerts/{id}/live (alert_live over MCP). One that is not listed may still be flying where no receiver hears it.",
+        "operationId": "get_api_alerts_flying",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ids": {
+                      "description": "The alerts whose aircraft is in the air now, on the same flight.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "ids"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Which past alerts' aircraft are still in the air",
+        "tags": [
+          "Flyovers"
+        ]
+      }
+    },
+    "/api/alerts/{id}/live": {
+      "get": {
+        "description": "Where the aircraft of one of your alerts is now, if it is still on that flight, wherever that is. Ask every 5 seconds or so to follow it: for 20 seconds after each question it is looked for where it is, not only around your zones. Only for alerts from the last 12 hours.",
+        "operationId": "get_api_alerts_id_live",
+        "parameters": [
+          {
+            "description": "The alert's id, from GET /api/alerts (alerts_list over MCP).",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Leave out positions up to this moment, as RFC 3339: the at of the last one you have. Without it, those since the alert.",
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "aircraft": {
+                      "description": "Where it is now. Null unless flying.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/LiveAircraft"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "flown": {
+                      "description": "Where it has been since, oldest first, up to now. A stretch nobody heard is missing.",
+                      "items": {
+                        "$ref": "#/components/schemas/ReplayFix"
+                      },
+                      "type": "array"
+                    },
+                    "hearable": {
+                      "description": "As in GET /api/alerts/{id}/replay, for the reach_m of these positions.",
+                      "items": {
+                        "$ref": "#/components/schemas/HearableArea"
+                      },
+                      "type": "array"
+                    },
+                    "path": {
+                      "description": "Where it is expected to go in the next 4 minutes.",
+                      "items": {
+                        "properties": {
+                          "lat": {
+                            "type": "number"
+                          },
+                          "lon": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "lat",
+                          "lon"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "state": {
+                      "description": "landed: it is on the ground, or on another flight since. lost: no receiver hears it now. searching: it could not be looked for just now, so ask again in a few seconds.",
+                      "enum": [
+                        "flying",
+                        "landed",
+                        "lost",
+                        "searching"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "aircraft",
+                    "flown",
+                    "hearable",
+                    "path",
+                    "state"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Follow a past alert's aircraft",
+        "tags": [
+          "Flyovers"
+        ]
+      }
+    },
     "/api/alerts/{id}/replay": {
       "get": {
         "description": "Where the aircraft was predicted to go when you were alerted, where it really went, how near it came, and what your zone counted as hearable. Alerts from before flights were recorded have an estimated line at most.",
@@ -11173,7 +11414,7 @@
                 "schema": {
                   "properties": {
                     "flown": {
-                      "description": "Where it went, from up to 5 minutes before the alert to 2 minutes after the expected pass.",
+                      "description": "Where it went, from up to 5 minutes before the alert, for as long as it was heard, to 1 hour after the expected pass. Less often from 2 minutes after the pass on.",
                       "items": {
                         "$ref": "#/components/schemas/ReplayFix"
                       },
@@ -11215,7 +11456,7 @@
                       "type": "array"
                     },
                     "live": {
-                      "description": "True while it is still being recorded.",
+                      "description": "True while it is still being recorded. GET /api/alerts/{id}/live (alert_live over MCP) has where it is now.",
                       "type": "boolean"
                     },
                     "nearest": {

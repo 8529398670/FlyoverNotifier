@@ -6,7 +6,8 @@
 //   - areas.go turns the places into as few questions as possible;
 //   - feed.go does the asking and holds the result;
 //   - departure.go asks where one aircraft's flight began, and its track since;
-//   - trail.go joins that to the positions the feed has heard.
+//   - trail.go joins that to the positions the feed has heard;
+//   - locate.go finds aircraft by address, wherever they are.
 //
 // Every service here answers in the readsb / ADSBExchange v2 shape, so there
 // is one parser.

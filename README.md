@@ -231,12 +231,19 @@ the path predicted when you were alerted (dashed red), where it really flew
   expected when you were alerted and what the zone counts. The levels are
   estimates from the kind of aircraft, its distance and its height.
 - Each alert's flight is recorded from up to 5 minutes before it, as far as the
-  aircraft was already being heard, to 2 minutes after the expected pass.
+  aircraft was already being heard, and on for as long as it is heard, up to an
+  hour after the expected pass.
 - A zone that goes where you go is left out of the replay, because where you
   were is never saved. The flight still shows.
 - Alerts from before this was recorded have **Show path** instead: a straight,
   approximate line, worked out from the direction it came from and, when the
   zone has it, what **Analysis** learned. Some have too little for that.
+- **Live** shows beside an alert, and in its replay, while the aircraft is still in
+  the air on that flight. It follows the aircraft on the map wherever it goes,
+  with where it is expected to go next (dashed purple). Dragging the time, or
+  **Play**, goes back to the replay. It is offered for 12 hours after the alert.
+  Aircraft far from your zones are looked up at adsb.fi, so not if you have that
+  source switched off.
 - A replay is deleted with its alert, after `flyover.history_days`.
 
 ## Analysis

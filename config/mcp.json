@@ -2432,6 +2432,38 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Follow a past alert's aircraft"
+      },
+      "description": "Where the aircraft of one of your alerts is now, if it is still on that flight, wherever that is. Ask every 5 seconds or so to follow it: for 20 seconds after each question it is looked for where it is, not only around your zones. Only for alerts from the last 12 hours.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The alert's id, from GET /api/alerts (alerts_list over MCP).",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "since": {
+            "description": "Leave out positions up to this moment, as RFC 3339: the at of the last one you have. Without it, those since the alert.",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "alert_live",
+      "route": "GET /api/alerts/{id}/live",
+      "title": "Follow a past alert's aircraft"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "The flight behind a past alert"
       },
       "description": "Where the aircraft was predicted to go when you were alerted, where it really went, how near it came, and what your zone counted as hearable. Alerts from before flights were recorded have an estimated line at most.",
@@ -2452,6 +2484,24 @@
       "name": "alert_replay",
       "route": "GET /api/alerts/{id}/replay",
       "title": "The flight behind a past alert"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Which past alerts' aircraft are still in the air"
+      },
+      "description": "Looks at the aircraft of your alerts from the last 12 hours, the newest 50 of them. Follow one with GET /api/alerts/{id}/live (alert_live over MCP). One that is not listed may still be flying where no receiver hears it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "alerts_flying",
+      "route": "GET /api/alerts/flying",
+      "title": "Which past alerts' aircraft are still in the air"
     },
     {
       "adminOnly": false,

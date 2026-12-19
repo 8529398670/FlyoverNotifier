@@ -63,7 +63,9 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`admin_sync_mirror`](#admin_sync_mirror) | [`POST /api/admin/mirrors/{mirror_id}/sync`](api.md#post-apiadminmirrorsmirror_idsync) | admin keys | Bring a mirror up to date now (admin) |
 | [`aircraft_flight`](#aircraft_flight) | [`GET /api/aircraft/{hex}/flight`](api.md#get-apiaircrafthexflight) | any key | Where an aircraft is flying from and to, and where it has been |
 | [`aircraft_list`](#aircraft_list) | [`GET /api/aircraft`](api.md#get-apiaircraft) | any key | Aircraft on the map, or around you and your zones |
+| [`alert_live`](#alert_live) | [`GET /api/alerts/{id}/live`](api.md#get-apialertsidlive) | any key | Follow a past alert's aircraft |
 | [`alert_replay`](#alert_replay) | [`GET /api/alerts/{id}/replay`](api.md#get-apialertsidreplay) | any key | The flight behind a past alert |
+| [`alerts_flying`](#alerts_flying) | [`GET /api/alerts/flying`](api.md#get-apialertsflying) | any key | Which past alerts' aircraft are still in the air |
 | [`alerts_list`](#alerts_list) | [`GET /api/alerts`](api.md#get-apialerts) | any key | Your past alerts |
 | [`cancel_my_login_link`](#cancel_my_login_link) | [`POST /api/account/login-link/cancel`](api.md#post-apiaccountlogin-linkcancel) | any key | Stop your own login link working |
 | [`create_my_login_link`](#create_my_login_link) | [`POST /api/account/login-link`](api.md#post-apiaccountlogin-link) | any key | A login link for yourself |
@@ -1069,6 +1071,23 @@ With south, west, north and east: every aircraft in that box, wherever it is, an
 | `view` | string | no | at most 32 characters | Any word, to tell apart several boxes you are watching at once: up to 3. |
 | `west` | number or null | no | -180 to 180 | More than east when the box crosses the 180th meridian. |
 
+## alert_live
+
+Where the aircraft of one of your alerts is now, if it is still on that flight, wherever that is. Ask every 5 seconds or so to follow it: for 20 seconds after each question it is looked for where it is, not only around your zones. Only for alerts from the last 12 hours.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/alerts/{id}/live`](api.md#get-apialertsidlive) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `id` | string | yes | at most 64 characters | The alert's id, from GET /api/alerts (alerts_list over MCP). |
+| `since` | string | no | at most 40 characters | Leave out positions up to this moment, as RFC 3339: the at of the last one you have. Without it, those since the alert. |
+
 ## alert_replay
 
 Where the aircraft was predicted to go when you were alerted, where it really went, how near it came, and what your zone counted as hearable. Alerts from before flights were recorded have an estimated line at most.
@@ -1084,6 +1103,21 @@ Where the aircraft was predicted to go when you were alerted, where it really we
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `id` | string | yes | at most 64 characters | The alert's id, from GET /api/alerts (alerts_list over MCP). |
+
+## alerts_flying
+
+Looks at the aircraft of your alerts from the last 12 hours, the newest 50 of them. Follow one with GET /api/alerts/{id}/live (alert_live over MCP). One that is not listed may still be flying where no receiver hears it.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/alerts/flying`](api.md#get-apialertsflying) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
 
 ## alerts_list
 

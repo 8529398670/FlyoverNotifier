@@ -1318,6 +1318,12 @@ replay:
   # An alert from before flights were recorded.
   button_path: "Show path"
   title: "{aircraft} at {zone}"
+  # Shown while the alert's aircraft is still in the air: follows it.
+  live_button: "Live"
+  state_flying: "{aircraft} is in the air. Following it live."
+  state_searching: "Looking for {aircraft}..."
+  state_lost: "No receiver hears {aircraft} right now. Still looking."
+  state_landed: "{aircraft} has landed, or is on another flight now."
   play: "Play"
   pause: "Pause"
   time_label: "Time in the flight"
@@ -1341,6 +1347,7 @@ replay:
   key_alert: "When you were alerted"
   key_nearest: "Nearest to the zone"
   key_zone: "The zone"
+  key_ahead: "Expected next 4 minutes"
   key_hearable: "Where it counts as hearable, at its height then"
   # Why the zone alerted. {distance} is from the zone's edge, {db} how loud it
   # was expected to be there and {least} what the zone counts.
@@ -1353,6 +1360,7 @@ replay:
   # How loud it is at the zone at the moment shown, an estimate.
   loud_counts: "about {db} dB at the zone, counts as hearable"
   loud_less: "about {db} dB at the zone, too quiet to count"
+  loud_none: "too far away to hear at the zone"
   # The moment shown, {when} from the two below.
   now: "{time} · {when}"
   before_alert: "{length} before the alert"

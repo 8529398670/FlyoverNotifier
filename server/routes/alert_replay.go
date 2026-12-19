@@ -21,7 +21,7 @@ type replayFixRow struct {
 	At         time.Time `json:"at"`
 	AltitudeFt *float64  `json:"altitude_ft" jsonschema_description:"Above sea level, or null when not known."`
 	Db         *float64  `json:"db" jsonschema_description:"A rough estimate of how loud it was at the zone's nearest edge from here. Null when its height, the zone or the rule is not known."`
-	ReachM     *float64  `json:"reach_m" jsonschema_description:"How far outside the zone's edge it counts as hearable at this height. hearable has the outline. Null when it is too high to be heard at all, when that does not matter to the zone, or when db is null."`
+	ReachM     *float64  `json:"reach_m" jsonschema_description:"How far outside the zone's edge it counts as hearable at this height. hearable has the outline. Null when it is too high to be heard at all, when that does not matter to the zone, long after the pass when it is nowhere near, or when db is null."`
 	Counts     bool      `json:"counts" jsonschema_description:"Whether the zone's rule takes this position for a pass."`
 }
 
@@ -67,13 +67,13 @@ type alertReplayRequest struct {
 
 type alertReplayReply struct {
 	Kind      string            `json:"kind" jsonschema:"enum=recorded,enum=estimated,enum=none" jsonschema_description:"recorded: flown and predicted hold the flight. estimated: the alert is from before flights were recorded, and line is a straight line worked out from what was kept. none: too little was kept for that."`
-	Live      bool              `json:"live" jsonschema_description:"True while it is still being recorded."`
+	Live      bool              `json:"live" jsonschema_description:"True while it is still being recorded. GET /api/alerts/{id}/live (alert_live over MCP) has where it is now."`
 	Zone      *replayZoneRow    `json:"zone" jsonschema_description:"The zone as it was then, or for an alert that was not recorded as it is now. Null for a zone that follows you, whose place is never kept, and for one that is gone."`
 	Rule      *replayRuleRow    `json:"rule" jsonschema_description:"What the zone counted as a pass. Null when that was not kept and the zone is gone."`
 	Hearable  []hearableRow     `json:"hearable" jsonschema_description:"Where the aircraft counts as hearable from the zone, once for each reach_m among the positions. It is wider the lower it flies."`
 	PassReachM *float64         `json:"pass_reach_m" jsonschema_description:"The reach_m at the height it was expected to pass at."`
 	Predicted []replayFixRow    `json:"predicted" jsonschema_description:"Where it was expected to go when the alert was sent."`
-	Flown     []replayFixRow    `json:"flown" jsonschema_description:"Where it went, from up to 5 minutes before the alert to 2 minutes after the expected pass."`
+	Flown     []replayFixRow    `json:"flown" jsonschema_description:"Where it went, from up to 5 minutes before the alert, for as long as it was heard, to 1 hour after the expected pass. Less often from 2 minutes after the pass on."`
 	Nearest   *replayNearestRow `json:"nearest" jsonschema_description:"Where it really came nearest to the zone. Null when not known, or not reached in what was recorded."`
 	Line      []geo.Point       `json:"line" jsonschema_description:"The estimated line, in the direction it flew. Empty unless kind is estimated."`
 }
@@ -84,6 +84,32 @@ type replayJudge struct {
 	zone  *models.ReplayZone
 	rule  *models.ReplayRule
 	areas map[ float64 ]bool
+	// past is when the part of the flight around the pass is over. After it
+	// the area matters only while the aircraft is near.
+	past time.Time
+}
+
+func newReplayJudge( alert *models.FlyoverAlert , zone *models.ReplayZone , rule *models.ReplayRule ) ( judge *replayJudge ) {
+	judge = &replayJudge{ zone: zone , rule: rule , areas: map[ float64 ]bool{} , past: alert.PassAt.Add( flyover.ReplayAfter ) }
+	return
+}
+
+// recordedJudge is the one for a recording. zone is the alert's as it is now,
+// nil when it is gone: its settings stand in for a rule that was not kept.
+func recordedJudge( alert *models.FlyoverAlert , replay *models.AlertReplay , zone *models.Zone ) ( judge *replayJudge ) {
+	judge = newReplayJudge( alert , replay.Zone , replay.Rule )
+	if judge.rule == nil && zone != nil { judge.rule = flyover.RuleOf( alert , &zone.ZoneSettings ) }
+	return
+}
+
+// alertZone is the zone an alert was for, nil when it is gone.
+func alertZone( store *db.Store , alert *models.FlyoverAlert ) ( zone *models.Zone , err error ) {
+	zones , err := models.ListZones( store , alert.UserID )
+	if err != nil { return }
+	for _ , each := range zones {
+		if each.ID == alert.ZoneID { zone = each }
+	}
+	return
 }
 
 func ( judge *replayJudge ) row( fix models.ReplayFix ) ( row replayFixRow ) {
@@ -92,7 +118,7 @@ func ( judge *replayJudge ) row( fix models.ReplayFix ) ( row replayFixRow ) {
 	if known == false { return }
 	level := math.Round( heard.Db * 10 ) / 10
 	row.Db , row.Counts = &level , heard.Counts
-	if heard.Audible && judge.rule.Mode != models.ModeOverhead {
+	if heard.Audible && judge.rule.Mode != models.ModeOverhead && ( heard.Near || fix.At.After( judge.past ) == false ) {
 		row.ReachM = &heard.ReachM
 		judge.areas[ heard.ReachM ] = true
 	}
@@ -148,18 +174,13 @@ func ( handlers *Handlers ) alertReplay( c fiber.Ctx , in *alertReplayRequest ) 
 	replay , err := models.GetAlertReplay( store , alert.ID )
 	if err != nil && errors.Is( err , db.ErrNotFound ) == false { return }
 	recorded := err == nil
-	zones , err := models.ListZones( store , user_id )
+	zone , err := alertZone( store , alert )
 	if err != nil { return }
-	var zone *models.Zone
-	for _ , each := range zones {
-		if each.ID == alert.ZoneID { zone = each }
-	}
 	if recorded {
-		judge := &replayJudge{ zone: replay.Zone , rule: replay.Rule , areas: map[ float64 ]bool{} }
-		if judge.rule == nil && zone != nil { judge.rule = flyover.RuleOf( alert , &zone.ZoneSettings ) }
-		answer.Kind , answer.Live , answer.Zone = "recorded" , replay.Done == false && time.Now().Before( alert.PassAt.Add( flyover.ReplayAfter + time.Minute ) ) , newReplayZoneRow( replay.Zone )
+		judge := recordedJudge( alert , replay , zone )
+		answer.Kind , answer.Live , answer.Zone = "recorded" , replay.Done == false && time.Now().Before( alert.PassAt.Add( flyover.ReplayMost + time.Minute ) ) , newReplayZoneRow( replay.Zone )
 		answer.Predicted , answer.Flown = judge.rows( replay.Predicted ) , judge.rows( replay.Flown )
-		if nearest , distance_m , found := flyover.Closest( replay.Zone , replay.Flown ); found {
+		if nearest , distance_m , found := flyover.Closest( replay.Zone , flyover.AroundPass( alert , replay.Flown ) ); found {
 			answer.Nearest = &replayNearestRow{ judge.row( nearest ) , math.Round( distance_m ) }
 		}
 		judge.explain( answer , alert , replay.Rule != nil )
@@ -172,7 +193,7 @@ func ( handlers *Handlers ) alertReplay( c fiber.Ctx , in *alertReplayRequest ) 
 			err = traffic_err
 			return
 		}
-		judge := &replayJudge{ zone: models.ReplayZoneOf( &zone.ZoneSettings ) , rule: flyover.RuleOf( alert , &zone.ZoneSettings ) , areas: map[ float64 ]bool{} }
+		judge := newReplayJudge( alert , models.ReplayZoneOf( &zone.ZoneSettings ) , flyover.RuleOf( alert , &zone.ZoneSettings ) )
 		answer.Zone = newReplayZoneRow( judge.zone )
 		judge.explain( answer , alert , false )
 		for _ , point := range flyover.Estimate( alert , &zone.ZoneSettings , flyover.VisitOf( alert , hours ) ) { answer.Line = append( answer.Line , rounded( point ) ) }

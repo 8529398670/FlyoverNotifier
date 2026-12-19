@@ -572,6 +572,18 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 },
 	} , handlers.listAlerts , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "GET" , "/api/alerts/flying" , apidoc.Op{
+		Summary: "Which past alerts' aircraft are still in the air",
+		Description: "Looks at the aircraft of your alerts from the last 12 hours, the newest 50 of them. Follow one with GET /api/alerts/{id}/live (alert_live over MCP). One that is not listed may still be flying where no receiver hears it.",
+		Tag: "Flyovers",
+		Errors: []int{ 401 },
+	} , handlers.flyingAlerts , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "GET" , "/api/alerts/{id}/live" , apidoc.Op{
+		Summary: "Follow a past alert's aircraft",
+		Description: "Where the aircraft of one of your alerts is now, if it is still on that flight, wherever that is. Ask every 5 seconds or so to follow it: for 20 seconds after each question it is looked for where it is, not only around your zones. Only for alerts from the last 12 hours.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 404 },
+	} , handlers.alertLive , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "GET" , "/api/alerts/{id}/replay" , apidoc.Op{
 		Summary: "The flight behind a past alert",
 		Description: "Where the aircraft was predicted to go when you were alerted, where it really went, how near it came, and what your zone counted as hearable. Alerts from before flights were recorded have an estimated line at most.",
@@ -2045,10 +2057,22 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Description: "With south, west, north and east: every aircraft in that box, wherever it is, and any other that is on its way to one of your zones. Without: every aircraft near enough to reach one of your switched-on zones, or within 40 nautical miles of where you last said you are, nearest first. Each has its expected path, where that crosses your zones, and the zones it is predicted to pass. Only positions from your sources are used: see GET /api/sources.",
 		ReadOnly: true,
 	} , nil ) )
+	server.Register( mcp.ForRoute( "GET /api/alerts/{id}/live" , handlers.alertLive , mcp.Tool{
+		Name: "alert_live",
+		Title: "Follow a past alert's aircraft",
+		Description: "Where the aircraft of one of your alerts is now, if it is still on that flight, wherever that is. Ask every 5 seconds or so to follow it: for 20 seconds after each question it is looked for where it is, not only around your zones. Only for alerts from the last 12 hours.",
+		ReadOnly: true,
+	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/alerts/{id}/replay" , handlers.alertReplay , mcp.Tool{
 		Name: "alert_replay",
 		Title: "The flight behind a past alert",
 		Description: "Where the aircraft was predicted to go when you were alerted, where it really went, how near it came, and what your zone counted as hearable. Alerts from before flights were recorded have an estimated line at most.",
+		ReadOnly: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "GET /api/alerts/flying" , handlers.flyingAlerts , mcp.Tool{
+		Name: "alerts_flying",
+		Title: "Which past alerts' aircraft are still in the air",
+		Description: "Looks at the aircraft of your alerts from the last 12 hours, the newest 50 of them. Follow one with GET /api/alerts/{id}/live (alert_live over MCP). One that is not listed may still be flying where no receiver hears it.",
 		ReadOnly: true,
 	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/alerts" , handlers.listAlerts , mcp.Tool{
