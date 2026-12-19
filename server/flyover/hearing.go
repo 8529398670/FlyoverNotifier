@@ -5,6 +5,7 @@ import (
 	strings "strings"
 
 	adsb "flyovernotifier/server/adsb"
+	geo "flyovernotifier/server/geo"
 )
 
 // How loud an aircraft is on the ground is guessed from what kind it is: a
@@ -146,6 +147,18 @@ func Reach( kind string , above_m float64 , db float64 ) ( meters float64 , ok b
 	through , above := audibleFor( kind , db ) , math.Max( 0 , above_m )
 	if through == 0 || through < above { return }
 	meters , ok = math.Sqrt( through * through - above * above ) , true
+	return
+}
+
+// Kinds is every kind there is.
+var Kinds = []string{ KindFighter , KindMilHeavy , KindHeavy , KindAirliner , KindRegional , KindBusiness , KindTurboprop , KindHelicopter , KindPiston , KindQuiet }
+
+// Hearable is how far outside the place a kind counts as heard at a height
+// above the sea. ok is false when it does not from anywhere, or when being
+// heard is not what the place asks for.
+func ( wanted *Wanted ) Hearable( kind string , altitude_ft float64 ) ( reach_m float64 , ok bool ) {
+	if wanted.Overhead || ( wanted.MaxAltitudeFt > 0 && altitude_ft > wanted.MaxAltitudeFt ) { return }
+	reach_m , ok = Reach( kind , ( altitude_ft - wanted.ElevationFt ) * geo.MetersPerFt , wanted.HeardAboveDb )
 	return
 }
 

@@ -116,6 +116,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`zone_analysis`](#zone_analysis) | [`GET /api/zones/{zone_id}/analysis`](api.md#get-apizoneszone_idanalysis) | any key | What usually flies near one of your zones |
 | [`zones_create`](#zones_create) | [`POST /api/zones`](api.md#post-apizones) | any key | Create a zone |
 | [`zones_delete`](#zones_delete) | [`POST /api/zones/{zone_id}/delete`](api.md#post-apizoneszone_iddelete) | any key | Delete a zone |
+| [`zones_hearable`](#zones_hearable) | [`GET /api/zones/hearable`](api.md#get-apizoneshearable) | any key | Where an aircraft counts as hearable from your zones |
 | [`zones_list`](#zones_list) | [`GET /api/zones`](api.md#get-apizones) | any key | List your zones |
 | [`zones_restore`](#zones_restore) | [`POST /api/zones/{zone_id}/restore`](api.md#post-apizoneszone_idrestore) | any key | Put a deleted zone back |
 | [`zones_update`](#zones_update) | [`POST /api/zones/{zone_id}`](api.md#post-apizoneszone_id) | any key | Change a zone |
@@ -2024,6 +2025,24 @@ It can be put back for 10 minutes.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `zone_id` | string | yes |  | The zone's id, from GET /api/zones (zones_list over MCP). |
+
+## zones_hearable
+
+The outline around each of your zones inside which that kind of aircraft, at that height, is estimated to be loud enough to count. The lower it flies, the wider it is.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/zones/hearable`](api.md#get-apizoneshearable) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `altitude_ft` | number | no | -1500 to 100000 | Its height above sea level. |
+| `civilian` | boolean | no |  | True for an aircraft that is not military: zones that only count military ones are then left out. |
+| `kind` | string | no | one of `fighter`, `military_heavy`, `heavy`, `airliner`, `regional`, `business_jet`, `turboprop`, `helicopter`, `piston`, `quiet` | What the aircraft sounds like: kind in GET /api/aircraft (aircraft_list over MCP). |
 
 ## zones_list
 

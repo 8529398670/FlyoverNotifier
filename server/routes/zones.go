@@ -2,6 +2,7 @@ package routes
 
 import (
 	errors "errors"
+	math "math"
 	strings "strings"
 	time "time"
 
@@ -189,6 +190,46 @@ func ( handlers *Handlers ) listZones( c fiber.Ctx , in *Page ) ( reply *zonesRe
 	if provider != nil { reply.PlaceProvider , reply.PlaceSuggest = provider.Name , provider.Suggests( handlers.cfg().Flyover ) }
 	reply.Zones , reply.Paged = cutPage( rows , *in )
 	if located { reply.Position = &livePosition{ Point: spot.Point , At: spot.At } }
+	return
+}
+
+type hearableRequest struct {
+	Kind       string  `json:"kind" query:"kind" jsonschema:"enum=fighter,enum=military_heavy,enum=heavy,enum=airliner,enum=regional,enum=business_jet,enum=turboprop,enum=helicopter,enum=piston,enum=quiet" jsonschema_description:"What the aircraft sounds like: kind in GET /api/aircraft (aircraft_list over MCP)."`
+	AltitudeFt float64 `json:"altitude_ft" query:"altitude_ft" jsonschema:"minimum=-1500,maximum=100000" jsonschema_description:"Its height above sea level." error:"the altitude must be -1500 to 100000 feet"`
+	Civilian   bool    `json:"civilian,omitempty" query:"civilian" jsonschema_description:"True for an aircraft that is not military: zones that only count military ones are then left out."`
+}
+
+type zoneHearableRow struct {
+	hearableRow
+	ZoneID string `json:"zone_id"`
+}
+
+func ( zoneHearableRow ) APIName() ( name string ) { name = "ZoneHearableArea"; return }
+
+type zonesHearableReply struct {
+	Areas []zoneHearableRow `json:"areas" jsonschema_description:"One for each switched-on zone that could hear it. Zones for only directly overhead, and those it is too high for, are left out."`
+}
+
+// @route("GET /api/zones/hearable", summary="Where an aircraft counts as hearable from your zones",
+//     tag="Flyovers",
+//     description="The outline around each of your zones inside which that kind of aircraft, at that height, is estimated to be loud enough to count. The lower it flies, the wider it is.",
+//     mcp="zones_hearable", read_only=True,
+// )
+func ( handlers *Handlers ) zonesHearable( c fiber.Ctx , in *hearableRequest ) ( reply *zonesHearableReply , err error ) {
+	zones , err := models.ListZones( handlers.store( c ) , security.UserFrom( c ).ID )
+	if err != nil { return }
+	reply = &zonesHearableReply{ Areas: []zoneHearableRow{} }
+	for _ , zone := range zones {
+		if zone.Enabled == false || ( in.Civilian && zone.Mode == models.ModeMilitary ) { continue }
+		spot , known := handlers.Live.For( security.ScopeFrom( c ) , zone )
+		wanted , ok := flyover.WantedFor( zone , spot , known )
+		if ok == false { continue }
+		reach_m , heard := wanted.Hearable( in.Kind , in.AltitudeFt )
+		if heard == false { continue }
+		row := zoneHearableRow{ ZoneID: zone.ID , hearableRow: hearableRow{ ReachM: math.Round( reach_m ) } }
+		for _ , point := range wanted.Shape.Grown( reach_m ) { row.Outline = append( row.Outline , rounded( point ) ) }
+		reply.Areas = append( reply.Areas , row )
+	}
 	return
 }
 

@@ -3903,6 +3903,41 @@
           "zone_id"
         ],
         "type": "object"
+      },
+      "ZoneHearableArea": {
+        "properties": {
+          "outline": {
+            "description": "The corners, in order, the first not repeated.",
+            "items": {
+              "properties": {
+                "lat": {
+                  "type": "number"
+                },
+                "lon": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "lat",
+                "lon"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "reach_m": {
+            "type": "number"
+          },
+          "zone_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "outline",
+          "reach_m",
+          "zone_id"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -22902,6 +22937,100 @@
           }
         ],
         "summary": "Create a zone",
+        "tags": [
+          "Flyovers"
+        ]
+      }
+    },
+    "/api/zones/hearable": {
+      "get": {
+        "description": "The outline around each of your zones inside which that kind of aircraft, at that height, is estimated to be loud enough to count. The lower it flies, the wider it is.",
+        "operationId": "get_api_zones_hearable",
+        "parameters": [
+          {
+            "description": "What the aircraft sounds like: kind in GET /api/aircraft (aircraft_list over MCP).",
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "enum": [
+                "fighter",
+                "military_heavy",
+                "heavy",
+                "airliner",
+                "regional",
+                "business_jet",
+                "turboprop",
+                "helicopter",
+                "piston",
+                "quiet"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Its height above sea level.",
+            "in": "query",
+            "name": "altitude_ft",
+            "schema": {
+              "maximum": 100000,
+              "minimum": -1500,
+              "type": "number"
+            }
+          },
+          {
+            "description": "True for an aircraft that is not military: zones that only count military ones are then left out.",
+            "in": "query",
+            "name": "civilian",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "areas": {
+                      "description": "One for each switched-on zone that could hear it. Zones for only directly overhead, and those it is too high for, are left out.",
+                      "items": {
+                        "$ref": "#/components/schemas/ZoneHearableArea"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "areas"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Where an aircraft counts as hearable from your zones",
         "tags": [
           "Flyovers"
         ]

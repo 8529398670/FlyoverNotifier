@@ -26,6 +26,16 @@ const FlyoverMap = {
   nearZoom: 8,
   map: null,
   zoneLayer: null,
+  // Where an aircraft counts as hearable from each zone: the one whose details
+  // are open, else a usual one. Under everything else.
+  hearLayer: null,
+  hearable: true,
+  hearableKey: "map-hearable",
+  usual: { kind: "airliner" , altitude_ft: 5000 , civilian: true },
+  // What the areas on the map are for, and the zones they are around.
+  heard: "",
+  hearing: 0,
+  zones: [],
   pathLayer: null,
   // Where the opened aircraft has been, under the paths.
   trailLayer: null,
@@ -62,6 +72,7 @@ const FlyoverMap = {
     Nav.fallback = "map";
     this.map = L.map( "flyover-map" , { worldCopyJump: true , maxZoom: 18 , minZoom: 3 } ).setView( [ 39.5 , -98.35 ] , 4 );
     this.map.attributionControl.setPrefix( false );
+    this.hearLayer = L.layerGroup().addTo( this.map );
     this.zoneLayer = L.layerGroup().addTo( this.map );
     this.trailLayer = L.layerGroup().addTo( this.map );
     this.pathLayer = L.layerGroup().addTo( this.map );
@@ -74,6 +85,15 @@ const FlyoverMap = {
       window.localStorage.setItem( this.pathsKey , this.allPaths ? "on" : "off" );
       this.paintPaths();
       if ( this.payload ) this.draw( this.payload );
+    } );
+
+    this.hearable = window.localStorage.getItem( this.hearableKey ) !== "off";
+    this.paintHearable();
+    Dom.get( "map-hearable" ).addEventListener( "click" , () => {
+      this.hearable = !this.hearable;
+      window.localStorage.setItem( this.hearableKey , this.hearable ? "on" : "off" );
+      this.paintHearable();
+      this.drawHearable( true );
     } );
 
     this.map.on( "moveend" , () => this.onMoved() );
@@ -219,6 +239,56 @@ const FlyoverMap = {
     Dom.get( "map-paths-mark" ).classList.toggle( "bi-square" , !this.allPaths );
   },
 
+  paintHearable() {
+    Dom.get( "map-hearable" ).setAttribute( "aria-pressed" , String( this.hearable ) );
+    Dom.get( "map-hearable-mark" ).classList.toggle( "bi-check-square" , this.hearable );
+    Dom.get( "map-hearable-mark" ).classList.toggle( "bi-square" , !this.hearable );
+  },
+
+  // The aircraft whose details are open, or null.
+  openAircraft() {
+    const marker = Object.values( this.markers ).find( ( each ) => each.isPopupOpen() );
+    return marker ? marker.aircraft : null;
+  },
+
+  // Asks again only when the aircraft, its height or the zones have changed.
+  async drawHearable( again ) {
+    const note = Dom.get( "map-hearable-note" );
+    const zones = this.zones.filter( ( zone ) => zone.enabled && zone.mode !== "overhead" );
+    if ( !this.hearable || zones.length === 0 ) {
+      this.hearing += 1;
+      this.heard = "";
+      this.hearLayer.clearLayers();
+      Dom.show( note , false );
+      return;
+    }
+    const open = this.openAircraft();
+    const known = open && !open.on_ground && open.altitude_ft !== null;
+    const question = known ? { kind: open.kind , altitude_ft: Math.round( open.altitude_ft / 100 ) * 100 , civilian: !open.military } : this.usual;
+    const key = JSON.stringify( [ question , known ? open.hex : "" ] );
+    if ( !again && key === this.heard ) return;
+    this.heard = key;
+    const turn = this.hearing += 1;
+    let reply;
+    try {
+      reply = await Api.request( "/api/zones/hearable" + Api.query( question ) );
+    } catch ( error ) {
+      // The next answer about the aircraft asks again.
+      if ( turn === this.hearing ) this.heard = "";
+      return;
+    }
+    if ( turn !== this.hearing ) return;
+    this.hearLayer.clearLayers();
+    // One being changed is drawn by its form, without this.
+    const areas = reply.areas.filter( ( area ) => zones.some( ( zone ) => zone.id === area.zone_id ) );
+    areas.forEach( ( area ) => {
+      L.polygon( area.outline.map( ( point ) => [ point.lat , point.lon ] ) , { interactive: false , color: "#b26a00" , weight: 2 , dashArray: "3 5" , fillOpacity: 0.12 } ).addTo( this.hearLayer );
+    } );
+    const text = !known ? "map.hearable_usual" : areas.length > 0 ? "map.hearable_open" : "map.hearable_none";
+    Dom.text( note , I18n.get( text ).replace( "{aircraft}" , () => ( known ? open.name : "" ) ).replace( "{altitude}" , Units.height( question.altitude_ft ) ) );
+    Dom.show( note , true );
+  },
+
   // Far out, the icons are drawn smaller so they do not hide each other.
   paintZoom() {
     Dom.get( "flyover-map" ).classList.toggle( "is-far" , this.map.getZoom() < this.nearZoom );
@@ -339,6 +409,8 @@ const FlyoverMap = {
       const layer = this.shapeOf( zone , position );
       if ( layer ) layer.bindTooltip( zone.name ).addTo( this.zoneLayer );
     } );
+    this.zones = zones;
+    this.drawHearable( true );
   },
 
   shapeOf( zone , position ) {
@@ -413,6 +485,7 @@ const FlyoverMap = {
     this.drawComing( payload.aircraft );
     this.drawStatus( payload );
     this.openLinked();
+    this.drawHearable();
   },
 
   drawStatus( payload ) {
@@ -562,6 +635,7 @@ const FlyoverMap = {
       this.fillPopup( marker );
       this.drawTrail( marker );
       this.askFlight( marker );
+      this.drawHearable();
       // Moved into sight as it opens, and then not again: the map would jump
       // back each time someone scrolled away from it.
       marker.getPopup().options.autoPan = false;
@@ -569,6 +643,8 @@ const FlyoverMap = {
     marker.on( "popupclose" , () => {
       marker.getPopup().options.autoPan = true;
       this.trailLayer.clearLayers();
+      // Once it counts as closed, or another has opened in its place.
+      window.setTimeout( () => this.drawHearable() );
     } );
   },
 

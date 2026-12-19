@@ -87,3 +87,30 @@ func TestAnOldMapAddressOpensTheMap( t *testing.T ) {
 	if err != nil { t.Fatal( err ) }
 	if response.StatusCode != http.StatusSeeOther || response.Header.Get( "Location" ) != "/map" { t.Fatalf( "%d %s" , response.StatusCode , response.Header.Get( "Location" ) ) }
 }
+
+func TestZonesSayWhereTheyHear( t *testing.T ) {
+	fixture := newAuthFixture( t )
+	other , _ := models.CreateUser( fixture.store , "Bob" , models.RoleUser )
+	alice , bob := fixture.signIn( t , fixture.alice.ID ) , fixture.signIn( t , other.ID )
+	home := make201( t , alice , "/api/zones" , zoneBody( "Home" , nil ) )
+	make201( t , alice , "/api/zones" , zoneBody( "Over" , fiber.Map{ "mode": "overhead" } ) )
+	make201( t , alice , "/api/zones" , zoneBody( "Off" , fiber.Map{ "enabled": false } ) )
+	army := make201( t , alice , "/api/zones" , zoneBody( "Army" , fiber.Map{ "mode": "military" } ) )
+	ask := func( client *browser , query string ) ( reaches map[ string ]float64 ) {
+		status , reply := client.do( t , http.MethodGet , "/api/zones/hearable?" + query , nil )
+		if status != 200 { t.Fatalf( "%s: %d %v" , query , status , reply ) }
+		reaches = map[ string ]float64{}
+		for _ , each := range reply[ "areas" ].( []any ) {
+			area := each.( map[ string ]any )
+			if len( area[ "outline" ].( []any ) ) < 3 { t.Fatalf( "%v" , area ) }
+			reaches[ area[ "zone_id" ].( string ) ] = area[ "reach_m" ].( float64 )
+		}
+		return
+	}
+	low , high := ask( alice , "kind=airliner&altitude_ft=3000" ) , ask( alice , "kind=airliner&altitude_ft=10000" )
+	if len( low ) != 2 || low[ home ] <= high[ home ] || high[ home ] == 0 || low[ army ] == 0 { t.Fatalf( "%v %v" , low , high ) }
+	if civilian := ask( alice , "kind=airliner&altitude_ft=3000&civilian=true" ); len( civilian ) != 1 || civilian[ home ] == 0 { t.Fatalf( "%v" , civilian ) }
+	if above := ask( alice , "kind=piston&altitude_ft=35000" ); len( above ) != 0 { t.Fatalf( "%v" , above ) }
+	if theirs := ask( bob , "kind=airliner&altitude_ft=3000" ); len( theirs ) != 0 { t.Fatalf( "someone else's zones: %v" , theirs ) }
+	if status , _ := alice.do( t , http.MethodGet , "/api/zones/hearable?kind=zeppelin&altitude_ft=3000" , nil ); status != 400 { t.Fatalf( "an unknown kind: %d" , status ) }
+}

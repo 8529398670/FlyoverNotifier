@@ -10,6 +10,7 @@ import (
 )
 
 func TestReachIsWhereItIsJustHeard( t *testing.T ) {
+	if len( Kinds ) != len( levels ) { t.Fatalf( "%d kinds, %d levels" , len( Kinds ) , len( levels ) ) }
 	for kind := range levels {
 		for sensitivity := SensitivityMin; sensitivity <= SensitivityMax; sensitivity++ {
 			least := HeardAbove( sensitivity )

@@ -4570,6 +4570,51 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Where an aircraft counts as hearable from your zones"
+      },
+      "description": "The outline around each of your zones inside which that kind of aircraft, at that height, is estimated to be loud enough to count. The lower it flies, the wider it is.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "altitude_ft": {
+            "description": "Its height above sea level.",
+            "maximum": 100000,
+            "minimum": -1500,
+            "type": "number"
+          },
+          "civilian": {
+            "description": "True for an aircraft that is not military: zones that only count military ones are then left out.",
+            "type": "boolean"
+          },
+          "kind": {
+            "description": "What the aircraft sounds like: kind in GET /api/aircraft (aircraft_list over MCP).",
+            "enum": [
+              "fighter",
+              "military_heavy",
+              "heavy",
+              "airliner",
+              "regional",
+              "business_jet",
+              "turboprop",
+              "helicopter",
+              "piston",
+              "quiet"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "zones_hearable",
+      "route": "GET /api/zones/hearable",
+      "title": "Where an aircraft counts as hearable from your zones"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "List your zones"
       },
       "description": "The places you watch, by name, and where you last said you were. Nobody else can see them.",

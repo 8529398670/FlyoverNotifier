@@ -1000,6 +1000,12 @@ map:
   # A switch: lines for every aircraft, or only for those that will reach a
   # zone or come near the reader.
   paths_button: "Show every path"
+  hearable_button: "Show where planes are hearable"
+  # What the shaded areas around the zones are for. {aircraft} is the plane
+  # whose details are open.
+  hearable_usual: "Shaded orange: where an airliner at {altitude} counts as hearable. Click an aircraft to see it for that one."
+  hearable_open: "Shaded orange: where {aircraft} counts as hearable at {altitude}."
+  hearable_none: "{aircraft} at {altitude} does not count as hearable from any of your zones."
   follow_start: "Follow my location"
   follow_stop: "Following you: stop"
   # Following was on, and carrying on would make the browser ask again.

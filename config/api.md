@@ -4544,6 +4544,7 @@ Text, as `text/plain`.
 | POST | [`/api/places/suggest`](#post-apiplacessuggest) | Suggest places while someone types | browser session or API key, anyone signed in |
 | GET | [`/api/zones`](#get-apizones) | List your zones | browser session or API key, anyone signed in |
 | POST | [`/api/zones`](#post-apizones) | Create a zone | browser session or API key, anyone signed in |
+| GET | [`/api/zones/hearable`](#get-apizoneshearable) | Where an aircraft counts as hearable from your zones | browser session or API key, anyone signed in |
 | POST | [`/api/zones/{zone_id}`](#post-apizoneszone_id) | Change a zone | browser session or API key, anyone signed in |
 | GET | [`/api/zones/{zone_id}/analysis`](#get-apizoneszone_idanalysis) | What usually flies near one of your zones | browser session or API key, anyone signed in |
 | POST | [`/api/zones/{zone_id}/delete`](#post-apizoneszone_iddelete) | Delete a zone | browser session or API key, anyone signed in |
@@ -5144,6 +5145,32 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 **Reply 201**: Success
 
 [`Zone`](#zone).
+
+### GET /api/zones/hearable
+
+Where an aircraft counts as hearable from your zones
+
+The outline around each of your zones inside which that kind of aircraft, at that height, is estimated to be loud enough to count. The lower it flies, the wider it is.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`zones_hearable`](mcp.md#zones_hearable) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `kind` | query | string | no | one of `fighter`, `military_heavy`, `heavy`, `airliner`, `regional`, `business_jet`, `turboprop`, `helicopter`, `piston`, `quiet` | What the aircraft sounds like: kind in GET /api/aircraft (aircraft_list over MCP). |
+| `altitude_ft` | query | number | no | -1500 to 100000 | Its height above sea level. |
+| `civilian` | query | boolean | no |  | True for an aircraft that is not military: zones that only count military ones are then left out. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `areas` | array of [`ZoneHearableArea`](#zonehearablearea) | yes |  | One for each switched-on zone that could hear it. Zones for only directly overhead, and those it is too high for, are left out. |
 
 ### POST /api/zones/{zone_id}
 
@@ -7178,4 +7205,14 @@ One of these:
 | `watched_days` | integer | yes |  | On how many days it was watched at all. |
 | `watched_hours` | number | yes |  |  |
 | `week` | array of [`TrafficWeekday`](#trafficweekday) | yes |  |  |
+| `zone_id` | string | yes |  |  |
+
+### ZoneHearableArea
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `outline` | array of object | yes |  | The corners, in order, the first not repeated. |
+| `outline[].lat` | number | yes |  |  |
+| `outline[].lon` | number | yes |  |  |
+| `reach_m` | number | yes |  |  |
 | `zone_id` | string | yes |  |  |

@@ -130,6 +130,11 @@ and the line below it says so.
   comes near you but is not due an alert, or not yet: it turns red once it is.
   **Show every path**, under the map, switches between every line and only
   those two.
+- The orange area around each zone is where an aircraft counts as hearable from
+  it. It depends on the kind of aircraft and its height, so it is for the
+  aircraft you clicked, or else for an airliner at 5,000 ft; the line under the
+  map says which. **Show where planes are hearable** switches it off. Zones that
+  alert only for aircraft directly overhead have none.
 - A dot marks each place a line crosses a zone's edge: filled going in, hollow
   coming out. Every crossing is marked, even one that would not alert, such as
   an aircraft above the zone's height limit.
