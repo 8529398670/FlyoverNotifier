@@ -45,7 +45,8 @@ The Map screen shows the aircraft, with all your zones drawn on it.
 3. **A name, how to notify you, and when.** The height limit, ground height and
    quiet hours are under **More options**.
 
-**Change** on a zone shows all three at once.
+**Alert settings** on a zone opens the last two in the list, to change how that
+zone alerts. **Change** shows all three beside the map.
 
 | Setting | Meaning |
 |---|---|

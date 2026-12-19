@@ -604,6 +604,8 @@ body:has(.view-active #zone-form-card:not([hidden])) .toast-container { margin-b
 .map-tool { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--app-border); background: var(--app-surface); color: var(--app-text); box-shadow: var(--app-shadow); }
 .map-tool:is(:hover, :active) { border-color: var(--app-border); background: var(--app-nested); color: var(--app-text); }
 .map-tool.is-on { background: var(--bs-primary); color: #ffffff; }
+/* The form in a zone's row, inside the list's own card. */
+#all-zones .card { margin-top: 0.5rem; box-shadow: none; }
 .zone-radius { flex: none; width: 6.5rem; }
 /* The place search over the map. What it found lies over what is under it. */
 .places { position: relative; }

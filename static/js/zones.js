@@ -1,5 +1,6 @@
 // The person's zones: the Zones screen, which lists them, and the form beside
-// the map, with its drawing.
+// the map, with its drawing. The same form opens in a zone's row on the Zones
+// screen, without the zone's place, to change how it alerts.
 //
 // A zone being made or changed is this.draft: the settings the API takes, plus
 // id for one that exists. The map shows it in its own layer until it is saved.
@@ -8,6 +9,8 @@ const Zones = {
   position: null,
   elevationLookup: false,
   draft: null,
+  // The form is in a row of the Zones screen, not beside the map.
+  inList: false,
   layer: null,
   // Set once the person types a ground height, so a lookup leaves it alone.
   elevationTyped: false,
@@ -25,7 +28,7 @@ const Zones = {
     Dom.get( "all-zones-add" ).addEventListener( "click" , () => {
       Nav.show( "map" );
       // One already being made is carried on with.
-      if ( !this.draft ) this.add();
+      if ( !this.draft || this.inList ) this.add();
     } );
     [ "circle" , "polygon" , "follow" ].forEach( ( shape ) => {
       Dom.get( "zone-shape-" + shape ).addEventListener( "click" , () => this.setShape( shape ) );
@@ -41,7 +44,11 @@ const Zones = {
     Ways.init();
     FlyoverMap.map.on( "click" , ( event ) => this.onMapClick( event.latlng ) );
     Dom.onSubmit( Dom.get( "zone-form" ) , ( event ) => this.onSave( event ) );
-    Dom.get( "zone-cancel" ).addEventListener( "click" , () => this.close() );
+    Dom.get( "zone-cancel" ).addEventListener( "click" , () => {
+      const id = this.inList && this.draft.id;
+      this.close();
+      if ( id ) this.focusRow( id );
+    } );
     Dom.get( "zone-radius" ).addEventListener( "input" , () => this.resize( Units.farToMeters( Number( Dom.get( "zone-radius" ).value ) ) , "zone-size" ) );
     Dom.get( "zone-size" ).addEventListener( "input" , () => this.resize( this.sizeMeters( Number( Dom.get( "zone-size" ).value ) ) , "zone-radius" ) );
     [ "zone-size" , "zone-radius" ].forEach( ( id ) => Dom.get( id ).addEventListener( "change" , () => this.showDraft() ) );
@@ -55,7 +62,7 @@ const Zones = {
     Dom.get( "zone-elevation" ).addEventListener( "input" , () => { this.elevationTyped = true; } );
     // Back from setting up a way to notify: to the step that was left open.
     window.addEventListener( "nav" , ( event ) => {
-      if ( event.detail.screen === "map" && this.draft ) this.showStep( this.step );
+      if ( event.detail.screen === "map" && this.draft && !this.inList ) this.showStep( this.step );
     } );
     [ "map" , "zones" ].forEach( ( screen ) => Changes.watch( "zones" , { screen , refresh: () => this.refresh() } ) );
     await this.refresh();
@@ -65,6 +72,8 @@ const Zones = {
     const listed = Follow.made();
     const payload = await Api.request( "/api/zones" );
     this.rows = payload.zones;
+    // Deleted on another device while its alerts were being changed here.
+    if ( this.inList && !this.rows.some( ( zone ) => zone.id === this.draft.id ) ) this.close();
     // The newest of the person's devices, unless this one knows where it is.
     this.position = Follow.sent || payload.position;
     this.elevationLookup = payload.elevation_lookup;
@@ -77,11 +86,11 @@ const Zones = {
   paint() {
     this.paintAll();
     this.paintLater();
-    FlyoverMap.drawZones( this.rows.filter( ( zone ) => !this.draft || zone.id !== this.draft.id ) , this.position );
+    FlyoverMap.drawZones( this.rows.filter( ( zone ) => !this.draft || this.inList || zone.id !== this.draft.id ) , this.position );
     FlyoverMap.showHere( this.position );
     Dom.show( Dom.get( "zones-empty" ) , this.rows.length === 0 );
     Dom.show( Dom.get( "zones-all" ) , this.rows.length > 0 );
-    Dom.show( Dom.get( "zone-add" ) , !this.draft );
+    Dom.show( Dom.get( "zone-add" ) , !this.draft || this.inList );
     Notifications.paintOffers();
   },
 
@@ -99,7 +108,36 @@ const Zones = {
     const on = this.rows.filter( ( zone ) => zone.enabled ).length;
     Dom.text( Dom.get( "all-zones-count" ) , this.rows.length === 0 ? I18n.get( "zones.empty" ) : I18n.get( "zones.count" ).replace( "{count}" , String( this.rows.length ) ).replace( "{on}" , String( on ) ) );
     Dom.show( Dom.get( "all-zones-card" ) , this.rows.length > 0 );
-    Dom.swap( Dom.get( "all-zones" ) , ...this.rows.map( ( zone ) => this.row( zone ) ) );
+    this.paintRows( this.rows.map( ( zone ) => this.row( zone ) ) );
+  },
+
+  // A row with the form in it stays in the page while what is around the form
+  // is replaced: taking it out would lose the focus and what is being typed.
+  paintRows( made ) {
+    const list = Dom.get( "all-zones" );
+    const card = Dom.get( "zone-form-card" );
+    const kept = card.closest( "#all-zones > li" );
+    const at = kept ? made.findIndex( ( row ) => row.getAttribute( "data-key" ) === kept.getAttribute( "data-key" ) ) : -1;
+    if ( at < 0 ) {
+      Dom.swap( list , ...made );
+      return;
+    }
+    Array.from( list.children ).forEach( ( row ) => { if ( row !== kept ) row.remove(); } );
+    kept.before( ...made.slice( 0 , at ) );
+    kept.after( ...made.slice( at + 1 ) );
+    Array.from( kept.childNodes ).forEach( ( node ) => { if ( node !== card ) node.remove(); } );
+    card.before( ...made[ at ].childNodes );
+  },
+
+  rowOf( id ) {
+    return document.querySelector( '#all-zones > [data-key="zone-' + CSS.escape( id ) + '"]' );
+  },
+
+  // Back to the button that opened the form, once the form is gone.
+  focusRow( id ) {
+    const row = this.rowOf( id );
+    const button = row && row.querySelector( "[data-alerts]" );
+    if ( button ) button.focus( { preventScroll: true } );
   },
 
   row( zone ) {
@@ -116,9 +154,14 @@ const Zones = {
     details.push( Ways.summary( zone ) );
     const button = ( key , look , click ) => Dom.el( "button" , { class: "btn btn-sm " + look , text: I18n.get( key ) , attrs: { type: "button" } , on: { click } } );
     const goes = zone.enabled && !watched && ( zone.alert_when === "started" || zone.alert_when === "times" );
-    const actions = Dom.rowActions( zone.name , [
+    // None beside the open form: saving it would undo what they did.
+    const editing = this.inList && this.draft.id === zone.id;
+    const alerts = button( "zones.alerts_button" , "btn-outline-secondary" , () => this.editAlerts( zone ) );
+    alerts.setAttribute( "data-alerts" , "" );
+    const actions = Dom.rowActions( zone.name , editing ? [] : [
       zone.enabled && watched && button( "zones.watch_stop" , "btn-outline-danger" , () => this.watch( zone.id , 0 ) ),
       goes && Dom.el( "button" , { class: "btn btn-sm btn-success" , text: I18n.get( "zones.watch_go" ).replace( "{length}" , () => AlertTimes.lengthText( zone.watch_minutes ) ) , attrs: { type: "button" } , on: { click: () => this.watch( zone.id , zone.watch_minutes ) } } ),
+      alerts,
       button( "zones.edit_button" , "btn-outline-secondary" , () => {
         Nav.show( "map" );
         this.edit( zone );
@@ -128,7 +171,7 @@ const Zones = {
     ] , 3 );
     actions.setAttribute( "data-write" , "" );
     // Apart from the others, which someone who may only look does not get.
-    const show = FlyoverMap.shapeOf( zone , this.position ) && button( "zones.show_button" , "btn-outline-secondary" , () => {
+    const show = !editing && FlyoverMap.shapeOf( zone , this.position ) && button( "zones.show_button" , "btn-outline-secondary" , () => {
       Nav.show( "map" );
       this.lookAt( zone );
       this.revealMap();
@@ -214,9 +257,19 @@ const Zones = {
     };
   },
 
+  draftOf( zone ) {
+    return Object.assign( { id: zone.id , center: zone.center , points: zone.points , device_id: zone.device_id , position: zone.position , watch_until: zone.watch_until } , this.settingsOf( zone ) );
+  },
+
   edit( zone ) {
-    this.open( Object.assign( { id: zone.id , center: zone.center , points: zone.points , device_id: zone.device_id , position: zone.position , watch_until: zone.watch_until } , this.settingsOf( zone ) ) );
+    this.open( this.draftOf( zone ) );
     this.lookAt( zone );
+  },
+
+  // How it alerts, in its row on the Zones screen: all but where it is.
+  editAlerts( zone ) {
+    this.open( this.draftOf( zone ) , true );
+    Dom.get( "zone-mode-" + zone.mode ).focus( { preventScroll: true } );
   },
 
   lookAt( zone ) {
@@ -229,13 +282,15 @@ const Zones = {
     }
   },
 
-  open( draft ) {
+  open( draft , inList = false ) {
+    this.inList = inList;
+    this.cardHome();
     // A copy: dragging a corner must not move the saved row under it.
     this.draft = JSON.parse( JSON.stringify( draft ) );
     this.elevationTyped = false;
     this.nameTyped = draft.id !== "";
     Dom.get( "zone-more" ).open = false;
-    Dom.text( Dom.get( "zone-form-title" ) , I18n.get( draft.id ? "zones.edit_title" : "zones.new_title" ) );
+    Dom.text( Dom.get( "zone-form-title" ) , I18n.get( inList ? "zones.alerts_button" : draft.id ? "zones.edit_title" : "zones.new_title" ) );
     Dom.get( "zone-name" ).value = draft.name;
     Dom.text( Dom.get( "zone-radius-label" ) , I18n.get( "zones.radius_label" ).replace( "{unit}" , Units.far() ) );
     Dom.get( "zone-radius" ).value = Units.round( Units.metersToFar( draft.radius_m ) , 2 );
@@ -257,12 +312,18 @@ const Zones = {
     Dom.get( "zone-quiet-from" ).value = draft.quiet_from || "22:00";
     Dom.get( "zone-quiet-to" ).value = draft.quiet_to || "07:00";
     Dom.show( Dom.get( "zone-form-card" ) , true );
-    Dom.get( "map-panel" ).classList.add( "is-placing" );
+    Dom.get( "map-panel" ).classList.toggle( "is-placing" , !inList );
     this.paintShape();
     this.paintForm();
     this.paint();
-    FlyoverMap.map.invalidateSize();
+    if ( inList ) this.rowOf( draft.id ).appendChild( Dom.get( "zone-form-card" ) );
+    else FlyoverMap.map.invalidateSize();
     this.showStep( draft.id ? 0 : 1 );
+  },
+
+  // The form's own place, beside the map.
+  cardHome() {
+    Dom.get( "zones-card" ).before( Dom.get( "zone-form-card" ) );
   },
 
   close() {
@@ -271,6 +332,8 @@ const Zones = {
       return;
     }
     this.draft = null;
+    this.inList = false;
+    this.cardHome();
     this.layer.clearLayers();
     Dom.show( Dom.get( "zone-form-card" ) , false );
     Dom.get( "map-panel" ).classList.remove( "is-placing" );
@@ -283,7 +346,7 @@ const Zones = {
 
   showStep( step ) {
     this.step = step;
-    [ 1 , 2 , 3 ].forEach( ( each ) => Dom.show( Dom.get( "zone-step-" + each ) , step === 0 || each === step ) );
+    [ 1 , 2 , 3 ].forEach( ( each ) => Dom.show( Dom.get( "zone-step-" + each ) , step === 0 ? each > 1 || !this.inList : each === step ) );
     Dom.text( Dom.get( "zone-step-count" ) , step === 0 ? "" : I18n.get( "zones.step_count" ).replace( "{step}" , String( step ) ).replace( "{steps}" , String( this.steps ) ) );
     Dom.show( Dom.get( "zone-back" ) , step > 1 );
     Dom.show( Dom.get( "zone-next" ) , step > 0 && step < this.steps );
@@ -292,7 +355,9 @@ const Zones = {
     this.drawDraft();
     // The map is under the hand only while placing; after that it is the
     // step that has to be in view.
-    if ( step < 2 ) this.revealMap();
+    if ( step < 2 && !this.inList ) this.revealMap();
+    // The row, so that the zone's name shows over its settings.
+    else if ( this.inList ) Dom.reveal( this.rowOf( this.draft.id ) , "start" );
     else Dom.reveal( Dom.get( "zone-form-card" ) );
   },
 
@@ -305,7 +370,7 @@ const Zones = {
   // Whether a tap on the map moves the zone: not once its place is settled,
   // when it is more likely a tap on an aircraft.
   placing() {
-    return Boolean( this.draft ) && this.draft.shape !== "follow" && this.step < 2;
+    return Boolean( this.draft ) && !this.inList && this.draft.shape !== "follow" && this.step < 2;
   },
 
   paintDrawing() {
@@ -492,6 +557,7 @@ const Zones = {
 
   drawDraft() {
     this.layer.clearLayers();
+    if ( this.inList ) return;
     const draft = this.draft;
     const style = { color: "#1f5fd6" , weight: 3 , fillOpacity: 0.2 , interactive: false };
     if ( draft.shape === "circle" && draft.center ) {
@@ -551,6 +617,10 @@ const Zones = {
     const windows = when === "times" ? AlertTimes.read() : [];
     if ( !windows ) return;
     const starts = this.startsWatch();
+    const inList = this.inList;
+    const old = this.rows.find( ( zone ) => zone.id === draft.id );
+    // The form has no place in it there, so one moved meanwhile stays moved.
+    if ( inList ) [ "radius_m" , "center" , "points" , "enabled" ].forEach( ( field ) => { draft[ field ] = old[ field ]; } );
     Object.assign( draft , {
       name: Dom.get( "zone-name" ).value.trim(),
       mode: this.mode(),
@@ -566,7 +636,6 @@ const Zones = {
       watch_minutes: when === "started" ? this.watchMinutes() : draft.watch_minutes,
       time_zone: quiet || windows.length > 0 ? Intl.DateTimeFormat().resolvedOptions().timeZone : "",
     } );
-    const old = this.rows.find( ( zone ) => zone.id === draft.id );
     const settings = this.settingsOf( draft );
     // One that goes where this device goes. Not following yet, Follow.start
     // below ties it.
@@ -578,13 +647,15 @@ const Zones = {
       let until = saved.watch_until;
       if ( starts ) until = await this.watch( saved.id , settings.watch_minutes );
       else await this.refresh();
+      if ( inList ) this.focusRow( saved.id );
       if ( old ) {
         const before = this.settingsOf( old );
         Undo.record( { label: I18n.get( "undo.zone_change" ) , toast: true , undo: () => this.send( saved.id , before , old.watch_until ) , redo: () => this.send( saved.id , settings , until ) } );
       } else {
         Undo.record( { label: I18n.get( "undo.zone_add" ) , toast: true , undo: () => this.erase( saved.id ) , redo: () => this.restore( saved.id ) } );
       }
-      if ( settings.shape === "follow" && !Follow.on() ) Follow.start( false );
+      // Changing how another device's zone alerts does not make this one follow.
+      if ( !inList && settings.shape === "follow" && !Follow.on() ) Follow.start( false );
     } catch ( error ) {
       App.showError( error.message );
     }

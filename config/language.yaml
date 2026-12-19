@@ -1189,6 +1189,8 @@ zones:
   quiet_to: "To"
   quiet_help: "Alerts in this time are kept under Past alerts and not sent, unless you pressed Go."
   save_button: "Save zone"
+  # Opens the form in the zone's row, without its place. Also the form's title.
+  alerts_button: "Alert settings"
   edit_button: "Change"
   delete_button: "Delete"
   turn_on: "Turn on"
