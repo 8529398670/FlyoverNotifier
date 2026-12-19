@@ -2157,7 +2157,9 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 | `sensitivity` | integer or null | no | 1 to 5 | A round number in place of heard_above_db, which wins when both are sent: 1 only what is loud (60 dB), 3 normal (48 dB), 5 anything that might be made out (36 dB). |
 | `shape` | string | yes | one of `circle`, `polygon`, `follow` | circle needs center and radius_m, polygon needs points, follow needs radius_m and goes where POST /api/location says you are. |
 | `sound` | string or null | no | at most 64 characters | What Pushover plays: an id from GET /api/notifications/pushover/sounds (notifications_pushover_sounds over MCP), or empty for your usual one. A quiet alert plays nothing. Left out of a change, it stays as it was. |
+| `steady_anyway_seconds` | integer or null | no | 0 to 300 | For steady_only: count an aircraft that is still turning once it looks to be this many seconds away or less. 0, which a new one that leaves it out gets, is never; left out of a change, it stays as it was. |
 | `steady_only` | boolean or null | no |  | Wait for an aircraft that is turning to straighten toward the zone, unless it is so close that it passes however the turn ends. true when a new one leaves it out; left out of a change, it stays as it was. |
+| `steady_turn_seconds` | integer or null | no | 5 to 180 | For steady_only: it has to pass whether its turn ends now or goes on for up to this many seconds. Lower alerts earlier and is wrong more often. 90 when a new one leaves it out; left out of a change, it stays as it was. |
 | `time_zone` | string | no |  | The time zone of the quiet hours and windows, such as America/New_York. |
 | `urgency` | string or null | no | one of `quiet`, `normal`, `high`, `emergency` | How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was. |
 | `watch_minutes` | integer | no | 0 to 1440 | How long the page's Go button watches the zone for. 60 when left out. It starts nothing itself. |
@@ -2287,7 +2289,7 @@ After that long it goes back by itself to what it would have been: a zone that i
 
 ## zones_update
 
-Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only, pushover, urgency, sound, alert_when and device_id stay as they were.
+Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only and the two numbers that go with it, pushover, urgency, sound, alert_when and device_id stay as they were.
 
 |  |  |
 |---|---|
@@ -2324,7 +2326,9 @@ Replaces every setting of the zone, so send them all. Left out, the hearing leve
 | `sensitivity` | integer or null | no | 1 to 5 | A round number in place of heard_above_db, which wins when both are sent: 1 only what is loud (60 dB), 3 normal (48 dB), 5 anything that might be made out (36 dB). |
 | `shape` | string | yes | one of `circle`, `polygon`, `follow` | circle needs center and radius_m, polygon needs points, follow needs radius_m and goes where POST /api/location says you are. |
 | `sound` | string or null | no | at most 64 characters | What Pushover plays: an id from GET /api/notifications/pushover/sounds (notifications_pushover_sounds over MCP), or empty for your usual one. A quiet alert plays nothing. Left out of a change, it stays as it was. |
+| `steady_anyway_seconds` | integer or null | no | 0 to 300 | For steady_only: count an aircraft that is still turning once it looks to be this many seconds away or less. 0, which a new one that leaves it out gets, is never; left out of a change, it stays as it was. |
 | `steady_only` | boolean or null | no |  | Wait for an aircraft that is turning to straighten toward the zone, unless it is so close that it passes however the turn ends. true when a new one leaves it out; left out of a change, it stays as it was. |
+| `steady_turn_seconds` | integer or null | no | 5 to 180 | For steady_only: it has to pass whether its turn ends now or goes on for up to this many seconds. Lower alerts earlier and is wrong more often. 90 when a new one leaves it out; left out of a change, it stays as it was. |
 | `time_zone` | string | no |  | The time zone of the quiet hours and windows, such as America/New_York. |
 | `urgency` | string or null | no | one of `quiet`, `normal`, `high`, `emergency` | How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was. |
 | `watch_minutes` | integer | no | 0 to 1440 | How long the page's Go button watches the zone for. 60 when left out. It starts nothing itself. |

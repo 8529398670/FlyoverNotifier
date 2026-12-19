@@ -31,6 +31,9 @@ type Keep struct {
 	Sound    bool
 	When     bool
 	Steady   bool
+	// SteadyTurn and SteadyAnyway are the two numbers that go with Steady.
+	SteadyTurn   bool
+	SteadyAnyway bool
 	// Heard is how loud counts as hearable.
 	Heard    bool
 }

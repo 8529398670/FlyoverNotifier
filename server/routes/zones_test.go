@@ -190,3 +190,28 @@ func TestAZoneTakesAnyLevelAndWarning( t *testing.T ) {
 		if status , _ := send( t , alice , "/api/zones" , zoneBody( "Wrong" , wrong ) ); status != 400 { t.Fatalf( "%v: %d" , wrong , status ) }
 	}
 }
+
+func TestTheTurnSettingsOfAZone( t *testing.T ) {
+	fixture := newAuthFixture( t )
+	alice := fixture.signIn( t , fixture.alice.ID )
+	id := make201( t , alice , "/api/zones" , zoneBody( "Turns" , nil ) )
+	expect := func( turn float64 , anyway float64 ) {
+		t.Helper()
+		row := rowsOf( t , alice , "/api/zones" , "zones" )[ "Turns" ]
+		if row[ "steady_turn_seconds" ] != turn || row[ "steady_anyway_seconds" ] != anyway { t.Fatalf( "%v" , row ) }
+	}
+	change := func( changes fiber.Map ) ( status int ) {
+		status , _ = send( t , alice , "/api/zones/" + id , zoneBody( "Turns" , changes ) )
+		return
+	}
+	expect( 90 , 0 )
+	if status := change( fiber.Map{ "steady_turn_seconds": 30 , "steady_anyway_seconds": 45 } ); status != 200 { t.Fatal( status ) }
+	expect( 30 , 45 )
+	if status := change( nil ); status != 200 { t.Fatal( status ) }
+	expect( 30 , 45 )
+	if status := change( fiber.Map{ "steady_anyway_seconds": 0 } ); status != 200 { t.Fatal( status ) }
+	expect( 30 , 0 )
+	for _ , wrong := range []fiber.Map{ { "steady_turn_seconds": 4 } , { "steady_turn_seconds": 181 } , { "steady_anyway_seconds": -1 } , { "steady_anyway_seconds": 301 } } {
+		if status := change( wrong ); status != 400 { t.Errorf( "%v: %d" , wrong , status ) }
+	}
+}

@@ -9,8 +9,8 @@ import (
 )
 
 // turnEnds are the other ways a turn might go: it straightens now, or goes on
-// for this long.
-var turnEnds = []time.Duration{ 0 , 10 * time.Second , 20 * time.Second , 40 * time.Second , 90 * time.Second }
+// for this long. Those up to Wanted.TurnsFor are tried, and that itself.
+var turnEnds = []time.Duration{ 0 , 10 * time.Second , 20 * time.Second , 40 * time.Second , 90 * time.Second , 130 * time.Second }
 
 const (
 	step = 2 * time.Second
@@ -49,8 +49,12 @@ type Wanted struct {
 	MaxAltitudeFt float64
 	Lead          time.Duration
 	// Steady leaves out an aircraft that is turning, unless it passes however
-	// its turn ends (turnEnds).
-	Steady bool
+	// its turn ends (turnEnds), from now to TurnsFor on.
+	Steady   bool
+	TurnsFor time.Duration
+	// AnywayWithin is how soon a pass has to start for Steady not to matter.
+	// 0 is never.
+	AnywayWithin time.Duration
 }
 
 // Pass is a predicted pass. Times are from now.
@@ -138,14 +142,23 @@ func Predict( aircraft *adsb.Aircraft , wanted Wanted , now time.Time ) ( pass P
 	began := *moving
 	pass , found = moving.past( KindOf( aircraft ) , wanted )
 	if found == false || wanted.Steady == false || began.turn == 0 { return }
+	if wanted.AnywayWithin > 0 && pass.StartsIn <= wanted.AnywayWithin { return }
 	// Far out the ways a turn can end lead to different places. Close in they
 	// all lead past the shape, and waiting longer would only lose the warning.
 	wanted.Lead += assuredLate
 	for _ , after := range turnEnds {
-		other := began
-		other.endTurn( after )
-		if _ , found = other.past( KindOf( aircraft ) , wanted ); found == false { return }
+		if after >= wanted.TurnsFor { break }
+		if found = began.passesAfter( after , KindOf( aircraft ) , wanted ); found == false { return }
 	}
+	found = began.passesAfter( wanted.TurnsFor , KindOf( aircraft ) , wanted )
+	return
+}
+
+// passesAfter is whether it passes the shape when its turn goes on for that
+// long. The flight itself stays where it is.
+func ( moving flight ) passesAfter( after time.Duration , kind string , wanted Wanted ) ( found bool ) {
+	moving.endTurn( after )
+	_ , found = moving.past( kind , wanted )
 	return
 }
 

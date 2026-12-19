@@ -69,10 +69,15 @@ both are sent, `heard_above_db` is used.
 **Wait for turning aircraft to straighten out** is on for every zone until you
 switch it off. An aircraft in a turn points at many places
 it never goes to, so it only counts when it would pass whether the turn ended now
-or went on for another 90 seconds. Far away that means waiting until it flies
+or went on for up to another 90 seconds. Far away that means waiting until it flies
 straight. Close in, every way leads past the zone, so it alerts at once. Off, a
 turn is assumed to go on for a minute and then straighten. Over the API this is
-`steady_only`.
+`steady_only`. While it is on, two numbers tune it:
+
+| Setting | Meaning |
+|---|---|
+| How long a turn might go on | 5 to 180 seconds, usually 90. Lower alerts earlier, with more false alarms. Over the API: `steady_turn_seconds` |
+| Alert anyway when it is this close | 0 to 300 seconds. An aircraft that looks to be this far away or less alerts while still turning. 0, the usual, always waits. Over the API: `steady_anyway_seconds` |
 
 **When to alert** is each zone's own choice:
 

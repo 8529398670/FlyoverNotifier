@@ -594,6 +594,9 @@ html { scrollbar-gutter: stable; overflow-anchor: auto; }
 .zone-menu-wide > * { flex: 1; min-width: 0; }
 .zone-menu-wide > :is([data-zone-group="hearing"], [data-zone-group="limits"]) { flex-direction: row !important; gap: 1.75rem !important; }
 .zone-menu-wide > :is([data-zone-group="hearing"], [data-zone-group="limits"]) > * { flex: 1; min-width: 0; }
+/* The numbers for turning aircraft go in a second row. */
+.zone-menu-wide > [data-zone-group="limits"] { flex-wrap: wrap; }
+.zone-menu-wide > [data-zone-group="limits"] > * { flex-basis: 28%; }
 .zone-pick-list { min-width: 16rem; max-height: 60vh; overflow-y: auto; }
 .zone-pick-list .dropdown-item { display: flex; align-items: center; }
 /* Buttons over the map's corner. They sit on its tiles, which are light in

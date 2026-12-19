@@ -3881,9 +3881,17 @@
             "description": "What Pushover plays, empty for your usual one.",
             "type": "string"
           },
+          "steady_anyway_seconds": {
+            "description": "For steady_only: an aircraft this many seconds away or less counts while still turning. 0 is never.",
+            "type": "integer"
+          },
           "steady_only": {
             "description": "Whether an aircraft that is turning has to straighten toward the zone, or be coming however the turn ends, before it counts.",
             "type": "boolean"
+          },
+          "steady_turn_seconds": {
+            "description": "For steady_only: how many more seconds the turn might go on.",
+            "type": "integer"
           },
           "switch_at": {
             "description": "When it next switches itself off, or on when it is off. Null for never.",
@@ -3979,7 +3987,9 @@
           "sensitivity",
           "shape",
           "sound",
+          "steady_anyway_seconds",
           "steady_only",
+          "steady_turn_seconds",
           "switch_at",
           "switch_minutes",
           "time_zone",
@@ -23838,10 +23848,28 @@
                       "null"
                     ]
                   },
+                  "steady_anyway_seconds": {
+                    "description": "For steady_only: count an aircraft that is still turning once it looks to be this many seconds away or less. 0, which a new one that leaves it out gets, is never; left out of a change, it stays as it was.",
+                    "maximum": 300,
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
                   "steady_only": {
                     "description": "Wait for an aircraft that is turning to straighten toward the zone, unless it is so close that it passes however the turn ends. true when a new one leaves it out; left out of a change, it stays as it was.",
                     "type": [
                       "boolean",
+                      "null"
+                    ]
+                  },
+                  "steady_turn_seconds": {
+                    "description": "For steady_only: it has to pass whether its turn ends now or goes on for up to this many seconds. Lower alerts earlier and is wrong more often. 90 when a new one leaves it out; left out of a change, it stays as it was.",
+                    "maximum": 180,
+                    "minimum": 5,
+                    "type": [
+                      "integer",
                       "null"
                     ]
                   },
@@ -24283,7 +24311,7 @@
     },
     "/api/zones/{zone_id}": {
       "post": {
-        "description": "Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only, pushover, urgency, sound, alert_when and device_id stay as they were.",
+        "description": "Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only and the two numbers that go with it, pushover, urgency, sound, alert_when and device_id stay as they were.",
         "operationId": "post_api_zones_zone_id",
         "parameters": [
           {
@@ -24474,10 +24502,28 @@
                       "null"
                     ]
                   },
+                  "steady_anyway_seconds": {
+                    "description": "For steady_only: count an aircraft that is still turning once it looks to be this many seconds away or less. 0, which a new one that leaves it out gets, is never; left out of a change, it stays as it was.",
+                    "maximum": 300,
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
                   "steady_only": {
                     "description": "Wait for an aircraft that is turning to straighten toward the zone, unless it is so close that it passes however the turn ends. true when a new one leaves it out; left out of a change, it stays as it was.",
                     "type": [
                       "boolean",
+                      "null"
+                    ]
+                  },
+                  "steady_turn_seconds": {
+                    "description": "For steady_only: it has to pass whether its turn ends now or goes on for up to this many seconds. Lower alerts earlier and is wrong more often. 90 when a new one leaves it out; left out of a change, it stays as it was.",
+                    "maximum": 180,
+                    "minimum": 5,
+                    "type": [
+                      "integer",
                       "null"
                     ]
                   },

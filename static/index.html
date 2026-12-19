@@ -1019,6 +1019,28 @@
                           </div>
                           <div id="zone-steady-help" class="form-text" data-i18n="zones.steady_help"></div>
                         </div>
+                        <div data-zone-steady hidden>
+                          <label for="zone-steady-turn-seconds" class="form-label" data-i18n="zones.steady_turn_label"></label>
+                          <div class="d-flex align-items-center gap-3">
+                            <input id="zone-steady-turn" class="form-range" type="range" min="5" max="180" step="5" data-i18n-attr="aria-label:zones.steady_turn_label" aria-describedby="zone-steady-turn-help" />
+                            <div class="input-group zone-number">
+                              <input id="zone-steady-turn-seconds" class="form-control" type="number" min="5" max="180" step="1" required inputmode="numeric" aria-describedby="zone-steady-turn-help" />
+                              <span class="input-group-text" data-i18n="zones.unit_seconds"></span>
+                            </div>
+                          </div>
+                          <div id="zone-steady-turn-help" class="form-text" data-i18n="zones.steady_turn_help"></div>
+                        </div>
+                        <div data-zone-steady hidden>
+                          <label for="zone-steady-anyway-seconds" class="form-label" data-i18n="zones.steady_anyway_label"></label>
+                          <div class="d-flex align-items-center gap-3">
+                            <input id="zone-steady-anyway" class="form-range" type="range" min="0" max="300" step="5" data-i18n-attr="aria-label:zones.steady_anyway_label" aria-describedby="zone-steady-anyway-help" />
+                            <div class="input-group zone-number">
+                              <input id="zone-steady-anyway-seconds" class="form-control" type="number" min="0" max="300" step="1" required inputmode="numeric" aria-describedby="zone-steady-anyway-help" />
+                              <span class="input-group-text" data-i18n="zones.unit_seconds"></span>
+                            </div>
+                          </div>
+                          <div id="zone-steady-anyway-help" class="form-text" data-i18n="zones.steady_anyway_help"></div>
+                        </div>
                       </div>
                     </fieldset>
                     <div class="zone-buttons d-flex flex-wrap gap-2">

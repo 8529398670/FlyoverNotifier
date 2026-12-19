@@ -60,6 +60,9 @@ const Zones = {
     // on the first is more aircraft, which is a lower level.
     this.pair( "zone-heard" , "zone-heard-db" , ( value ) => 110 - value );
     this.pair( "zone-lead" , "zone-lead-minutes" , ( value ) => value );
+    this.pair( "zone-steady-turn" , "zone-steady-turn-seconds" , ( value ) => value );
+    this.pair( "zone-steady-anyway" , "zone-steady-anyway-seconds" , ( value ) => value );
+    Dom.get( "zone-steady" ).addEventListener( "change" , () => this.paintForm() );
     // What changes where the zone hears is kept in view on the map.
     [ "where" , "hearing" , "limits" ].forEach( ( name ) => document.querySelector( '[data-zone-group="' + name + '"]' ).addEventListener( "input" , () => { FlyoverMap.keepHeard = true; } ) );
     AlertTimes.init();
@@ -279,7 +282,7 @@ const Zones = {
   // What the API takes, from a row or a draft.
   settingsOf( zone ) {
     const settings = {};
-    [ "name" , "shape" , "radius_m" , "mode" , "heard_above_db" , "lead_minutes" , "max_altitude_ft" , "elevation_ft" , "steady_only" ,
+    [ "name" , "shape" , "radius_m" , "mode" , "heard_above_db" , "lead_minutes" , "max_altitude_ft" , "elevation_ft" , "steady_only" , "steady_turn_seconds" , "steady_anyway_seconds" ,
       "quiet_from" , "quiet_to" , "time_zone" , "enabled" , "push" , "pushover" , "ipb" , "urgency" , "sound" ,
       "alert_when" , "windows" , "watch_minutes" ].forEach( ( field ) => { settings[ field ] = zone[ field ]; } );
     if ( zone.shape === "circle" ) settings.center = zone.center;
@@ -352,7 +355,7 @@ const Zones = {
     return {
       id: "" , name: "" , shape: "circle",
       center: null , radius_m: Units.farToMeters( Units.metric ? 1 : 0.5 ) , points: [],
-      mode: "hearing" , heard_above_db: 48 , lead_minutes: 3 , max_altitude_ft: 0 , elevation_ft: 0 , steady_only: true,
+      mode: "hearing" , heard_above_db: 48 , lead_minutes: 3 , max_altitude_ft: 0 , elevation_ft: 0 , steady_only: true , steady_turn_seconds: 90 , steady_anyway_seconds: 0,
       quiet_from: "" , quiet_to: "" , time_zone: "" , enabled: true , ...Ways.defaults(),
       alert_when: "any" , windows: [] , watch_minutes: 60 , watch_until: null,
     };
@@ -435,6 +438,7 @@ const Zones = {
     Dom.text( Dom.get( "zone-elevation-label" ) , I18n.get( "zones.elevation_label" ).replace( "{unit}" , Units.near() ) );
     Dom.get( "zone-elevation" ).value = Units.round( Units.feetToNear( draft.elevation_ft ) , 0 );
     Dom.get( "zone-steady" ).checked = draft.steady_only;
+    [ "turn" , "anyway" ].forEach( ( name ) => [ "" , "-seconds" ].forEach( ( end ) => { Dom.get( "zone-steady-" + name + end ).value = draft[ "steady_" + name + "_seconds" ]; } ) );
     Dom.get( "zone-quiet" ).checked = draft.quiet_from !== "";
     Dom.get( "zone-quiet-from" ).value = draft.quiet_from || "22:00";
     Dom.get( "zone-quiet-to" ).value = draft.quiet_to || "07:00";
@@ -705,6 +709,7 @@ const Zones = {
     // The slider runs the other way from the level.
     Dom.get( "zone-heard" ).setAttribute( "aria-valuetext" , I18n.get( "zones.value_db" ).replace( "{count}" , String( db ) ) );
     Dom.show( Dom.get( "zone-quiet-times" ) , Dom.get( "zone-quiet" ).checked );
+    Dom.all( "[data-zone-steady]" ).forEach( ( field ) => Dom.show( field , Dom.get( "zone-steady" ).checked ) );
     ZoneBar.paintValues();
   },
 
@@ -866,6 +871,16 @@ const Zones = {
     } catch ( error ) { /* typed by hand instead */ }
   },
 
+  // The two numbers for turning aircraft. Switched off they are hidden and not
+  // checked, so what is wrong with one leaves it as it was.
+  readSteady() {
+    const kept = ( name ) => {
+      const box = Dom.get( "zone-steady-" + name + "-seconds" );
+      return box.checkValidity() ? Number( box.value ) : this.draft[ "steady_" + name + "_seconds" ];
+    };
+    return { steady_turn_seconds: kept( "turn" ) , steady_anyway_seconds: kept( "anyway" ) };
+  },
+
   // What the controls say, apart from where the zone is.
   read() {
     const quiet = Dom.get( "zone-quiet" ).checked;
@@ -879,6 +894,7 @@ const Zones = {
       max_altitude_ft: Units.nearToFeet( Number( Dom.get( "zone-ceiling" ).value ) ),
       elevation_ft: Units.nearToFeet( Number( Dom.get( "zone-elevation" ).value ) ),
       steady_only: Dom.get( "zone-steady" ).checked,
+      ...this.readSteady(),
       ...Ways.read(),
       quiet_from: quiet ? Dom.get( "zone-quiet-from" ).value : "",
       quiet_to: quiet ? Dom.get( "zone-quiet-to" ).value : "",

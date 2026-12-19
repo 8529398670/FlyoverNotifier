@@ -78,7 +78,7 @@ func TestATurnHasToEndTowardTheZone( t *testing.T ) {
 	now := time.Now()
 	loose := Wanted{ Shape: NewCircle( home , 1000 ) , Overhead: true , Lead: 3 * time.Minute }
 	steady := loose
-	steady.Steady = true
+	steady.Steady , steady.TurnsFor = true , 90 * time.Second
 	for _ , each := range []struct {
 		name       string
 		bearing    float64
@@ -102,10 +102,36 @@ func TestATurnHasToEndTowardTheZone( t *testing.T ) {
 	}
 }
 
+// The two numbers that go with waiting for a turn to end.
+func TestHowLongATurnIsWaitedOut( t *testing.T ) {
+	now := time.Now()
+	// Pointing at the zone from 5 km: it passes if the turn ends within a few
+	// seconds, and not if it goes on.
+	aircraft := flying( now , 270 , 5000 , 90 )
+	aircraft.TurnDps = 0.4
+	wanted := Wanted{ Shape: NewCircle( home , 1000 ) , Overhead: true , Lead: 3 * time.Minute , Steady: true }
+	loose := wanted
+	loose.Steady = false
+	pass , found := Predict( aircraft , loose , now )
+	if found == false { t.Fatal( "not coming at all" ) }
+	wanted.TurnsFor = 5 * time.Second
+	if _ , found = Predict( aircraft , wanted , now ); found == false { t.Fatal( "a short turn still passes" ) }
+
+	// Turning toward it from far out: only the turn going on leads there.
+	aircraft = flying( now , 252.3 , 12593 , 0 )
+	aircraft.TurnDps = 1.5
+	if pass , found = Predict( aircraft , loose , now ); found == false { t.Fatal( "not coming at all" ) }
+	wanted.TurnsFor = 90 * time.Second
+	wanted.AnywayWithin = pass.StartsIn - step
+	if _ , found = Predict( aircraft , wanted , now ); found { t.Fatal( "too far off to count anyway" ) }
+	wanted.AnywayWithin = pass.StartsIn
+	if _ , found = Predict( aircraft , wanted , now ); found == false { t.Fatal( "close enough to count anyway" ) }
+}
+
 // A zone from before there was a choice waits for turns to end.
 func TestZonesWaitForTurnsUnlessToldNotTo( t *testing.T ) {
 	zone := &models.Zone{ ZoneSettings: models.ZoneSettings{ Shape: models.ShapeCircle , Center: home , RadiusM: 1000 } }
-	if wanted , _ := WantedFor( zone , Spot{} , false ); wanted.Steady == false { t.Fatal( "not by default" ) }
+	if wanted , _ := WantedFor( zone , Spot{} , false ); wanted.Steady == false || wanted.TurnsFor != 90 * time.Second || wanted.AnywayWithin != 0 { t.Fatal( "not by default" ) }
 	zone.Turning = true
 	if wanted , _ := WantedFor( zone , Spot{} , false ); wanted.Steady { t.Fatal( "switched off" ) }
 }

@@ -154,6 +154,8 @@ func WantedFor( zone *models.Zone , spot Spot , has_spot bool ) ( wanted Wanted 
 		MaxAltitudeFt: zone.MaxAltitudeFt,
 		Lead:          zone.Lead(),
 		Steady:        zone.SteadyOnly(),
+		TurnsFor:      time.Duration( zone.SteadyTurnOr() ) * time.Second,
+		AnywayWithin:  time.Duration( zone.SteadyAnywaySeconds ) * time.Second,
 	}
 	switch zone.Shape {
 	case models.ShapePolygon:

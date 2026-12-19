@@ -73,6 +73,12 @@ type ZoneSettings struct {
 	// expected to straighten. Off, as it is for a zone from before there was a
 	// choice, it has to be coming however the turn ends: see SteadyOnly.
 	Turning bool `json:"turning,omitempty"`
+	// SteadyTurnSeconds is how long a turn might still go on, for SteadyOnly.
+	// 0 is from before it could be chosen: see SteadyTurnOr.
+	SteadyTurnSeconds int `json:"steady_turn_seconds,omitempty"`
+	// SteadyAnywaySeconds is how soon a pass has to start for an aircraft to
+	// count while it is still turning. 0 is never.
+	SteadyAnywaySeconds int `json:"steady_anyway_seconds,omitempty"`
 	// QuietFrom and QuietTo are HH:MM in TimeZone, both empty for none. An
 	// alert in between is kept in the history and not sent.
 	QuietFrom string `json:"quiet_from"`
@@ -163,6 +169,16 @@ func ( settings *ZoneSettings ) Check() ( err error ) {
 // coming however its turn ends.
 func ( settings *ZoneSettings ) SteadyOnly() ( result bool ) {
 	result = settings.Turning == false
+	return
+}
+
+// steadyTurnUsual is how long a turn might go on unless the zone says.
+const steadyTurnUsual = 90
+
+// SteadyTurnOr is SteadyTurnSeconds, for a zone from before there was one too.
+func ( settings *ZoneSettings ) SteadyTurnOr() ( seconds int ) {
+	seconds = settings.SteadyTurnSeconds
+	if seconds == 0 { seconds = steadyTurnUsual }
 	return
 }
 
@@ -342,6 +358,8 @@ func UpdateZone( store *db.Store , user_id uint64 , zone_id string , settings Zo
 		if keep.Sound { settings.Sound = found.Sound }
 		if keep.Heard { settings.Sensitivity , settings.HeardAboveDb = found.Sensitivity , found.HeardAboveDb }
 		if keep.Steady { settings.Turning = found.Turning }
+		if keep.SteadyTurn { settings.SteadyTurnSeconds = found.SteadyTurnSeconds }
+		if keep.SteadyAnyway { settings.SteadyAnywaySeconds = found.SteadyAnywaySeconds }
 		if keep.When {
 			settings.AlertWhen , settings.Windows , settings.WatchMinutes = found.AlertWhen , found.Windows , found.WatchMinutes
 			// The windows are in this time zone.
