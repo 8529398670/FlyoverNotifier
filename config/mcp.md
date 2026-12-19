@@ -124,6 +124,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`zones_create`](#zones_create) | [`POST /api/zones`](api.md#post-apizones) | any key | Create a zone |
 | [`zones_delete`](#zones_delete) | [`POST /api/zones/{zone_id}/delete`](api.md#post-apizoneszone_iddelete) | any key | Delete a zone |
 | [`zones_hearable`](#zones_hearable) | [`GET /api/zones/hearable`](api.md#get-apizoneshearable) | any key | Where an aircraft counts as hearable from your zones |
+| [`zones_hearable_preview`](#zones_hearable_preview) | [`POST /api/zones/hearable/preview`](api.md#post-apizoneshearablepreview) | any key | Where an aircraft would count as hearable from a zone that is not saved |
 | [`zones_list`](#zones_list) | [`GET /api/zones`](api.md#get-apizones) | any key | List your zones |
 | [`zones_restore`](#zones_restore) | [`POST /api/zones/{zone_id}/restore`](api.md#post-apizoneszone_idrestore) | any key | Put a deleted zone back |
 | [`zones_switch`](#zones_switch) | [`POST /api/zones/{zone_id}/switch`](api.md#post-apizoneszone_idswitch) | any key | Turn a zone on or off for a while |
@@ -2197,6 +2198,39 @@ The outline around each of your zones inside which that kind of aircraft, at tha
 | `altitude_ft` | number | no | -1500 to 100000 | Its height above sea level. |
 | `civilian` | boolean | no |  | True for an aircraft that is not military: zones that only count military ones are then left out. |
 | `kind` | string | no | one of `fighter`, `military_heavy`, `heavy`, `airliner`, `regional`, `business_jet`, `turboprop`, `helicopter`, `piston`, `quiet` | What the aircraft sounds like: kind in GET /api/aircraft (aircraft_list over MCP). |
+| `typical` | boolean | no |  | True for an example and not a real aircraft: a zone with a lower height limit is then measured at that limit, not left out. |
+
+## zones_hearable_preview
+
+Like GET /api/zones/hearable, for settings that are still being chosen. Nothing is saved.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/zones/hearable/preview`](api.md#post-apizoneshearablepreview) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `altitude_ft` | number | no | -1500 to 100000 | Its height above sea level. |
+| `center` | object | no |  | The middle of a circle. |
+| `center.lat` | number | yes |  |  |
+| `center.lon` | number | yes |  |  |
+| `civilian` | boolean | no |  | True for an aircraft that is not military: zones that only count military ones are then left out. |
+| `device_id` | string | no | at most 64 characters | For follow: the device it goes around, empty for whichever said last where it is. |
+| `elevation_ft` | number | no | -1500 to 30000 |  |
+| `kind` | string | no | one of `fighter`, `military_heavy`, `heavy`, `airliner`, `regional`, `business_jet`, `turboprop`, `helicopter`, `piston`, `quiet` | What the aircraft sounds like: kind in GET /api/aircraft (aircraft_list over MCP). |
+| `max_altitude_ft` | number | no | 0 to 100000 | Above sea level. 0 is no limit. |
+| `mode` | string | yes | one of `hearing`, `overhead`, `military` |  |
+| `points` | array of object | no |  |  |
+| `points[].lat` | number | yes |  |  |
+| `points[].lon` | number | yes |  |  |
+| `radius_m` | number | no | 0 to 80000 |  |
+| `sensitivity` | integer | yes | 1 to 5 |  |
+| `shape` | string | yes | one of `circle`, `polygon`, `follow` | As for POST /api/zones. |
+| `typical` | boolean | no |  | True for an example and not a real aircraft: a zone with a lower height limit is then measured at that limit, not left out. |
 
 ## zones_list
 

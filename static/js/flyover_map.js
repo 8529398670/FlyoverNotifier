@@ -31,10 +31,12 @@ const FlyoverMap = {
   hearLayer: null,
   hearable: true,
   hearableKey: "map-hearable",
-  usual: { kind: "airliner" , altitude_ft: 5000 , civilian: true },
+  usual: { kind: "airliner" , altitude_ft: 5000 , typical: true },
   // What the areas on the map are for, and the zones they are around.
   heard: "",
   hearing: 0,
+  // Bring the area of the zone in the form into view once it is drawn.
+  fitHeard: false,
   zones: [],
   pathLayer: null,
   // Where the opened aircraft has been, under the paths.
@@ -252,10 +254,13 @@ const FlyoverMap = {
   },
 
   // Asks again only when the aircraft, its height or the zones have changed.
+  // The zone in the form is not among the zones, and is asked about as the
+  // form has it.
   async drawHearable( again ) {
     const note = Dom.get( "map-hearable-note" );
     const zones = this.zones.filter( ( zone ) => zone.enabled && zone.mode !== "overhead" );
-    if ( !this.hearable || zones.length === 0 ) {
+    const draft = Zones.hearingDraft();
+    if ( !this.hearable || ( zones.length === 0 && !draft ) ) {
       this.hearing += 1;
       this.heard = "";
       this.hearLayer.clearLayers();
@@ -265,13 +270,17 @@ const FlyoverMap = {
     const open = this.openAircraft();
     const known = open && !open.on_ground && open.altitude_ft !== null;
     const question = known ? { kind: open.kind , altitude_ft: Math.round( open.altitude_ft / 100 ) * 100 , civilian: !open.military } : this.usual;
-    const key = JSON.stringify( [ question , known ? open.hex : "" ] );
+    const key = JSON.stringify( [ question , known ? open.hex : "" , draft ] );
     if ( !again && key === this.heard ) return;
     this.heard = key;
     const turn = this.hearing += 1;
     let reply;
+    let drafted;
     try {
-      reply = await Api.request( "/api/zones/hearable" + Api.query( question ) );
+      [ reply , drafted ] = await Promise.all( [
+        zones.length > 0 ? Api.request( "/api/zones/hearable" + Api.query( question ) ) : { areas: [] },
+        draft ? Api.post( "/api/zones/hearable/preview" , Object.assign( {} , question , draft ) ) : { area: null },
+      ] );
     } catch ( error ) {
       // The next answer about the aircraft asks again.
       if ( turn === this.hearing ) this.heard = "";
@@ -279,11 +288,13 @@ const FlyoverMap = {
     }
     if ( turn !== this.hearing ) return;
     this.hearLayer.clearLayers();
-    // One being changed is drawn by its form, without this.
     const areas = reply.areas.filter( ( area ) => zones.some( ( zone ) => zone.id === area.zone_id ) );
+    if ( drafted.area ) areas.push( drafted.area );
     areas.forEach( ( area ) => {
-      L.polygon( area.outline.map( ( point ) => [ point.lat , point.lon ] ) , { interactive: false , color: "#b26a00" , weight: 2 , dashArray: "3 5" , fillOpacity: 0.12 } ).addTo( this.hearLayer );
+      const shape = L.polygon( area.outline.map( ( point ) => [ point.lat , point.lon ] ) , { interactive: false , color: "#b26a00" , weight: 2 , dashArray: "3 5" , fillOpacity: 0.12 } ).addTo( this.hearLayer );
+      if ( area === drafted.area && this.fitHeard ) this.map.fitBounds( shape.getBounds().pad( 0.1 ) );
     } );
+    if ( draft ) this.fitHeard = false;
     const text = !known ? "map.hearable_usual" : areas.length > 0 ? "map.hearable_open" : "map.hearable_none";
     Dom.text( note , I18n.get( text ).replace( "{aircraft}" , () => ( known ? open.name : "" ) ).replace( "{altitude}" , Units.height( question.altitude_ft ) ) );
     Dom.show( note , true );

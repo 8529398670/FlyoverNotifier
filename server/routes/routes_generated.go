@@ -1671,6 +1671,12 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 },
 	} , handlers.zonesHearable , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/zones/hearable/preview" , apidoc.Op{
+		Summary: "Where an aircraft would count as hearable from a zone that is not saved",
+		Description: "Like GET /api/zones/hearable, for settings that are still being chosen. Nothing is saved.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 403 },
+	} , handlers.zonesHearablePreview , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/zones/{zone_id}" , apidoc.Op{
 		Summary: "Change a zone",
 		Description: "Replaces every setting of the zone, so send them all. Left out, steady_only, pushover, urgency, sound, alert_when and device_id stay as they were.",
@@ -2440,6 +2446,12 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Name: "zones_hearable",
 		Title: "Where an aircraft counts as hearable from your zones",
 		Description: "The outline around each of your zones inside which that kind of aircraft, at that height, is estimated to be loud enough to count. The lower it flies, the wider it is.",
+		ReadOnly: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/zones/hearable/preview" , handlers.zonesHearablePreview , mcp.Tool{
+		Name: "zones_hearable_preview",
+		Title: "Where an aircraft would count as hearable from a zone that is not saved",
+		Description: "Like GET /api/zones/hearable, for settings that are still being chosen. Nothing is saved.",
 		ReadOnly: true,
 	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/zones" , handlers.listZones , mcp.Tool{

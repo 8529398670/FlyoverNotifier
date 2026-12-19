@@ -4978,6 +4978,10 @@
               "quiet"
             ],
             "type": "string"
+          },
+          "typical": {
+            "description": "True for an example and not a real aircraft: a zone with a lower height limit is then measured at that limit, not left out.",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -4985,6 +4989,138 @@
       "name": "zones_hearable",
       "route": "GET /api/zones/hearable",
       "title": "Where an aircraft counts as hearable from your zones"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Where an aircraft would count as hearable from a zone that is not saved"
+      },
+      "description": "Like GET /api/zones/hearable, for settings that are still being chosen. Nothing is saved.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "altitude_ft": {
+            "description": "Its height above sea level.",
+            "maximum": 100000,
+            "minimum": -1500,
+            "type": "number"
+          },
+          "center": {
+            "description": "The middle of a circle.",
+            "properties": {
+              "lat": {
+                "type": "number"
+              },
+              "lon": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "type": "object"
+          },
+          "civilian": {
+            "description": "True for an aircraft that is not military: zones that only count military ones are then left out.",
+            "type": "boolean"
+          },
+          "device_id": {
+            "description": "For follow: the device it goes around, empty for whichever said last where it is.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "elevation_ft": {
+            "maximum": 30000,
+            "minimum": -1500,
+            "type": "number"
+          },
+          "kind": {
+            "description": "What the aircraft sounds like: kind in GET /api/aircraft (aircraft_list over MCP).",
+            "enum": [
+              "fighter",
+              "military_heavy",
+              "heavy",
+              "airliner",
+              "regional",
+              "business_jet",
+              "turboprop",
+              "helicopter",
+              "piston",
+              "quiet"
+            ],
+            "type": "string"
+          },
+          "max_altitude_ft": {
+            "description": "Above sea level. 0 is no limit.",
+            "maximum": 100000,
+            "minimum": 0,
+            "type": "number"
+          },
+          "mode": {
+            "enum": [
+              "hearing",
+              "overhead",
+              "military"
+            ],
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "properties": {
+                "lat": {
+                  "type": "number"
+                },
+                "lon": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "lat",
+                "lon"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "radius_m": {
+            "maximum": 80000,
+            "minimum": 0,
+            "type": "number"
+          },
+          "sensitivity": {
+            "maximum": 5,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "shape": {
+            "description": "As for POST /api/zones.",
+            "enum": [
+              "circle",
+              "polygon",
+              "follow"
+            ],
+            "type": "string"
+          },
+          "typical": {
+            "description": "True for an example and not a real aircraft: a zone with a lower height limit is then measured at that limit, not left out.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode",
+          "sensitivity",
+          "shape"
+        ],
+        "type": "object"
+      },
+      "name": "zones_hearable_preview",
+      "route": "POST /api/zones/hearable/preview",
+      "title": "Where an aircraft would count as hearable from a zone that is not saved"
     },
     {
       "adminOnly": false,

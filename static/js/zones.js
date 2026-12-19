@@ -59,7 +59,11 @@ const Zones = {
     [ "zone-when" , "zone-watch-unit" ].forEach( ( id ) => Dom.get( id ).addEventListener( "change" , () => this.paintForm() ) );
     Dom.get( "zone-watch-length" ).addEventListener( "input" , () => this.paintForm() );
     Dom.get( "zone-quiet" ).addEventListener( "change" , () => this.paintForm() );
-    Dom.get( "zone-elevation" ).addEventListener( "input" , () => { this.elevationTyped = true; } );
+    Dom.get( "zone-elevation" ).addEventListener( "input" , () => {
+      this.elevationTyped = true;
+      this.hearLater();
+    } );
+    Dom.get( "zone-ceiling" ).addEventListener( "input" , () => this.hearLater() );
     // Back from setting up a way to notify: to the step that was left open.
     window.addEventListener( "nav" , ( event ) => {
       if ( event.detail.screen === "map" && this.draft && !this.inList ) this.showStep( this.step );
@@ -351,8 +355,10 @@ const Zones = {
     if ( shape ) {
       // A circle has no bounds until it is on a map.
       shape.addTo( FlyoverMap.map );
-      FlyoverMap.map.fitBounds( shape.getBounds().pad( 0.5 ) , { maxZoom: 16 } );
+      // Not animated: Leaflet ignores the fit to where it hears during that.
+      FlyoverMap.map.fitBounds( shape.getBounds().pad( 0.5 ) , { maxZoom: 16 , animate: false } );
       shape.remove();
+      FlyoverMap.fitHeard = true;
     }
   },
 
@@ -408,6 +414,7 @@ const Zones = {
     }
     this.draft = null;
     this.inList = false;
+    FlyoverMap.fitHeard = false;
     this.cardHome();
     this.layer.clearLayers();
     Dom.show( Dom.get( "zone-form-card" ) , false );
@@ -534,6 +541,7 @@ const Zones = {
       const point = this.point( L.latLng( fix.coords.latitude , fix.coords.longitude ) );
       this.placed( point , "" );
       this.showDraft();
+      FlyoverMap.fitHeard = true;
       Follow.list( false );
     } catch ( error ) {
       App.showError( I18n.get( error.code === 1 ? "map.follow_denied" : "zones.location_failed" ) );
@@ -579,6 +587,7 @@ const Zones = {
   },
 
   paintForm() {
+    this.hearLater();
     this.paintWhen();
     Dom.show( Dom.get( "zone-sensitivity-field" ) , this.mode() !== "overhead" );
     Dom.text( Dom.get( "zone-sensitivity-text" ) , I18n.get( "zones.sensitivity_" + Dom.get( "zone-sensitivity" ).value ) );
@@ -600,7 +609,10 @@ const Zones = {
     if ( this.draft.shape === "circle" ) this.draft.center = this.point( latlng );
     else if ( this.draft.points.length < 100 ) this.draft.points.push( this.point( latlng ) );
     this.drawDraft();
-    if ( first ) this.showDraft();
+    if ( first ) {
+      this.showDraft();
+      FlyoverMap.fitHeard = true;
+    }
     this.lookUpElevation();
   },
 
@@ -612,7 +624,7 @@ const Zones = {
     const map = FlyoverMap.map;
     const bounds = L.latLng( draft.center.lat , draft.center.lon ).toBounds( 2 * draft.radius_m );
     const wide = map.latLngToContainerPoint( bounds.getNorthEast() ).x - map.latLngToContainerPoint( bounds.getSouthWest() ).x;
-    if ( wide < 60 || !map.getBounds().contains( bounds ) ) map.fitBounds( bounds.pad( 0.5 ) , { maxZoom: 16 } );
+    if ( wide < 60 || !map.getBounds().contains( bounds ) ) map.fitBounds( bounds.pad( 0.5 ) , { maxZoom: 16 , animate: false } );
   },
 
   handle( point , onMove , onTap ) {
@@ -630,9 +642,39 @@ const Zones = {
     marker.addTo( this.layer );
   },
 
+  // ---- where it hears
+
+  hearTimer: 0,
+
+  // The map draws where the zone in the form hears. Once a change has settled:
+  // a slider and a dragged corner change all the time.
+  hearLater() {
+    window.clearTimeout( this.hearTimer );
+    this.hearTimer = window.setTimeout( () => FlyoverMap.drawHearable() , 150 );
+  },
+
+  // What POST /api/zones/hearable/preview takes about the zone beside the map,
+  // as the form has it now. null when it has no place yet, or hears nothing.
+  hearingDraft() {
+    const draft = this.draft;
+    if ( !draft || this.inList || this.mode() === "overhead" ) return null;
+    if ( draft.shape === "circle" ? !draft.center : draft.shape === "polygon" && draft.points.length < 3 ) return null;
+    const within = ( value , least , most ) => Math.min( most , Math.max( least , value ) );
+    const asked = {
+      shape: draft.shape , radius_m: within( draft.radius_m , 50 , 80000 ) , mode: this.mode() , sensitivity: Number( Dom.get( "zone-sensitivity" ).value ),
+      max_altitude_ft: within( Units.nearToFeet( Number( Dom.get( "zone-ceiling" ).value ) ) , 0 , 100000 ),
+      elevation_ft: within( Units.nearToFeet( Number( Dom.get( "zone-elevation" ).value ) ) , -1500 , 30000 ),
+    };
+    if ( draft.shape === "circle" ) asked.center = draft.center;
+    if ( draft.shape === "polygon" ) asked.points = draft.points;
+    if ( draft.shape === "follow" && draft.device_id ) asked.device_id = draft.device_id;
+    return asked;
+  },
+
   drawDraft() {
     this.layer.clearLayers();
     if ( this.inList ) return;
+    this.hearLater();
     const draft = this.draft;
     const style = { color: "#1f5fd6" , weight: 3 , fillOpacity: 0.2 , interactive: false };
     if ( draft.shape === "circle" && draft.center ) {
@@ -640,6 +682,7 @@ const Zones = {
       this.handle( draft.center , ( point ) => {
         draft.center = point;
         circle.setLatLng( [ point.lat , point.lon ] );
+        this.hearLater();
       } );
     }
     const around = draft.device_id ? draft.position : this.position;
@@ -652,6 +695,7 @@ const Zones = {
     draft.points.forEach( ( point , index ) => this.handle( point , ( moved ) => {
       draft.points[ index ] = moved;
       outline.setLatLngs( corners() );
+      this.hearLater();
     } , () => {
       draft.points.splice( index , 1 );
       this.drawDraft();
@@ -674,7 +718,10 @@ const Zones = {
     if ( !this.elevationLookup || this.elevationTyped || !point ) return;
     try {
       const answer = await Api.post( "/api/elevation" , point );
-      if ( this.draft === draft && !this.elevationTyped ) Dom.get( "zone-elevation" ).value = Units.round( Units.feetToNear( answer.elevation_ft ) , 0 );
+      if ( this.draft === draft && !this.elevationTyped ) {
+        Dom.get( "zone-elevation" ).value = Units.round( Units.feetToNear( answer.elevation_ft ) , 0 );
+        this.hearLater();
+      }
     } catch ( error ) { /* typed by hand instead */ }
   },
 

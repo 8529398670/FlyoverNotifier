@@ -200,6 +200,7 @@ type hearableRequest struct {
 	Kind       string  `json:"kind" query:"kind" jsonschema:"enum=fighter,enum=military_heavy,enum=heavy,enum=airliner,enum=regional,enum=business_jet,enum=turboprop,enum=helicopter,enum=piston,enum=quiet" jsonschema_description:"What the aircraft sounds like: kind in GET /api/aircraft (aircraft_list over MCP)."`
 	AltitudeFt float64 `json:"altitude_ft" query:"altitude_ft" jsonschema:"minimum=-1500,maximum=100000" jsonschema_description:"Its height above sea level." error:"the altitude must be -1500 to 100000 feet"`
 	Civilian   bool    `json:"civilian,omitempty" query:"civilian" jsonschema_description:"True for an aircraft that is not military: zones that only count military ones are then left out."`
+	Typical    bool    `json:"typical,omitempty" query:"typical" jsonschema_description:"True for an example and not a real aircraft: a zone with a lower height limit is then measured at that limit, not left out."`
 }
 
 type zoneHearableRow struct {
@@ -227,12 +228,64 @@ func ( handlers *Handlers ) zonesHearable( c fiber.Ctx , in *hearableRequest ) (
 		spot , known := handlers.Live.For( security.ScopeFrom( c ) , zone )
 		wanted , ok := flyover.WantedFor( zone , spot , known )
 		if ok == false { continue }
-		reach_m , heard := wanted.Hearable( in.Kind , in.AltitudeFt )
+		area , heard := hearableFrom( &wanted , in.Kind , in.AltitudeFt , in.Typical )
 		if heard == false { continue }
-		row := zoneHearableRow{ ZoneID: zone.ID , hearableRow: hearableRow{ ReachM: math.Round( reach_m ) } }
-		for _ , point := range wanted.Shape.Grown( reach_m ) { row.Outline = append( row.Outline , rounded( point ) ) }
-		reply.Areas = append( reply.Areas , row )
+		reply.Areas = append( reply.Areas , zoneHearableRow{ ZoneID: zone.ID , hearableRow: area } )
 	}
+	return
+}
+
+// hearableFrom is where a kind of aircraft at a height counts as heard from a
+// place. typical lowers the height to the place's own limit.
+func hearableFrom( wanted *flyover.Wanted , kind string , altitude_ft float64 , typical bool ) ( area hearableRow , ok bool ) {
+	if typical && wanted.MaxAltitudeFt > 0 { altitude_ft = min( altitude_ft , wanted.MaxAltitudeFt ) }
+	reach_m , ok := wanted.Hearable( kind , altitude_ft )
+	if ok == false { return }
+	area.ReachM = math.Round( reach_m )
+	for _ , point := range wanted.Shape.Grown( reach_m ) { area.Outline = append( area.Outline , rounded( point ) ) }
+	return
+}
+
+// hearablePreviewRequest is the part of a zone's settings that decides where
+// it hears, and the aircraft.
+type hearablePreviewRequest struct {
+	hearableRequest
+	Shape         string      `json:"shape" jsonschema:"enum=circle,enum=polygon,enum=follow" jsonschema_description:"As for POST /api/zones."`
+	Center        geo.Point   `json:"center,omitzero" jsonschema_description:"The middle of a circle."`
+	RadiusM       float64     `json:"radius_m,omitempty" jsonschema:"minimum=0,maximum=80000" error:"the radius must be at most 80 km"`
+	Points        []geo.Point `json:"points,omitempty" jsonschema:"maxItems=100" error:"a polygon needs 3-100 corners, no more than 120 km from its middle"`
+	DeviceID      string      `json:"device_id,omitempty" jsonschema:"maxLength=64" jsonschema_description:"For follow: the device it goes around, empty for whichever said last where it is."`
+	Mode          string      `json:"mode" jsonschema:"enum=hearing,enum=overhead,enum=military"`
+	Sensitivity   int         `json:"sensitivity" jsonschema:"minimum=1,maximum=5" error:"sensitivity must be 1-5"`
+	MaxAltitudeFt float64     `json:"max_altitude_ft,omitempty" jsonschema:"minimum=0,maximum=100000" jsonschema_description:"Above sea level. 0 is no limit." error:"the highest altitude must be 0 to 100000 feet"`
+	ElevationFt   float64     `json:"elevation_ft,omitempty" jsonschema:"minimum=-1500,maximum=30000" error:"the ground height must be -1500 to 30000 feet"`
+}
+
+type hearablePreviewReply struct {
+	Area *hearableRow `json:"area" jsonschema_description:"Null when it does not count as hearable from there, or the place is not known."`
+}
+
+// @route("POST /api/zones/hearable/preview", summary="Where an aircraft would count as hearable from a zone that is not saved",
+//     tag="Flyovers",
+//     description="Like GET /api/zones/hearable, for settings that are still being chosen. Nothing is saved.",
+//     mcp="zones_hearable_preview", read_only=True,
+// )
+func ( handlers *Handlers ) zonesHearablePreview( c fiber.Ctx , in *hearablePreviewRequest ) ( reply *hearablePreviewReply , err error ) {
+	settings := models.ZoneSettings{
+		Name: "preview" , Shape: in.Shape , Center: in.Center , RadiusM: in.RadiusM , Points: in.Points,
+		Mode: in.Mode , Sensitivity: in.Sensitivity , LeadMinutes: 1 , MaxAltitudeFt: in.MaxAltitudeFt , ElevationFt: in.ElevationFt,
+	}
+	if check_err := settings.Check(); check_err != nil {
+		err = refuse( fiber.StatusBadRequest , check_err.Error() )
+		return
+	}
+	zone := &models.Zone{ UserID: security.UserFrom( c ).ID , ZoneSettings: settings , DeviceID: in.DeviceID }
+	reply = &hearablePreviewReply{}
+	if in.Civilian && zone.Mode == models.ModeMilitary { return }
+	spot , known := handlers.Live.For( security.ScopeFrom( c ) , zone )
+	wanted , ok := flyover.WantedFor( zone , spot , known )
+	if ok == false { return }
+	if area , heard := hearableFrom( &wanted , in.Kind , in.AltitudeFt , in.Typical ); heard { reply.Area = &area }
 	return
 }
 

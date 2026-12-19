@@ -135,6 +135,23 @@ func TestZonesSayWhereTheyHear( t *testing.T ) {
 	if len( low ) != 2 || low[ home ] <= high[ home ] || high[ home ] == 0 || low[ army ] == 0 { t.Fatalf( "%v %v" , low , high ) }
 	if civilian := ask( alice , "kind=airliner&altitude_ft=3000&civilian=true" ); len( civilian ) != 1 || civilian[ home ] == 0 { t.Fatalf( "%v" , civilian ) }
 	if above := ask( alice , "kind=piston&altitude_ft=35000" ); len( above ) != 0 { t.Fatalf( "%v" , above ) }
+	// A lower height limit leaves a real aircraft out, and brings an example down.
+	limited := make201( t , alice , "/api/zones" , zoneBody( "Low" , fiber.Map{ "max_altitude_ft": 2000 } ) )
+	if real := ask( alice , "kind=airliner&altitude_ft=5000" ); real[ limited ] != 0 { t.Fatalf( "%v" , real ) }
+	example := ask( alice , "kind=airliner&altitude_ft=5000&typical=true" )
+	if example[ limited ] <= example[ home ] { t.Fatalf( "%v" , example ) }
+	// One not saved yet hears as far as the same one saved.
+	preview := func( changes fiber.Map ) ( reply map[ string ]any ) {
+		body := zoneBody( "" , fiber.Map{ "kind": "airliner" , "altitude_ft": 5000 , "typical": true } )
+		for name , value := range changes { body[ name ] = value }
+		for _ , name := range []string{ "name" , "lead_minutes" , "enabled" , "push" , "ipb" } { delete( body , name ) }
+		status , reply := send( t , alice , "/api/zones/hearable/preview" , body )
+		if status != 200 { t.Fatalf( "%d %v" , status , reply ) }
+		return
+	}
+	if area := preview( fiber.Map{ "max_altitude_ft": 2000 } )[ "area" ].( map[ string ]any ); area[ "reach_m" ] != example[ limited ] { t.Fatalf( "%v" , area ) }
+	if area := preview( fiber.Map{ "mode": "overhead" } )[ "area" ]; area != nil { t.Fatalf( "%v" , area ) }
+	if area := preview( fiber.Map{ "shape": "follow" } )[ "area" ]; area != nil { t.Fatalf( "nobody said where they are: %v" , area ) }
 	if theirs := ask( bob , "kind=airliner&altitude_ft=3000" ); len( theirs ) != 0 { t.Fatalf( "someone else's zones: %v" , theirs ) }
 	if status , _ := alice.do( t , http.MethodGet , "/api/zones/hearable?kind=zeppelin&altitude_ft=3000" , nil ); status != 400 { t.Fatalf( "an unknown kind: %d" , status ) }
 }

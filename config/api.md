@@ -4552,6 +4552,7 @@ Text, as `text/plain`.
 | GET | [`/api/zones`](#get-apizones) | List your zones | browser session or API key, anyone signed in |
 | POST | [`/api/zones`](#post-apizones) | Create a zone | browser session or API key, anyone signed in |
 | GET | [`/api/zones/hearable`](#get-apizoneshearable) | Where an aircraft counts as hearable from your zones | browser session or API key, anyone signed in |
+| POST | [`/api/zones/hearable/preview`](#post-apizoneshearablepreview) | Where an aircraft would count as hearable from a zone that is not saved | browser session or API key, anyone signed in |
 | POST | [`/api/zones/{zone_id}`](#post-apizoneszone_id) | Change a zone | browser session or API key, anyone signed in |
 | GET | [`/api/zones/{zone_id}/analysis`](#get-apizoneszone_idanalysis) | What usually flies near one of your zones | browser session or API key, anyone signed in |
 | POST | [`/api/zones/{zone_id}/delete`](#post-apizoneszone_iddelete) | Delete a zone | browser session or API key, anyone signed in |
@@ -5395,12 +5396,59 @@ The outline around each of your zones inside which that kind of aircraft, at tha
 | `kind` | query | string | no | one of `fighter`, `military_heavy`, `heavy`, `airliner`, `regional`, `business_jet`, `turboprop`, `helicopter`, `piston`, `quiet` | What the aircraft sounds like: kind in GET /api/aircraft (aircraft_list over MCP). |
 | `altitude_ft` | query | number | no | -1500 to 100000 | Its height above sea level. |
 | `civilian` | query | boolean | no |  | True for an aircraft that is not military: zones that only count military ones are then left out. |
+| `typical` | query | boolean | no |  | True for an example and not a real aircraft: a zone with a lower height limit is then measured at that limit, not left out. |
 
 **Reply 200**: Success
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `areas` | array of [`ZoneHearableArea`](#zonehearablearea) | yes |  | One for each switched-on zone that could hear it. Zones for only directly overhead, and those it is too high for, are left out. |
+
+### POST /api/zones/hearable/preview
+
+Where an aircraft would count as hearable from a zone that is not saved
+
+Like GET /api/zones/hearable, for settings that are still being chosen. Nothing is saved.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`zones_hearable_preview`](mcp.md#zones_hearable_preview) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `kind` | query | string | no | one of `fighter`, `military_heavy`, `heavy`, `airliner`, `regional`, `business_jet`, `turboprop`, `helicopter`, `piston`, `quiet` | What the aircraft sounds like: kind in GET /api/aircraft (aircraft_list over MCP). |
+| `altitude_ft` | query | number | no | -1500 to 100000 | Its height above sea level. |
+| `civilian` | query | boolean | no |  | True for an aircraft that is not military: zones that only count military ones are then left out. |
+| `typical` | query | boolean | no |  | True for an example and not a real aircraft: a zone with a lower height limit is then measured at that limit, not left out. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `center` | object | no |  | The middle of a circle. |
+| `center.lat` | number | yes |  |  |
+| `center.lon` | number | yes |  |  |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `device_id` | string | no | at most 64 characters | For follow: the device it goes around, empty for whichever said last where it is. |
+| `elevation_ft` | number | no | -1500 to 30000 |  |
+| `max_altitude_ft` | number | no | 0 to 100000 | Above sea level. 0 is no limit. |
+| `mode` | string | yes | one of `hearing`, `overhead`, `military` |  |
+| `points` | array of object | no |  |  |
+| `points[].lat` | number | yes |  |  |
+| `points[].lon` | number | yes |  |  |
+| `radius_m` | number | no | 0 to 80000 |  |
+| `sensitivity` | integer | yes | 1 to 5 |  |
+| `shape` | string | yes | one of `circle`, `polygon`, `follow` | As for POST /api/zones. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `area` | [`HearableArea`](#hearablearea) or null | yes |  | Null when it does not count as hearable from there, or the place is not known. |
 
 ### POST /api/zones/{zone_id}
 

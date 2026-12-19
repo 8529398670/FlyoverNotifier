@@ -1007,7 +1007,7 @@ map:
   hearable_button: "Show where planes are hearable"
   # What the shaded areas around the zones are for. {aircraft} is the plane
   # whose details are open.
-  hearable_usual: "Shaded orange: where an airliner at {altitude} counts as hearable. Click an aircraft to see it for that one."
+  hearable_usual: "Shaded orange: where an airliner at {altitude} counts as hearable, or at the zone's height limit if that is lower. Click an aircraft to see it for that one."
   hearable_open: "Shaded orange: where {aircraft} counts as hearable at {altitude}."
   hearable_none: "{aircraft} at {altitude} does not count as hearable from any of your zones."
   follow_start: "Follow my location"
