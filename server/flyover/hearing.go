@@ -127,6 +127,14 @@ func Loudness( kind string , meters float64 ) ( db float64 ) {
 	return
 }
 
+// level is how loud an aircraft is taken to be when deciding whether it counts,
+// that far to the side and above.
+func ( wanted *Wanted ) level( kind string , aside float64 , above float64 ) ( db float64 ) {
+	if wanted.IgnoreHeight { above = 0 }
+	db = Loudness( kind , math.Hypot( aside , above ) )
+	return
+}
+
 // audibleFor is how far through the air a kind is as loud as db, or louder.
 func audibleFor( kind string , db float64 ) ( meters float64 ) {
 	// Loudness only falls with the distance.
@@ -158,6 +166,8 @@ var Kinds = []string{ KindFighter , KindMilHeavy , KindHeavy , KindAirliner , Ki
 // heard is not what the place asks for.
 func ( wanted *Wanted ) Hearable( kind string , altitude_ft float64 ) ( reach_m float64 , ok bool ) {
 	if wanted.Overhead || ( wanted.MaxAltitudeFt > 0 && altitude_ft > wanted.MaxAltitudeFt ) { return }
-	reach_m , ok = Reach( kind , ( altitude_ft - wanted.ElevationFt ) * geo.MetersPerFt , wanted.HeardAboveDb )
+	above := ( altitude_ft - wanted.ElevationFt ) * geo.MetersPerFt
+	if wanted.IgnoreHeight { above = 0 }
+	reach_m , ok = Reach( kind , above , wanted.HeardAboveDb )
 	return
 }

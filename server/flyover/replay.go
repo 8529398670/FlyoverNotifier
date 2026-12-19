@@ -157,6 +157,8 @@ func ( engine *Engine ) keepReplays() {
 func RuleOf( alert *models.FlyoverAlert , settings *models.ZoneSettings ) ( rule *models.ReplayRule ) {
 	rule = &models.ReplayRule{ Mode: settings.Mode , Kind: KindOf( alertAircraft( alert ) ) , HeardAboveDb: settings.HeardAbove() , MaxAltitudeFt: settings.MaxAltitudeFt }
 	if settings.Shape != models.ShapeFollow { rule.ElevationFt = settings.ElevationFt }
+	rule.OverheadCounts = alert.Military && settings.MilitaryOverhead()
+	rule.IgnoreHeight = settings.IgnoreHeight
 	return
 }
 
@@ -193,10 +195,13 @@ func Judge( zone *models.ReplayZone , rule *models.ReplayRule , fix models.Repla
 	aside := shape.Distance( shape.Plane.Flatten( fix.Point ) )
 	above := math.Max( 0 , *fix.AltitudeFt - rule.ElevationFt ) * geo.MetersPerFt
 	heard.Db = Loudness( rule.Kind , math.Hypot( aside , above ) )
-	heard.ReachM , heard.Audible = Reach( rule.Kind , above , rule.HeardAboveDb )
+	wanted := Wanted{ HeardAboveDb: rule.HeardAboveDb , IgnoreHeight: rule.IgnoreHeight }
+	reach_above := above
+	if rule.IgnoreHeight { reach_above = 0 }
+	heard.ReachM , heard.Audible = Reach( rule.Kind , reach_above , rule.HeardAboveDb )
 	heard.ReachM = math.Round( heard.ReachM / reachEveryM ) * reachEveryM
 	heard.Near = aside <= audibleMostM
-	heard.Counts = heard.Db >= rule.HeardAboveDb
+	heard.Counts = wanted.level( rule.Kind , aside , above ) >= rule.HeardAboveDb || ( rule.OverheadCounts && aside == 0 )
 	if rule.Mode == models.ModeOverhead { heard.Counts = aside == 0 }
 	if rule.MaxAltitudeFt > 0 && *fix.AltitudeFt > rule.MaxAltitudeFt { heard.Counts = false }
 	known = true

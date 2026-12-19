@@ -385,6 +385,13 @@
           "registration": {
             "type": "string"
           },
+          "skips": {
+            "description": "Your switched-on zones its path crosses without being due an alert, and why.",
+            "items": {
+              "$ref": "#/components/schemas/FlyoverSkip"
+            },
+            "type": "array"
+          },
           "source": {
             "type": "string"
           },
@@ -416,6 +423,7 @@
           "path",
           "rate_fpm",
           "registration",
+          "skips",
           "source",
           "speed_kt",
           "track_deg",
@@ -824,6 +832,58 @@
           "overhead",
           "pass_in_seconds",
           "starts_in_seconds",
+          "zone_id",
+          "zone_name"
+        ],
+        "type": "object"
+      },
+      "FlyoverSkip": {
+        "properties": {
+          "altitude_ft": {
+            "type": "number"
+          },
+          "heard_above_db": {
+            "description": "The least the zone counts as hearable.",
+            "type": "number"
+          },
+          "lead_minutes": {
+            "description": "The zone's warning time.",
+            "type": "number"
+          },
+          "loudest_db": {
+            "description": "A rough estimate of how loud it is at most while over the zone.",
+            "type": "number"
+          },
+          "max_altitude_ft": {
+            "description": "The zone's height limit, 0 for none.",
+            "type": "number"
+          },
+          "reason": {
+            "description": "quiet: estimated too quiet to count. too_high: above the zone's height limit. civilian: the zone is for military aircraft only. times: the zone does not alert at that time. turning: it is turning and may not come. later: it is further off than the warning time. The last two can still become a pass.",
+            "enum": [
+              "quiet",
+              "too_high",
+              "civilian",
+              "times",
+              "turning",
+              "later"
+            ],
+            "type": "string"
+          },
+          "zone_id": {
+            "type": "string"
+          },
+          "zone_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "altitude_ft",
+          "heard_above_db",
+          "lead_minutes",
+          "loudest_db",
+          "max_altitude_ft",
+          "reason",
           "zone_id",
           "zone_name"
         ],
@@ -2634,6 +2694,10 @@
             "description": "The least estimated level at the zone's edge that counts as hearable. Not used by overhead.",
             "type": "number"
           },
+          "ignore_height": {
+            "description": "Its height was left out when judging whether it was loud enough. db still has it.",
+            "type": "boolean"
+          },
           "kind": {
             "description": "What the aircraft was taken to sound like, such as helicopter or airliner.",
             "type": "string"
@@ -2649,6 +2713,10 @@
             ],
             "type": "string"
           },
+          "overhead_counts": {
+            "description": "Crossing the zone was enough for this aircraft, however quiet: it is military, and the zone's military_overhead is on.",
+            "type": "boolean"
+          },
           "saved": {
             "description": "True when this is the rule as it was when you were alerted. False when that was not kept, and it is worked out from the zone's settings now.",
             "type": "boolean"
@@ -2657,9 +2725,11 @@
         "required": [
           "elevation_ft",
           "heard_above_db",
+          "ignore_height",
           "kind",
           "max_altitude_ft",
           "mode",
+          "overhead_counts",
           "saved"
         ],
         "type": "object"
@@ -3801,6 +3871,10 @@
           "id": {
             "type": "string"
           },
+          "ignore_height": {
+            "description": "Whether an aircraft's height is left out when judging how loud it is.",
+            "type": "boolean"
+          },
           "ipb": {
             "type": "boolean"
           },
@@ -3809,6 +3883,10 @@
           },
           "max_altitude_ft": {
             "type": "number"
+          },
+          "military_overhead": {
+            "description": "Whether a military aircraft that crosses the zone counts however high or quiet it is.",
+            "type": "boolean"
           },
           "mode": {
             "enum": [
@@ -3972,9 +4050,11 @@
           "enabled",
           "heard_above_db",
           "id",
+          "ignore_height",
           "ipb",
           "lead_minutes",
           "max_altitude_ft",
+          "military_overhead",
           "mode",
           "name",
           "points",
@@ -23747,6 +23827,13 @@
                       "null"
                     ]
                   },
+                  "ignore_height": {
+                    "description": "For hearing and military: judge how loud an aircraft is only by how far to the side it passes, as if it flew low. Everything that crosses the zone then counts, and much that passes near it. max_altitude_ft still applies. false when a new one leaves it out; left out of a change, it stays as it was.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
                   "ipb": {
                     "description": "Send through iPB.",
                     "type": "boolean"
@@ -23762,6 +23849,13 @@
                     "maximum": 100000,
                     "minimum": 0,
                     "type": "number"
+                  },
+                  "military_overhead": {
+                    "description": "For hearing and military: a military aircraft whose path crosses the zone counts however high or quiet it is. max_altitude_ft still applies. true when a new one leaves it out; left out of a change, it stays as it was.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
                   },
                   "mode": {
                     "description": "hearing: probably loud enough to hear from the zone. overhead: the path crosses the zone. military: like hearing, for military aircraft only.",
@@ -24185,6 +24279,10 @@
                       "null"
                     ]
                   },
+                  "ignore_height": {
+                    "description": "As for POST /api/zones.",
+                    "type": "boolean"
+                  },
                   "max_altitude_ft": {
                     "description": "Above sea level. 0 is no limit.",
                     "maximum": 100000,
@@ -24311,7 +24409,7 @@
     },
     "/api/zones/{zone_id}": {
       "post": {
-        "description": "Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only and the two numbers that go with it, pushover, urgency, sound, alert_when and device_id stay as they were.",
+        "description": "Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only and the two numbers that go with it, military_overhead, ignore_height, pushover, urgency, sound, alert_when and device_id stay as they were.",
         "operationId": "post_api_zones_zone_id",
         "parameters": [
           {
@@ -24401,6 +24499,13 @@
                       "null"
                     ]
                   },
+                  "ignore_height": {
+                    "description": "For hearing and military: judge how loud an aircraft is only by how far to the side it passes, as if it flew low. Everything that crosses the zone then counts, and much that passes near it. max_altitude_ft still applies. false when a new one leaves it out; left out of a change, it stays as it was.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
                   "ipb": {
                     "description": "Send through iPB.",
                     "type": "boolean"
@@ -24416,6 +24521,13 @@
                     "maximum": 100000,
                     "minimum": 0,
                     "type": "number"
+                  },
+                  "military_overhead": {
+                    "description": "For hearing and military: a military aircraft whose path crosses the zone counts however high or quiet it is. max_altitude_ft still applies. true when a new one leaves it out; left out of a change, it stays as it was.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
                   },
                   "mode": {
                     "description": "hearing: probably loud enough to hear from the zone. overhead: the path crosses the zone. military: like hearing, for military aircraft only.",

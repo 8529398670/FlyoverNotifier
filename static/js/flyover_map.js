@@ -584,6 +584,7 @@ const FlyoverMap = {
     // Another source can know a type the first one did not.
     if ( marker.aircraft && marker.aircraft.icon !== aircraft.icon ) marker.setIcon( this.icon( aircraft.icon ) );
     marker.aircraft = aircraft;
+    this.keepSkips( aircraft );
     marker.setLatLng( at );
     marker.setZIndexOffset( coming ? 1000 : 0 );
     const element = marker.getElement();
@@ -609,7 +610,8 @@ const FlyoverMap = {
     L.polyline( line , Object.assign( { interactive: false } , style ) ).addTo( this.pathLayer );
     const color = style.color;
     aircraft.crossings.forEach( ( crossing , index ) => {
-      this.drawMark( aircraft.hex + "-" + index , crossing , [ aircraft.name , this.crossingLine( crossing ) ] , { radius: 5 , color , weight: 2 , fillColor: crossing.entering ? color : "#ffffff" , fillOpacity: 1 } );
+      const why = aircraft.skips.filter( ( skip ) => skip.zone_id === crossing.zone_id ).map( ( skip ) => I18n.get( "map.no_alert_line" ).replace( "{why}" , () => this.skipText( skip ) ) );
+      this.drawMark( aircraft.hex + "-" + index , crossing , [ aircraft.name , this.crossingLine( crossing ) , ...why ] , { radius: 5 , color , weight: 2 , fillColor: crossing.entering ? color : "#ffffff" , fillOpacity: 1 } );
     } );
     if ( aircraft.nearest ) this.drawMark( aircraft.hex + "-nearest" , aircraft.nearest , [ aircraft.name , this.nearestLine( aircraft.nearest ) ] , { radius: 7 , color: "#1f5fd6" , weight: 2 , fillOpacity: 0 } );
   },
@@ -645,6 +647,41 @@ const FlyoverMap = {
     if ( this.openMark === key ) mark.openTooltip();
     mark.on( "tooltipopen" , () => { this.openMark = key; } );
     mark.on( "tooltipclose" , () => { if ( this.openMark === key ) this.openMark = ""; } );
+  },
+
+  // Why each zone an aircraft crossed did not alert, kept for a while after it
+  // has left the zone: by hex, then zone.
+  skipped: {},
+  skippedMs: 15 * 60000,
+
+  keepSkips( aircraft ) {
+    const now = Date.now();
+    const kept = this.skipped[ aircraft.hex ] || {};
+    aircraft.passes.forEach( ( pass ) => { delete kept[ pass.zone_id ]; } );
+    // One that is turning or still far off may alert yet.
+    aircraft.skips.forEach( ( skip ) => {
+      if ( skip.reason === "turning" || skip.reason === "later" ) delete kept[ skip.zone_id ];
+      else kept[ skip.zone_id ] = { skip , at: now };
+    } );
+    Object.keys( kept ).forEach( ( id ) => { if ( now - kept[ id ].at > this.skippedMs ) delete kept[ id ]; } );
+    if ( Object.keys( kept ).length > 0 ) this.skipped[ aircraft.hex ] = kept;
+    else delete this.skipped[ aircraft.hex ];
+  },
+
+  // Those it crosses now, then those it has crossed.
+  skipsOf( aircraft ) {
+    const current = aircraft.skips.map( ( skip ) => skip.zone_id );
+    const before = Object.values( this.skipped[ aircraft.hex ] || {} ).map( ( each ) => each.skip );
+    return aircraft.skips.concat( before.filter( ( skip ) => !current.includes( skip.zone_id ) ) );
+  },
+
+  skipText( skip ) {
+    return I18n.get( "map.skip_" + skip.reason )
+      .replace( "{db}" , String( skip.loudest_db ) )
+      .replace( "{least}" , String( Math.round( skip.heard_above_db * 10 ) / 10 ) )
+      .replace( "{altitude}" , Units.height( skip.altitude_ft ) )
+      .replace( "{limit}" , Units.height( skip.max_altitude_ft ) )
+      .replace( "{minutes}" , String( skip.lead_minutes ) );
   },
 
   crossingLine( crossing ) {
@@ -850,6 +887,10 @@ const FlyoverMap = {
 
     aircraft.passes.forEach( ( pass ) => parts.push( row( "flight-impact" ,
       I18n.get( "map.impact" ).replace( "{zone}" , () => pass.zone_name ) , [ this.when( pass.pass_in_seconds ) ] ) ) );
+    this.skipsOf( aircraft ).forEach( ( skip ) => parts.push( div( "flight-skip" , [
+      text( "flight-label" , I18n.get( "map.no_alert" ).replace( "{zone}" , () => skip.zone_name ) ),
+      text( "" , this.skipText( skip ) ),
+    ] ) ) );
     parts.push( this.flightPart( aircraft ) );
 
     const altitude = aircraft.on_ground ? I18n.get( "map.on_ground" ) : aircraft.altitude_ft === null ? I18n.get( "map.altitude_unknown" ) : Units.height( aircraft.altitude_ft );

@@ -49,6 +49,8 @@ type replayRuleRow struct {
 	HeardAboveDb  float64 `json:"heard_above_db" jsonschema_description:"The least estimated level at the zone's edge that counts as hearable. Not used by overhead."`
 	ElevationFt   float64 `json:"elevation_ft" jsonschema_description:"The ground's height that was used, 0 for a zone that follows you."`
 	MaxAltitudeFt float64 `json:"max_altitude_ft"`
+	OverheadCounts bool   `json:"overhead_counts" jsonschema_description:"Crossing the zone was enough for this aircraft, however quiet: it is military, and the zone's military_overhead is on."`
+	IgnoreHeight  bool    `json:"ignore_height" jsonschema_description:"Its height was left out when judging whether it was loud enough. db still has it."`
 	Saved         bool    `json:"saved" jsonschema_description:"True when this is the rule as it was when you were alerted. False when that was not kept, and it is worked out from the zone's settings now."`
 }
 
@@ -146,7 +148,7 @@ func ( judge *replayJudge ) hearable() ( rows []hearableRow ) {
 func ( judge *replayJudge ) explain( answer *alertReplayReply , alert *models.FlyoverAlert , saved bool ) {
 	if judge.rule == nil { return }
 	rule := judge.rule
-	answer.Rule = &replayRuleRow{ Mode: rule.Mode , Kind: rule.Kind , HeardAboveDb: rule.HeardAboveDb , ElevationFt: rule.ElevationFt , MaxAltitudeFt: rule.MaxAltitudeFt , Saved: saved }
+	answer.Rule = &replayRuleRow{ Mode: rule.Mode , Kind: rule.Kind , HeardAboveDb: rule.HeardAboveDb , ElevationFt: rule.ElevationFt , MaxAltitudeFt: rule.MaxAltitudeFt , OverheadCounts: rule.OverheadCounts , IgnoreHeight: rule.IgnoreHeight , Saved: saved }
 	if judge.zone == nil { return }
 	// Any place will do: only the height decides the reach.
 	answer.PassReachM = judge.row( models.ReplayFix{ Point: judge.zone.Middle() , AltitudeFt: &alert.AltitudeFt } ).ReachM

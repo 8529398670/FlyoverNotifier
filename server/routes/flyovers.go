@@ -30,6 +30,20 @@ type passRow struct {
 
 func ( passRow ) APIName() ( name string ) { name = "FlyoverPass"; return }
 
+// skipRow is why a zone the path crosses is not due an alert.
+type skipRow struct {
+	ZoneID        string  `json:"zone_id"`
+	ZoneName      string  `json:"zone_name"`
+	Reason        string  `json:"reason" jsonschema:"enum=quiet,enum=too_high,enum=civilian,enum=times,enum=turning,enum=later" jsonschema_description:"quiet: estimated too quiet to count. too_high: above the zone's height limit. civilian: the zone is for military aircraft only. times: the zone does not alert at that time. turning: it is turning and may not come. later: it is further off than the warning time. The last two can still become a pass."`
+	LoudestDb     float64 `json:"loudest_db" jsonschema_description:"A rough estimate of how loud it is at most while over the zone."`
+	HeardAboveDb  float64 `json:"heard_above_db" jsonschema_description:"The least the zone counts as hearable."`
+	AltitudeFt    float64 `json:"altitude_ft"`
+	MaxAltitudeFt float64 `json:"max_altitude_ft" jsonschema_description:"The zone's height limit, 0 for none."`
+	LeadMinutes   float64 `json:"lead_minutes" jsonschema_description:"The zone's warning time."`
+}
+
+func ( skipRow ) APIName() ( name string ) { name = "FlyoverSkip"; return }
+
 // crossingRow is one place a path meets a zone's outline.
 type crossingRow struct {
 	geo.Point
@@ -71,6 +85,7 @@ type aircraftRow struct {
 	AgeSeconds   int         `json:"age_seconds"`
 	Source       string      `json:"source"`
 	Passes       []passRow   `json:"passes" jsonschema_description:"Your zones it is predicted to pass, within their warning times and when they alert."`
+	Skips        []skipRow   `json:"skips" jsonschema_description:"Your switched-on zones its path crosses without being due an alert, and why."`
 	Path         []geo.Point `json:"path" jsonschema_description:"Where it is expected to go in the next 4 minutes, as the corners of a line. Empty when it is on the ground, or does not report enough to tell."`
 	Crossings    []crossingRow `json:"crossings" jsonschema_description:"Every place the path crosses the edge of one of your switched-on zones, whether or not it would alert."`
 	Nearest      *nearestRow `json:"nearest" jsonschema_description:"Where the path comes closest to where you last said you are, when that is ahead of it and within 5 km. Null otherwise."`
@@ -183,16 +198,28 @@ func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *listAircraftRequest 
 			away := geo.Distance( place.wanted.Shape.Plane.Origin , here )
 			if away > float64( place.area.RadiusNm ) * geo.MetersPerNm { continue }
 			least = math.Min( least , away )
+			crosses := false
 			for _ , moment := range flyover.Crossings( &aircraft , place.wanted.Shape , pathAhead , now ) {
+				crosses = true
 				row.Crossings = append( row.Crossings , crossingRow{
 					Point: rounded( moment.Point ) , ZoneID: place.zone.ID , ZoneName: place.zone.Name,
 					InSeconds: int( moment.In.Seconds() ) , AltitudeFt: math.Round( moment.AltitudeFt ) , Entering: moment.Entering,
 				} )
 			}
-			if place.zone.Mode == models.ModeMilitary && aircraft.Military == false { continue }
 			pass , found := flyover.Predict( &aircraft , place.wanted , now )
-			if found == false { continue }
-			if place.zone.AlertsAt( now.Add( pass.StartsIn ) ) == false { continue }
+			if place.zone.Mode == models.ModeMilitary && aircraft.Military == false { found = false }
+			if found && place.zone.AlertsAt( now.Add( pass.StartsIn ) ) == false { found = false }
+			if found == false {
+				if crosses == false { continue }
+				if skip , known := flyover.WhySkipped( &aircraft , place.zone , place.wanted , pathAhead , now ); known {
+					row.Skips = append( row.Skips , skipRow{
+						ZoneID: place.zone.ID , ZoneName: place.zone.Name , Reason: skip.Reason,
+						LoudestDb: math.Round( skip.LoudestDb ) , HeardAboveDb: place.wanted.HeardAboveDb,
+						AltitudeFt: math.Round( skip.AltitudeFt ) , MaxAltitudeFt: place.wanted.MaxAltitudeFt , LeadMinutes: place.zone.LeadMinutes,
+					} )
+				}
+				continue
+			}
 			row.Passes = append( row.Passes , passRow{
 				ZoneID: place.zone.ID , ZoneName: place.zone.Name,
 				StartsInSeconds: int( pass.StartsIn.Seconds() ) , PassInSeconds: int( pass.ClosestIn.Seconds() ),
@@ -255,7 +282,7 @@ func newAircraftRow( aircraft *adsb.Aircraft , now time.Time ) ( row aircraftRow
 		Kind: flyover.KindOf( aircraft ) , Icon: flyover.IconOf( aircraft ) , Military: aircraft.Military , Lat: aircraft.Lat , Lon: aircraft.Lon,
 		OnGround: aircraft.OnGround , SpeedKt: aircraft.SpeedKt , TrackDeg: aircraft.TrackDeg , RateFpm: aircraft.RateFpm,
 		AgeSeconds: int( now.Sub( aircraft.SeenAt ).Seconds() ) , Source: aircraft.Source,
-		Passes: []passRow{} , Path: []geo.Point{} , Crossings: []crossingRow{},
+		Passes: []passRow{} , Skips: []skipRow{} , Path: []geo.Point{} , Crossings: []crossingRow{},
 	}
 	if aircraft.HasAltitude {
 		feet := aircraft.AltitudeFt

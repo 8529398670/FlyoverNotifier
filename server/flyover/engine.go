@@ -152,6 +152,8 @@ func WantedFor( zone *models.Zone , spot Spot , has_spot bool ) ( wanted Wanted 
 		Overhead:      zone.Mode == models.ModeOverhead,
 		HeardAboveDb:  zone.HeardAbove(),
 		MaxAltitudeFt: zone.MaxAltitudeFt,
+		MilitaryOverhead: zone.MilitaryOverhead(),
+		IgnoreHeight:     zone.IgnoreHeight,
 		Lead:          zone.Lead(),
 		Steady:        zone.SteadyOnly(),
 		TurnsFor:      time.Duration( zone.SteadyTurnOr() ) * time.Second,

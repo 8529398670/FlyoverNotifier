@@ -1053,6 +1053,16 @@ map:
   popup_nearest: "Nearest to you"
   # On its way to a zone. One of the when_ lines goes beside it.
   impact: "Time to impact, {zone}"
+  # Its path crosses a zone and no alert is due. One of the skip_ lines says
+  # why. {db} is how loud it is, {least} the least the zone counts.
+  no_alert: "No alert for {zone}"
+  no_alert_line: "No alert: {why}"
+  skip_quiet: "Too quiet: about {db} dB at {altitude}, and this zone needs {least} dB."
+  skip_too_high: "Too high: {altitude}, and this zone ignores aircraft above {limit}."
+  skip_civilian: "Not military, and this zone is only for military aircraft."
+  skip_times: "This zone does not alert at that time."
+  skip_turning: "Not yet: it is turning, and may not come this way."
+  skip_later: "Not yet: this zone warns {minutes} min ahead."
   # Its flight. {time} is a time of day where the reader is, {length} one of
   # the length_ lines after them.
   flight_looking: "Looking up its flight..."
@@ -1230,6 +1240,10 @@ zones:
   move_polygon: "Click the map to add corners. Drag a corner to move it, or click it to remove it."
   steady_label: "Wait for turning aircraft to straighten out"
   steady_help: "Alerts only once one is flying straight toward the zone, or is so close that it will pass whichever way its turn ends. A plane that turns in at the last moment gives less warning."
+  military_overhead_label: "Always include military aircraft that cross the zone"
+  military_overhead_help: "Even when they are too high or too quiet to hear."
+  ignore_height_label: "Ignore height when judging loudness"
+  ignore_height_help: "Goes only by how far to the side an aircraft passes. Alerts for everything that crosses the zone, and for much that passes near it. Expect many more alerts."
   unit_seconds: "sec"
   steady_turn_label: "How long a turn might go on"
   steady_turn_help: "It has to pass whether the turn ends now or goes on this long. Lower alerts earlier, with more false alarms. 90 is usual."
@@ -1465,9 +1479,12 @@ replay:
   why_least_military: "This zone counts military aircraft of {least} dB and up."
   why_plane: "Why it alerted: it matches your plane alert {alert} and was {distance} away."
   why_overhead: "Why it alerted: it was expected to cross the zone."
+  why_military: "Military aircraft that cross it count however quiet they are."
+  why_height: "It leaves height out when judging loudness."
   why_now: "The zone's settings at the time were not saved, so its settings now are used."
   # How loud it is at the zone at the moment shown, an estimate.
   loud_counts: "about {db} dB at the zone, counts as hearable"
+  loud_anyway: "about {db} dB at the zone, counts anyway"
   loud_less: "about {db} dB at the zone, too quiet to count"
   loud_none: "too far away to hear at the zone"
   # The moment shown, {when} from the two below.

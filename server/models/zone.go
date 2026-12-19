@@ -79,6 +79,13 @@ type ZoneSettings struct {
 	// SteadyAnywaySeconds is how soon a pass has to start for an aircraft to
 	// count while it is still turning. 0 is never.
 	SteadyAnywaySeconds int `json:"steady_anyway_seconds,omitempty"`
+	// MilitaryByEar is whether a military aircraft that crosses the zone has to
+	// be loud enough like any other. Off, as it is for a zone from before there
+	// was a choice, crossing it is enough: see MilitaryOverhead.
+	MilitaryByEar bool `json:"military_by_ear,omitempty"`
+	// IgnoreHeight judges how loud an aircraft is by how far to the side it
+	// passes alone, as if it flew at the ground.
+	IgnoreHeight bool `json:"ignore_height,omitempty"`
 	// QuietFrom and QuietTo are HH:MM in TimeZone, both empty for none. An
 	// alert in between is kept in the history and not sent.
 	QuietFrom string `json:"quiet_from"`
@@ -169,6 +176,13 @@ func ( settings *ZoneSettings ) Check() ( err error ) {
 // coming however its turn ends.
 func ( settings *ZoneSettings ) SteadyOnly() ( result bool ) {
 	result = settings.Turning == false
+	return
+}
+
+// MilitaryOverhead is whether a military aircraft that crosses the zone counts
+// however quiet it is.
+func ( settings *ZoneSettings ) MilitaryOverhead() ( result bool ) {
+	result = settings.MilitaryByEar == false
 	return
 }
 
@@ -360,6 +374,8 @@ func UpdateZone( store *db.Store , user_id uint64 , zone_id string , settings Zo
 		if keep.Steady { settings.Turning = found.Turning }
 		if keep.SteadyTurn { settings.SteadyTurnSeconds = found.SteadyTurnSeconds }
 		if keep.SteadyAnyway { settings.SteadyAnywaySeconds = found.SteadyAnywaySeconds }
+		if keep.MilitaryOverhead { settings.MilitaryByEar = found.MilitaryByEar }
+		if keep.IgnoreHeight { settings.IgnoreHeight = found.IgnoreHeight }
 		if keep.When {
 			settings.AlertWhen , settings.Windows , settings.WatchMinutes = found.AlertWhen , found.Windows , found.WatchMinutes
 			// The windows are in this time zone.

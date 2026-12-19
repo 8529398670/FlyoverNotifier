@@ -4749,6 +4749,13 @@
               "null"
             ]
           },
+          "ignore_height": {
+            "description": "For hearing and military: judge how loud an aircraft is only by how far to the side it passes, as if it flew low. Everything that crosses the zone then counts, and much that passes near it. max_altitude_ft still applies. false when a new one leaves it out; left out of a change, it stays as it was.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "ipb": {
             "description": "Send through iPB.",
             "type": "boolean"
@@ -4764,6 +4771,13 @@
             "maximum": 100000,
             "minimum": 0,
             "type": "number"
+          },
+          "military_overhead": {
+            "description": "For hearing and military: a military aircraft whose path crosses the zone counts however high or quiet it is. max_altitude_ft still applies. true when a new one leaves it out; left out of a change, it stays as it was.",
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "mode": {
             "description": "hearing: probably loud enough to hear from the zone. overhead: the path crosses the zone. military: like hearing, for military aircraft only.",
@@ -5076,6 +5090,10 @@
               "null"
             ]
           },
+          "ignore_height": {
+            "description": "As for POST /api/zones.",
+            "type": "boolean"
+          },
           "kind": {
             "description": "What the aircraft sounds like: kind in GET /api/aircraft (aircraft_list over MCP).",
             "enum": [
@@ -5266,7 +5284,7 @@
         "readOnlyHint": false,
         "title": "Change a zone"
       },
-      "description": "Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only and the two numbers that go with it, pushover, urgency, sound, alert_when and device_id stay as they were.",
+      "description": "Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only and the two numbers that go with it, military_overhead, ignore_height, pushover, urgency, sound, alert_when and device_id stay as they were.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -5337,6 +5355,13 @@
               "null"
             ]
           },
+          "ignore_height": {
+            "description": "For hearing and military: judge how loud an aircraft is only by how far to the side it passes, as if it flew low. Everything that crosses the zone then counts, and much that passes near it. max_altitude_ft still applies. false when a new one leaves it out; left out of a change, it stays as it was.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "ipb": {
             "description": "Send through iPB.",
             "type": "boolean"
@@ -5352,6 +5377,13 @@
             "maximum": 100000,
             "minimum": 0,
             "type": "number"
+          },
+          "military_overhead": {
+            "description": "For hearing and military: a military aircraft whose path crosses the zone counts however high or quiet it is. max_altitude_ft still applies. true when a new one leaves it out; left out of a change, it stays as it was.",
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "mode": {
             "description": "hearing: probably loud enough to hear from the zone. overhead: the path crosses the zone. military: like hearing, for military aircraft only.",

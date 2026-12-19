@@ -34,6 +34,9 @@ type Keep struct {
 	// SteadyTurn and SteadyAnyway are the two numbers that go with Steady.
 	SteadyTurn   bool
 	SteadyAnyway bool
+	// MilitaryOverhead and IgnoreHeight are what else can count as hearable.
+	MilitaryOverhead bool
+	IgnoreHeight     bool
 	// Heard is how loud counts as hearable.
 	Heard    bool
 }

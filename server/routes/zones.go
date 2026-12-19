@@ -42,6 +42,8 @@ type zoneFields struct {
 	SteadyOnly    *bool       `json:"steady_only,omitempty" jsonschema_description:"Wait for an aircraft that is turning to straighten toward the zone, unless it is so close that it passes however the turn ends. true when a new one leaves it out; left out of a change, it stays as it was."`
 	SteadyTurnSeconds   *int  `json:"steady_turn_seconds,omitempty" jsonschema:"minimum=5,maximum=180" jsonschema_description:"For steady_only: it has to pass whether its turn ends now or goes on for up to this many seconds. Lower alerts earlier and is wrong more often. 90 when a new one leaves it out; left out of a change, it stays as it was." error:"a turn can be waited out for 5-180 seconds"`
 	SteadyAnywaySeconds *int  `json:"steady_anyway_seconds,omitempty" jsonschema:"minimum=0,maximum=300" jsonschema_description:"For steady_only: count an aircraft that is still turning once it looks to be this many seconds away or less. 0, which a new one that leaves it out gets, is never; left out of a change, it stays as it was." error:"alerting anyway must be 0-300 seconds before"`
+	MilitaryOverhead *bool    `json:"military_overhead,omitempty" jsonschema_description:"For hearing and military: a military aircraft whose path crosses the zone counts however high or quiet it is. max_altitude_ft still applies. true when a new one leaves it out; left out of a change, it stays as it was."`
+	IgnoreHeight  *bool       `json:"ignore_height,omitempty" jsonschema_description:"For hearing and military: judge how loud an aircraft is only by how far to the side it passes, as if it flew low. Everything that crosses the zone then counts, and much that passes near it. max_altitude_ft still applies. false when a new one leaves it out; left out of a change, it stays as it was."`
 	QuietFrom     string      `json:"quiet_from,omitempty" jsonschema_description:"HH:MM. Alerts from here to quiet_to are kept in the history and not sent."`
 	QuietTo       string      `json:"quiet_to,omitempty" jsonschema_description:"HH:MM, which may be the next morning."`
 	TimeZone      string      `json:"time_zone,omitempty" jsonschema_description:"The time zone of the quiet hours and windows, such as America/New_York."`
@@ -84,6 +86,8 @@ func ( fields *zoneFields ) settings() ( settings models.ZoneSettings , refused 
 	if fields.SteadyOnly != nil { settings.Turning = *fields.SteadyOnly == false }
 	if fields.SteadyTurnSeconds != nil { settings.SteadyTurnSeconds = *fields.SteadyTurnSeconds }
 	if fields.SteadyAnywaySeconds != nil { settings.SteadyAnywaySeconds = *fields.SteadyAnywaySeconds }
+	if fields.MilitaryOverhead != nil { settings.MilitaryByEar = *fields.MilitaryOverhead == false }
+	if fields.IgnoreHeight != nil { settings.IgnoreHeight = *fields.IgnoreHeight }
 	if fields.Pushover != nil { settings.Pushover = *fields.Pushover }
 	if fields.Urgency != nil { settings.Urgency = *fields.Urgency }
 	if fields.Sound != nil { settings.Sound = *fields.Sound }
@@ -115,6 +119,8 @@ type zoneRow struct {
 	SteadyOnly    bool        `json:"steady_only" jsonschema_description:"Whether an aircraft that is turning has to straighten toward the zone, or be coming however the turn ends, before it counts."`
 	SteadyTurnSeconds   int   `json:"steady_turn_seconds" jsonschema_description:"For steady_only: how many more seconds the turn might go on."`
 	SteadyAnywaySeconds int   `json:"steady_anyway_seconds" jsonschema_description:"For steady_only: an aircraft this many seconds away or less counts while still turning. 0 is never."`
+	MilitaryOverhead bool     `json:"military_overhead" jsonschema_description:"Whether a military aircraft that crosses the zone counts however high or quiet it is."`
+	IgnoreHeight  bool        `json:"ignore_height" jsonschema_description:"Whether an aircraft's height is left out when judging how loud it is."`
 	QuietFrom     string      `json:"quiet_from"`
 	QuietTo       string      `json:"quiet_to"`
 	TimeZone      string      `json:"time_zone"`
@@ -147,6 +153,7 @@ func ( handlers *Handlers ) zoneRow( c fiber.Ctx , zone *models.Zone ) ( row zon
 		Mode: zone.Mode , HeardAboveDb: zone.HeardAbove() , Sensitivity: zone.SensitivityOr() , LeadMinutes: zone.LeadMinutes,
 		MaxAltitudeFt: zone.MaxAltitudeFt , ElevationFt: zone.ElevationFt , SteadyOnly: zone.SteadyOnly(),
 		SteadyTurnSeconds: zone.SteadyTurnOr() , SteadyAnywaySeconds: zone.SteadyAnywaySeconds,
+		MilitaryOverhead: zone.MilitaryOverhead() , IgnoreHeight: zone.IgnoreHeight,
 		QuietFrom: zone.QuietFrom , QuietTo: zone.QuietTo , TimeZone: zone.TimeZone,
 		Enabled: zone.Enabled , Push: zone.Push , IPB: zone.IPB , Pushover: zone.Pushover , Urgency: models.UrgencyOr( zone.Urgency ) , Sound: zone.Sound , CreatedAt: zone.CreatedAt,
 		DeviceID: zone.DeviceID , DeviceName: zone.DeviceName,
@@ -278,6 +285,7 @@ type hearablePreviewRequest struct {
 	Sensitivity   *int        `json:"sensitivity,omitempty" jsonschema:"minimum=1,maximum=5" jsonschema_description:"As for POST /api/zones." error:"sensitivity must be 1-5"`
 	MaxAltitudeFt float64     `json:"max_altitude_ft,omitempty" jsonschema:"minimum=0,maximum=100000" jsonschema_description:"Above sea level. 0 is no limit." error:"the highest altitude must be 0 to 100000 feet"`
 	ElevationFt   float64     `json:"elevation_ft,omitempty" jsonschema:"minimum=-1500,maximum=30000" error:"the ground height must be -1500 to 30000 feet"`
+	IgnoreHeight  bool        `json:"ignore_height,omitempty" jsonschema_description:"As for POST /api/zones."`
 }
 
 type hearablePreviewReply struct {
@@ -292,7 +300,7 @@ type hearablePreviewReply struct {
 func ( handlers *Handlers ) zonesHearablePreview( c fiber.Ctx , in *hearablePreviewRequest ) ( reply *hearablePreviewReply , err error ) {
 	settings := models.ZoneSettings{
 		Name: "preview" , Shape: in.Shape , Center: in.Center , RadiusM: in.RadiusM , Points: in.Points,
-		Mode: in.Mode , LeadMinutes: 1 , MaxAltitudeFt: in.MaxAltitudeFt , ElevationFt: in.ElevationFt,
+		Mode: in.Mode , LeadMinutes: 1 , MaxAltitudeFt: in.MaxAltitudeFt , ElevationFt: in.ElevationFt , IgnoreHeight: in.IgnoreHeight,
 	}
 	settings.Sensitivity , settings.HeardAboveDb = heardFields( in.Sensitivity , in.HeardAboveDb )
 	if check_err := settings.Check(); check_err != nil {
@@ -361,7 +369,7 @@ type updateZoneRequest struct {
 
 // @route("POST /api/zones/{zone_id}", summary="Change a zone",
 //     tag="Flyovers", errors=(404,),
-//     description="Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only and the two numbers that go with it, pushover, urgency, sound, alert_when and device_id stay as they were.",
+//     description="Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only and the two numbers that go with it, military_overhead, ignore_height, pushover, urgency, sound, alert_when and device_id stay as they were.",
 //     mcp="zones_update",
 // )
 func ( handlers *Handlers ) updateZone( c fiber.Ctx , in *updateZoneRequest ) ( reply *zoneRow , err error ) {
@@ -370,7 +378,7 @@ func ( handlers *Handlers ) updateZone( c fiber.Ctx , in *updateZoneRequest ) ( 
 		err = refused
 		return
 	}
-	zone , update_err := models.UpdateZone( handlers.store( c ) , security.UserFrom( c ).ID , in.ZoneID , settings , in.device() , models.Keep{ Pushover: in.Pushover == nil , Urgency: in.Urgency == nil , Sound: in.Sound == nil , When: in.AlertWhen == nil , Steady: in.SteadyOnly == nil , SteadyTurn: in.SteadyTurnSeconds == nil , SteadyAnyway: in.SteadyAnywaySeconds == nil , Heard: in.Sensitivity == nil && in.HeardAboveDb == nil } )
+	zone , update_err := models.UpdateZone( handlers.store( c ) , security.UserFrom( c ).ID , in.ZoneID , settings , in.device() , models.Keep{ Pushover: in.Pushover == nil , Urgency: in.Urgency == nil , Sound: in.Sound == nil , When: in.AlertWhen == nil , Steady: in.SteadyOnly == nil , SteadyTurn: in.SteadyTurnSeconds == nil , SteadyAnyway: in.SteadyAnywaySeconds == nil , MilitaryOverhead: in.MilitaryOverhead == nil , IgnoreHeight: in.IgnoreHeight == nil , Heard: in.Sensitivity == nil && in.HeardAboveDb == nil } )
 	if update_err != nil {
 		err = zoneRefusal( update_err )
 		return

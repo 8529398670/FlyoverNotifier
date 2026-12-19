@@ -47,7 +47,12 @@ type Wanted struct {
 	HeardAboveDb float64
 	// MaxAltitudeFt leaves out anything higher as it passes; 0 is no limit.
 	MaxAltitudeFt float64
-	Lead          time.Duration
+	// MilitaryOverhead counts a military aircraft that crosses the shape,
+	// however quiet.
+	MilitaryOverhead bool
+	// IgnoreHeight judges how loud an aircraft is by its distance to the side.
+	IgnoreHeight bool
+	Lead         time.Duration
 	// Steady leaves out an aircraft that is turning, unless it passes however
 	// its turn ends (turnEnds), from now to TurnsFor on.
 	Steady   bool
@@ -55,6 +60,12 @@ type Wanted struct {
 	// AnywayWithin is how soon a pass has to start for Steady not to matter.
 	// 0 is never.
 	AnywayWithin time.Duration
+}
+
+// overheadCounts is whether crossing the shape is enough for this aircraft.
+func ( wanted *Wanted ) overheadCounts( military bool ) ( result bool ) {
+	result = wanted.Overhead || ( wanted.MilitaryOverhead && military )
+	return
 }
 
 // Pass is a predicted pass. Times are from now.
@@ -140,7 +151,7 @@ func Predict( aircraft *adsb.Aircraft , wanted Wanted , now time.Time ) ( pass P
 	moving , ok := takeOff( aircraft , wanted.Shape.Plane , now )
 	if ok == false { return }
 	began := *moving
-	pass , found = moving.past( KindOf( aircraft ) , wanted )
+	pass , found = moving.past( KindOf( aircraft ) , aircraft.Military , wanted )
 	if found == false || wanted.Steady == false || began.turn == 0 { return }
 	if wanted.AnywayWithin > 0 && pass.StartsIn <= wanted.AnywayWithin { return }
 	// Far out the ways a turn can end lead to different places. Close in they
@@ -148,22 +159,22 @@ func Predict( aircraft *adsb.Aircraft , wanted Wanted , now time.Time ) ( pass P
 	wanted.Lead += assuredLate
 	for _ , after := range turnEnds {
 		if after >= wanted.TurnsFor { break }
-		if found = began.passesAfter( after , KindOf( aircraft ) , wanted ); found == false { return }
+		if found = began.passesAfter( after , KindOf( aircraft ) , aircraft.Military , wanted ); found == false { return }
 	}
-	found = began.passesAfter( wanted.TurnsFor , KindOf( aircraft ) , wanted )
+	found = began.passesAfter( wanted.TurnsFor , KindOf( aircraft ) , aircraft.Military , wanted )
 	return
 }
 
 // passesAfter is whether it passes the shape when its turn goes on for that
 // long. The flight itself stays where it is.
-func ( moving flight ) passesAfter( after time.Duration , kind string , wanted Wanted ) ( found bool ) {
+func ( moving flight ) passesAfter( after time.Duration , kind string , military bool , wanted Wanted ) ( found bool ) {
 	moving.endTurn( after )
-	_ , found = moving.past( kind , wanted )
+	_ , found = moving.past( kind , military , wanted )
 	return
 }
 
 // past flies on and finds how that passes the shape.
-func ( moving *flight ) past( kind string , wanted Wanted ) ( pass Pass , found bool ) {
+func ( moving *flight ) past( kind string , military bool , wanted Wanted ) ( pass Pass , found bool ) {
 	// Too far to get there in time, whatever it does.
 	horizon := wanted.Lead + beyond
 	away := math.Hypot( moving.spot.X , moving.spot.Y ) - wanted.Shape.ReachM
@@ -188,8 +199,8 @@ func ( moving *flight ) past( kind string , wanted Wanted ) ( pass Pass , found 
 		if over { aside = 0 }
 		through := math.Hypot( aside , above )
 		loud := Loudness( kind , through )
-		counts := aside == 0
-		if wanted.Overhead == false { counts = loud >= wanted.HeardAboveDb }
+		counts := aside == 0 && wanted.overheadCounts( military )
+		if wanted.Overhead == false && counts == false { counts = wanted.level( kind , aside , above ) >= wanted.HeardAboveDb }
 		if wanted.MaxAltitudeFt > 0 && moving.altitude > wanted.MaxAltitudeFt { counts = false }
 		if counts && found == false {
 			if at > wanted.Lead { break }

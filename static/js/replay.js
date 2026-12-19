@@ -304,6 +304,8 @@ const Replay = {
     const overhead = rule.mode === "overhead";
     const parts = [ overhead ? I18n.get( "replay.why_overhead" ) : this.fill( this.alert.overhead ? "replay.why_over" : "replay.why_aside" , values ) ];
     if ( !overhead ) parts.push( this.fill( rule.mode === "military" ? "replay.why_least_military" : "replay.why_least" , values ) );
+    if ( !overhead && rule.overhead_counts ) parts.push( I18n.get( "replay.why_military" ) );
+    if ( !overhead && rule.ignore_height ) parts.push( I18n.get( "replay.why_height" ) );
     if ( !rule.saved ) parts.push( I18n.get( "replay.why_now" ) );
     return parts.join( " " );
   },
@@ -381,7 +383,7 @@ const Replay = {
     const now = [ when ];
     if ( place.altitude_ft !== null ) now.push( Units.height( place.altitude_ft ) );
     if ( place.near.db !== null && this.rule && this.rule.mode !== "overhead" ) {
-      const level = place.near.counts ? "replay.loud_counts" : place.near.db < this.leastDb ? "replay.loud_none" : "replay.loud_less";
+      const level = place.near.counts ? ( place.near.db < this.rule.heard_above_db ? "replay.loud_anyway" : "replay.loud_counts" ) : place.near.db < this.leastDb ? "replay.loud_none" : "replay.loud_less";
       now.push( this.fill( level , { db: place.near.db.toFixed( 0 ) } ) );
     }
     Dom.text( Dom.get( "replay-now" ) , now.join( " · " ) );

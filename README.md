@@ -66,6 +66,14 @@ Over the API these are `heard_above_db` and `lead_minutes`. The older
 `sensitivity`, 1 to 5, still works and stands for 60, 54, 48, 42 and 36 dB; when
 both are sent, `heard_above_db` is used.
 
+Two switches under the hearing level make exceptions to it. A height limit still
+leaves out whatever is above it.
+
+| Switch | Meaning |
+|---|---|
+| Always include military aircraft that cross the zone | On for every zone until you switch it off. One whose path crosses the zone counts however high or quiet it is. Over the API: `military_overhead` |
+| Ignore height when judging loudness | Off at first. Loudness goes only by how far to the side an aircraft passes, so everything that crosses the zone counts, and much that passes near it. Over the API: `ignore_height` |
+
 **Wait for turning aircraft to straighten out** is on for every zone until you
 switch it off. An aircraft in a turn points at many places
 it never goes to, so it only counts when it would pass whether the turn ended now
@@ -164,6 +172,11 @@ and the line below it says so.
   neither do zones that are off or waiting to be started, which are outlined in
   gray. With the toolbar, one that is off shows its area while you move it or
   have one of its menus open.
+- An aircraft that crosses a zone without being due an alert says why in its
+  details and on its dots: too quiet, with the estimate and what the zone needs,
+  too high, not military, outside the alert times, still turning, or not yet
+  within the warning time. While the page stays open, its details keep saying so
+  for 15 minutes after it has passed.
 - A dot marks each place a line crosses a zone's edge: filled going in, hollow
   coming out. Every crossing is marked, even one that would not alert, such as
   an aircraft above the zone's height limit.

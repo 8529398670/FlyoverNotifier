@@ -215,3 +215,18 @@ func TestTheTurnSettingsOfAZone( t *testing.T ) {
 		if status := change( wrong ); status != 400 { t.Errorf( "%v: %d" , wrong , status ) }
 	}
 }
+
+func TestTheExceptionsToHearing( t *testing.T ) {
+	fixture := newAuthFixture( t )
+	alice := fixture.signIn( t , fixture.alice.ID )
+	id := make201( t , alice , "/api/zones" , zoneBody( "Home" , nil ) )
+	expect := func( changes fiber.Map , military bool , height bool ) {
+		t.Helper()
+		status , row := send( t , alice , "/api/zones/" + id , zoneBody( "Home" , changes ) )
+		if status != 200 || row[ "military_overhead" ] != military || row[ "ignore_height" ] != height { t.Fatalf( "%d %v" , status , row ) }
+	}
+	expect( nil , true , false )
+	expect( fiber.Map{ "military_overhead": false , "ignore_height": true } , false , true )
+	expect( nil , false , true )
+	expect( fiber.Map{ "military_overhead": true , "ignore_height": false } , true , false )
+}

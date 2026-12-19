@@ -35,6 +35,10 @@ type ReplayRule struct {
 	// something about where they were.
 	ElevationFt   float64 `json:"elevation_ft"`
 	MaxAltitudeFt float64 `json:"max_altitude_ft,omitempty"`
+	// OverheadCounts is whether crossing the zone was enough for this aircraft,
+	// and IgnoreHeight whether its height was left out of how loud it was.
+	OverheadCounts bool `json:"overhead_counts,omitempty"`
+	IgnoreHeight   bool `json:"ignore_height,omitempty"`
 }
 
 // AlertReplay is the flight behind one alert: the path that was predicted when

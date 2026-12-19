@@ -2141,9 +2141,11 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 | `elevation_ft` | number | no | -1500 to 30000 | The ground's height above sea level, in feet. POST /api/elevation looks it up. |
 | `enabled` | boolean | yes |  | Changing it is for good: it ends a switch from POST /api/zones/{zone_id}/switch (zones_switch over MCP). |
 | `heard_above_db` | number or null | no | 20 to 90 | For hearing and military: the least estimated level at the zone's edge that counts, in dB. Lower counts more aircraft; 48 is normal. Left out, sensitivity decides. With neither, a new zone gets 48 and a change leaves it as it was. |
+| `ignore_height` | boolean or null | no |  | For hearing and military: judge how loud an aircraft is only by how far to the side it passes, as if it flew low. Everything that crosses the zone then counts, and much that passes near it. max_altitude_ft still applies. false when a new one leaves it out; left out of a change, it stays as it was. |
 | `ipb` | boolean | yes |  | Send through iPB. |
 | `lead_minutes` | number | yes | 0.5 to 20 | How many minutes' warning to aim for. Parts of a minute are fine. The longer it is, the less certain the pass. |
 | `max_altitude_ft` | number | no | 0 to 100000 | Leave out aircraft passing higher than this, in feet above sea level. 0 is no limit. |
+| `military_overhead` | boolean or null | no |  | For hearing and military: a military aircraft whose path crosses the zone counts however high or quiet it is. max_altitude_ft still applies. true when a new one leaves it out; left out of a change, it stays as it was. |
 | `mode` | string | yes | one of `hearing`, `overhead`, `military` | hearing: probably loud enough to hear from the zone. overhead: the path crosses the zone. military: like hearing, for military aircraft only. |
 | `name` | string | yes | 1 to 80 characters |  |
 | `points` | array of object | no |  | A polygon's 3-100 corners in order, the first not repeated. |
@@ -2225,6 +2227,7 @@ Like GET /api/zones/hearable, for settings that are still being chosen. Nothing 
 | `device_id` | string | no | at most 64 characters | For follow: the device it goes around, empty for whichever said last where it is. |
 | `elevation_ft` | number | no | -1500 to 30000 |  |
 | `heard_above_db` | number or null | no | 20 to 90 | As for POST /api/zones. |
+| `ignore_height` | boolean | no |  | As for POST /api/zones. |
 | `kind` | string | no | one of `fighter`, `military_heavy`, `heavy`, `airliner`, `regional`, `business_jet`, `turboprop`, `helicopter`, `piston`, `quiet` | What the aircraft sounds like: kind in GET /api/aircraft (aircraft_list over MCP). |
 | `max_altitude_ft` | number | no | 0 to 100000 | Above sea level. 0 is no limit. |
 | `mode` | string | yes | one of `hearing`, `overhead`, `military` |  |
@@ -2289,7 +2292,7 @@ After that long it goes back by itself to what it would have been: a zone that i
 
 ## zones_update
 
-Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only and the two numbers that go with it, pushover, urgency, sound, alert_when and device_id stay as they were.
+Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only and the two numbers that go with it, military_overhead, ignore_height, pushover, urgency, sound, alert_when and device_id stay as they were.
 
 |  |  |
 |---|---|
@@ -2310,9 +2313,11 @@ Replaces every setting of the zone, so send them all. Left out, the hearing leve
 | `elevation_ft` | number | no | -1500 to 30000 | The ground's height above sea level, in feet. POST /api/elevation looks it up. |
 | `enabled` | boolean | yes |  | Changing it is for good: it ends a switch from POST /api/zones/{zone_id}/switch (zones_switch over MCP). |
 | `heard_above_db` | number or null | no | 20 to 90 | For hearing and military: the least estimated level at the zone's edge that counts, in dB. Lower counts more aircraft; 48 is normal. Left out, sensitivity decides. With neither, a new zone gets 48 and a change leaves it as it was. |
+| `ignore_height` | boolean or null | no |  | For hearing and military: judge how loud an aircraft is only by how far to the side it passes, as if it flew low. Everything that crosses the zone then counts, and much that passes near it. max_altitude_ft still applies. false when a new one leaves it out; left out of a change, it stays as it was. |
 | `ipb` | boolean | yes |  | Send through iPB. |
 | `lead_minutes` | number | yes | 0.5 to 20 | How many minutes' warning to aim for. Parts of a minute are fine. The longer it is, the less certain the pass. |
 | `max_altitude_ft` | number | no | 0 to 100000 | Leave out aircraft passing higher than this, in feet above sea level. 0 is no limit. |
+| `military_overhead` | boolean or null | no |  | For hearing and military: a military aircraft whose path crosses the zone counts however high or quiet it is. max_altitude_ft still applies. true when a new one leaves it out; left out of a change, it stays as it was. |
 | `mode` | string | yes | one of `hearing`, `overhead`, `military` | hearing: probably loud enough to hear from the zone. overhead: the path crosses the zone. military: like hearing, for military aircraft only. |
 | `name` | string | yes | 1 to 80 characters |  |
 | `points` | array of object | no |  | A polygon's 3-100 corners in order, the first not repeated. |

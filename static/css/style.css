@@ -686,6 +686,7 @@ body:has(.view-active #zone-form-card:not([hidden])) .toast-container { margin-b
 .flight-value { font-weight: 600; font-variant-numeric: tabular-nums; }
 .flight-impact { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0.625rem; border-radius: var(--app-radius); background: var(--app-btn-danger); color: var(--app-btn-danger-fg); }
 .flight-impact .flight-label { color: inherit; }
+.flight-skip { padding: 0.5rem 0.625rem; border: 1px dashed #8e24aa; border-radius: var(--app-radius); font-size: 0.8125rem; }
 .flight-impact .flight-value { flex: none; font-size: 0.9375rem; }
 .flight-route { display: grid; grid-template-columns: 1fr 2.5rem 1fr; gap: 0.5rem; }
 .flight-end:last-child { text-align: right; }
