@@ -88,8 +88,12 @@ func TestEachZoneAlertsItsOwnWay( t *testing.T ) {
 		sent[ told.Name ] = told
 	} )
 	now := time.Now()
-	coming := func( adsb.Choice ) []adsb.Aircraft { return []adsb.Aircraft{ *flying( now , 270 , 3000 , 90 ) } }
-	if _ , err = engine.lookAt( instance.IID , store , coming , now ); err != nil { t.Fatal( err ) }
+	coming := func( adsb.Choice ) []adsb.Aircraft { return []adsb.Aircraft{ *flying( now , 270 , 2200 , 90 ) } }
+	// Two reports this close are enough.
+	for range 2 {
+		now = now.Add( 5 * time.Second )
+		if _ , err = engine.lookAt( instance.IID , store , coming , now ); err != nil { t.Fatal( err ) }
+	}
 	if len( sent ) != 2 { t.Fatalf( "%v" , sent ) }
 	if loud := sent[ "Loud" ]; loud.Push || loud.IPB == false || loud.Pushover == false || loud.Urgency != models.UrgencyEmergency || loud.Sound != "siren" { t.Fatalf( "%v" , loud ) }
 	if plain := sent[ "Plain" ]; plain.Push == false || plain.IPB || plain.Pushover || plain.Sound != "" { t.Fatalf( "%v" , plain ) }

@@ -236,6 +236,46 @@ const FlyoverMap = {
     }
     this.askCredit();
     this.poll();
+    this.openLink();
+  },
+
+  // ---- the aircraft an alert is about
+
+  // The hex of the one to open as soon as it is drawn.
+  linked: "",
+
+  // An alert opens /map?aircraft=...&alert=... (server/flyover/message.go).
+  // The address is cleaned at once, so a reload does not do it again.
+  async openLink() {
+    const link = new URLSearchParams( window.location.search );
+    const hex = link.get( "aircraft" );
+    if ( !hex ) return;
+    window.history.replaceState( null , "" , window.location.pathname );
+    try {
+      // With no box this is everything around the person and their zones.
+      const payload = await Api.request( "/api/aircraft" );
+      const aircraft = payload.aircraft.find( ( each ) => each.hex === hex );
+      if ( aircraft ) {
+        this.linked = hex;
+        this.map.setView( this.at( aircraft ) , Math.max( this.map.getZoom() , 12 ) );
+        this.poll();
+        return;
+      }
+      // It has gone: its flight is under Past alerts.
+      const past = await Api.request( "/api/alerts" );
+      const alert = past.alerts.find( ( each ) => each.id === link.get( "alert" ) );
+      if ( alert ) {
+        Nav.show( "alerts" );
+        Replay.open( alert );
+      } else Dom.toast( I18n.get( "map.aircraft_gone" ) );
+    } catch ( error ) { App.showError( error.message ); }
+  },
+
+  openLinked() {
+    if ( !this.linked || !this.markers[ this.linked ] ) return;
+    const hex = this.linked;
+    this.linked = "";
+    this.focus( hex );
   },
 
   // Where to open: where it was left, else the zones.
@@ -372,6 +412,7 @@ const FlyoverMap = {
     } );
     this.drawComing( payload.aircraft );
     this.drawStatus( payload );
+    this.openLinked();
   },
 
   drawStatus( payload ) {

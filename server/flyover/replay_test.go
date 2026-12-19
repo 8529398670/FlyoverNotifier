@@ -67,9 +67,9 @@ func TestAnAlertsFlightIsRecorded( t *testing.T ) {
 
 	// What there is of one is kept as the server stops.
 	later := start.Add( time.Hour )
-	coming := func( adsb.Choice ) []adsb.Aircraft { return []adsb.Aircraft{ *flying( later , 270 , 9000 , 90 ) } }
+	coming := func( adsb.Choice ) []adsb.Aircraft { return []adsb.Aircraft{ *flying( later , 270 , 11000 - 100 * later.Sub( start.Add( time.Hour ) ).Seconds() , 90 ) } }
 	live.Set( instance.IID , user.ID , "" , Spot{ Point: home , At: time.Now() } )
-	for range 2 {
+	for range 5 {
 		if _ , err = engine.lookAt( instance.IID , store , coming , later ); err != nil { t.Fatal( err ) }
 		later = later.Add( 5 * time.Second )
 	}

@@ -38,8 +38,14 @@ func TestAWatchAlertsUntilItEnds( t *testing.T ) {
 	alerts := func( store *db.Store ) ( sent int , asked int , learning int ) {
 		engine := NewEngine( manager , settings , adsb.New( manager.Control() , settings ) , NewLive() , NewViews() , func( string , *models.Zone , *models.FlyoverAlert ) { sent++ } )
 		engine.seeded[ instance.IID ] = true
-		askers , look_err := engine.lookAt( instance.IID , store , func( adsb.Choice ) []adsb.Aircraft { return []adsb.Aircraft{ *flying( now , 270 , 5000 , 90 ) } } , now )
-		if look_err != nil { t.Fatal( look_err ) }
+		askers := []adsb.Asker{}
+		// Reported every 10 seconds until it is confirmed, the last time now.
+		for before := 20; before >= 0; before -= 10 {
+			at := now.Add( -time.Duration( before ) * time.Second )
+			var look_err error
+			askers , look_err = engine.lookAt( instance.IID , store , func( adsb.Choice ) []adsb.Aircraft { return []adsb.Aircraft{ *flying( at , 270 , 5000 + 100 * float64( before ) , 90 ) } } , at )
+			if look_err != nil { t.Fatal( look_err ) }
+		}
 		for _ , asker := range askers { asked , learning = asked + len( asker.Areas ) , learning + len( asker.Learning ) }
 		if len( engine.traffic.passing ) != 1 { t.Fatalf( "%d visits are being learned from" , len( engine.traffic.passing ) ) }
 		return

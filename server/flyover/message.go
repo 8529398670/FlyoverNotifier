@@ -3,6 +3,7 @@ package flyover
 import (
 	fmt "fmt"
 	math "math"
+	url "net/url"
 	strconv "strconv"
 	strings "strings"
 	time "time"
@@ -17,6 +18,13 @@ const metersPerMile = 1609.344
 type Words func( key string ) string
 
 var compass = []string{ "n" , "ne" , "e" , "se" , "s" , "sw" , "w" , "nw" }
+
+// Link is the page an alert opens: the map at its aircraft, or the replay of
+// the alert once the aircraft is out of reach (static/js/flyover_map.js).
+func Link( alert *models.FlyoverAlert ) ( path string ) {
+	path = "/map?" + url.Values{ "aircraft": { alert.Hex } , "alert": { alert.ID } }.Encode()
+	return
+}
 
 // Text is an alert's title and body, in the person's units.
 func Text( words Words , alert *models.FlyoverAlert , units string , now time.Time ) ( title string , body string ) {

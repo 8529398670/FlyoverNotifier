@@ -195,6 +195,17 @@ Empty switches Pushover off.
 
 An aircraft alerts once per zone, and again only after 15 minutes away.
 
+An alert is sent only once the pass is confirmed: at least three position
+reports in a row, over 20 seconds or more, all have to predict it. This starts
+before the warning time, so it does not shorten the warning. Two exceptions:
+
+- Light aircraft and helicopters turn often, so they alert only when they are
+  30 seconds or less from crossing the zone's edge or being heard there.
+- An aircraft first heard less than 15 seconds away needs two reports.
+
+Tapping an alert opens the map at that aircraft, with its details open. Once it
+is out of range, the alert's replay opens instead.
+
 ### Replaying an alert
 
 **Replay**, beside each alert under **Past alerts**, plays the flight on a map:

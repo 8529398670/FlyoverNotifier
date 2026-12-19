@@ -464,7 +464,7 @@ func sendAlert( manager *instances.Manager , notifier *push.Notifier , lang *lan
 		notifier.Send( scope , zone.UserID , push.Message{
 			Title: title,
 			Body:  body,
-			Path:  "/map",
+			Path:  flyover.Link( alert ),
 			Tag:   zone.ID + "-" + alert.Hex,
 			Until: alert.PassAt,
 			Urgency: zone.Urgency,

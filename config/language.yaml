@@ -1015,6 +1015,8 @@ map:
   status_down: "No aircraft source is answering right now, so some may be missing."
   coming_heading: "On the way"
   coming_empty: "Nothing heading your way."
+  # An alert was tapped, and neither its aircraft nor the alert is there.
+  aircraft_gone: "That aircraft is no longer in range."
   # One aircraft on its way to one zone.
   coming_line: "{zone}: {when}, {where}, {altitude}"
   over: "passing over"

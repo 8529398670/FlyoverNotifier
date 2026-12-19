@@ -20,10 +20,21 @@ const (
 	// cooldown is how long an aircraft must have stopped counting for a zone
 	// before it can alert there again: a circling one alerts once.
 	cooldown = 15 * time.Minute
-	// agreeing is how many position reports in a row must predict the pass,
-	// unless it is closer than soon: one wild report should not wake anyone.
-	agreeing = 2
-	soon     = time.Minute
+	// A pass is confirmed when this many position reports in a row, over at
+	// least confirmFor, all predict it: an aircraft in a turn points at a zone
+	// for a moment without ever going there.
+	agreeing   = 3
+	confirmFor = 20 * time.Second
+	// confirmEarly is how long before the warning time a pass is first looked
+	// for, so that confirming it does not use up the warning.
+	confirmEarly = 45 * time.Second
+	// Light aircraft and helicopters turn as they like, so their passes are
+	// only believed this close to starting.
+	wanderingWithin = 30 * time.Second
+	// One first heard this close has no time to be confirmed in full, and
+	// needs only agreeingLate reports.
+	soon         = 15 * time.Second
+	agreeingLate = 2
 	// fastestKt is what the questions to the sources allow for.
 	fastestKt = 600
 	// aroundNm is how far around a person aircraft are shown.
@@ -38,8 +49,10 @@ type Alerter func( scope string , zone *models.Zone , alert *models.FlyoverAlert
 
 // sighting is one aircraft at one zone.
 type sighting struct {
-	reports int
-	lastFix time.Time
+	// reports is how many in a row predicted the pass, from firstFix to lastFix.
+	reports  int
+	firstFix time.Time
+	lastFix  time.Time
 	// counted is when it last counted for the zone, alerted when it was told.
 	counted time.Time
 	alerted time.Time
@@ -155,7 +168,7 @@ func WantedFor( zone *models.Zone , spot Spot , has_spot bool ) ( wanted Wanted 
 
 // AreaFor is the circle of aircraft that could matter to a zone.
 func AreaFor( wanted Wanted ) ( area adsb.Area ) {
-	reach := ( wanted.Shape.ReachM + audibleMostM ) / geo.MetersPerNm + wanted.Lead.Hours() * fastestKt
+	reach := ( wanted.Shape.ReachM + audibleMostM ) / geo.MetersPerNm + ( wanted.Lead + confirmEarly ).Hours() * fastestKt
 	area = adsb.Area{ Lat: wanted.Shape.Plane.Origin.Lat , Lon: wanted.Shape.Plane.Origin.Lon , RadiusNm: int( math.Min( math.Ceil( reach ) , adsb.MaxRadiusNm ) ) }
 	return
 }
@@ -256,16 +269,18 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 		seen := aircraft( choice )
 		engine.traffic.observe( scope , zone , seen , engine.feed.Waiting( area , choice ) == false && engine.feed.Healthy( area , choice ) , now )
 		if alerting == false { continue }
+		early := wanted
+		early.Lead += confirmEarly
 		for index := range seen {
 			each := &seen[ index ]
 			if zone.Mode == models.ModeMilitary && each.Military == false { continue }
-			pass , found := Predict( each , wanted , now )
+			pass , found := Predict( each , early , now )
 			if found == false {
 				engine.missed( zone , each )
 				continue
 			}
 			if zone.AlertsAt( now.Add( pass.StartsIn ) ) == false { continue }
-			if engine.due( zone , each , &pass , now ) == false { continue }
+			if engine.due( zone , each , &pass , wanted.Lead , now ) == false { continue }
 			alert := newAlert( zone , each , &pass , now )
 			alert.Recorded = true
 			if save_err := models.SaveFlyoverAlert( store , alert ); save_err != nil {
@@ -346,8 +361,9 @@ func ( engine *Engine ) seed( scope string , store *db.Store , now time.Time ) (
 	return
 }
 
-// due is whether this is the moment to alert about a predicted pass.
-func ( engine *Engine ) due( zone *models.Zone , aircraft *adsb.Aircraft , pass *Pass , now time.Time ) ( result bool ) {
+// due is whether this is the moment to alert about a predicted pass: it is
+// confirmed, and within the warning time.
+func ( engine *Engine ) due( zone *models.Zone , aircraft *adsb.Aircraft , pass *Pass , lead time.Duration , now time.Time ) ( result bool ) {
 	key := sightingKey{ zone.ID , aircraft.Hex }
 	seen := engine.sightings[ key ]
 	if seen == nil {
@@ -356,11 +372,21 @@ func ( engine *Engine ) due( zone *models.Zone , aircraft *adsb.Aircraft , pass 
 	}
 	if seen.alerted.IsZero() == false && now.Sub( seen.counted ) > cooldown { *seen = sighting{} }
 	if aircraft.SeenAt.After( seen.lastFix ) {
+		if seen.reports == 0 { seen.firstFix = aircraft.SeenAt }
 		seen.lastFix = aircraft.SeenAt
 		seen.reports++
 	}
 	seen.counted = now
-	result = seen.alerted.IsZero() && ( seen.reports >= agreeing || pass.StartsIn < soon )
+	if seen.alerted.IsZero() == false || pass.StartsIn > lead { return }
+	if wanders( KindOf( aircraft ) ) && pass.StartsIn > wanderingWithin { return }
+	result = seen.reports >= agreeing && seen.lastFix.Sub( seen.firstFix ) >= confirmFor
+	if pass.StartsIn < soon && seen.reports >= agreeingLate { result = true }
+	return
+}
+
+// wanders is whether a kind of aircraft seldom holds a course for long.
+func wanders( kind string ) ( result bool ) {
+	result = kind == KindPiston || kind == KindHelicopter
 	return
 }
 
