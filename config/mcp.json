@@ -4737,6 +4737,7 @@
             "type": "number"
           },
           "enabled": {
+            "description": "Changing it is for good: it ends a switch from POST /api/zones/{zone_id}/switch (zones_switch over MCP).",
             "type": "boolean"
           },
           "ipb": {
@@ -5048,6 +5049,44 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Turn a zone on or off for a while"
+      },
+      "description": "After that long it goes back by itself to what it would have been: a zone that is on until five and is turned off for half an hour comes back on, and still goes off at five. A zone whose alert_when is times or started alerts about everything while it is turned on this way, in quiet hours too. switch_at says when it goes back; for started, watch_until does.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "description": "true turns it on for that long, false off.",
+            "type": "boolean"
+          },
+          "minutes": {
+            "description": "How long from now, up to 365 days.",
+            "maximum": 525600,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "zone_id": {
+            "description": "The zone's id, from GET /api/zones (zones_list over MCP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "minutes",
+          "zone_id"
+        ],
+        "type": "object"
+      },
+      "name": "zones_switch",
+      "route": "POST /api/zones/{zone_id}/switch",
+      "title": "Turn a zone on or off for a while"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Change a zone"
       },
       "description": "Replaces every setting of the zone, so send them all. Left out, steady_only, pushover, urgency, sound, alert_when and device_id stay as they were.",
@@ -5109,6 +5148,7 @@
             "type": "number"
           },
           "enabled": {
+            "description": "Changing it is for good: it ends a switch from POST /api/zones/{zone_id}/switch (zones_switch over MCP).",
             "type": "boolean"
           },
           "ipb": {
@@ -5304,8 +5344,8 @@
         "additionalProperties": false,
         "properties": {
           "minutes": {
-            "description": "How long to watch from now, up to a day. 0 stops.",
-            "maximum": 1440,
+            "description": "How long to watch from now, up to 365 days. 0 stops.",
+            "maximum": 525600,
             "minimum": 0,
             "type": "integer"
           },

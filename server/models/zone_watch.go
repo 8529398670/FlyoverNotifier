@@ -172,6 +172,7 @@ func WatchZone( store *db.Store , user_id uint64 , zone_id string , length time.
 			mutate_err = db.ErrNotFound
 			return
 		}
+		found.settle( now )
 		found.WatchUntil = nil
 		if length > 0 {
 			until := now.Add( length ).UTC()

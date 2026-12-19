@@ -73,9 +73,33 @@ func TestAZoneHasItsOwnTimesAndWatch( t *testing.T ) {
 	if status , reply := send( t , alice , zone + "/watch" , fiber.Map{ "minutes": 0 } ); status != 200 || reply[ "watch_until" ] != nil { t.Fatalf( "%d %v" , status , reply ) }
 
 	if status , _ := send( t , bob , zone + "/watch" , fiber.Map{ "minutes": 5 } ); status != 404 { t.Fatal( status ) }
-	if status , _ := send( t , alice , zone + "/watch" , fiber.Map{ "minutes": 1441 } ); status != 400 { t.Fatal( status ) }
+	if status , _ := send( t , alice , zone + "/watch" , fiber.Map{ "minutes": 525601 } ); status != 400 { t.Fatal( status ) }
 	for _ , wrong := range []fiber.Map{ { "alert_when": "never" } , { "alert_when": "times" , "time_zone": "UTC" } , { "alert_when": "times" , "windows": windows } , { "alert_when": "started" , "watch_minutes": 1441 } } {
 		if status , reply := send( t , alice , zone , zoneBody( "Home" , wrong ) ); status != 400 { t.Fatalf( "%v: %d %v" , wrong , status , reply ) }
+	}
+}
+
+func TestAZoneIsSwitchedForAWhile( t *testing.T ) {
+	fixture := newAuthFixture( t )
+	other , _ := models.CreateUser( fixture.store , "Bob" , models.RoleUser )
+	alice , bob := fixture.signIn( t , fixture.alice.ID ) , fixture.signIn( t , other.ID )
+	zone := "/api/zones/" + make201( t , alice , "/api/zones" , zoneBody( "Home" , nil ) )
+	turn := func( on bool , minutes int ) ( reply map[ string ]any ) {
+		status , reply := send( t , alice , zone + "/switch" , fiber.Map{ "enabled": on , "minutes": minutes } )
+		if status != 200 { t.Fatalf( "%d %v" , status , reply ) }
+		return
+	}
+	if reply := turn( false , 1500 ); reply[ "enabled" ] != false || reply[ "switch_at" ] == nil || reply[ "switch_minutes" ] != 1500.0 { t.Fatalf( "%v" , reply ) }
+	// Renamed, it still comes back on. Switched by hand, it is for good.
+	if _ , reply := send( t , alice , zone , zoneBody( "House" , fiber.Map{ "enabled": false } ) ); reply[ "switch_at" ] == nil { t.Fatalf( "%v" , reply ) }
+	if _ , reply := send( t , alice , zone , zoneBody( "House" , nil ) ); reply[ "enabled" ] != true || reply[ "switch_at" ] != nil { t.Fatalf( "%v" , reply ) }
+	// One that alerts only when started is started, and that is what ends.
+	send( t , alice , zone , zoneBody( "House" , fiber.Map{ "alert_when": "started" , "enabled": false } ) )
+	if reply := turn( true , 2 ); reply[ "enabled" ] != true || reply[ "watch_until" ] == nil || reply[ "switch_at" ] != nil { t.Fatalf( "%v" , reply ) }
+
+	if status , _ := send( t , bob , zone + "/switch" , fiber.Map{ "enabled": true , "minutes": 5 } ); status != 404 { t.Fatal( status ) }
+	for _ , minutes := range []int{ 0 , 525601 } {
+		if status , _ := send( t , alice , zone + "/switch" , fiber.Map{ "enabled": true , "minutes": minutes } ); status != 400 { t.Fatal( status ) }
 	}
 }
 

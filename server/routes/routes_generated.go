@@ -1695,6 +1695,12 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
 	} , handlers.restoreZone , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/zones/{zone_id}/switch" , apidoc.Op{
+		Summary: "Turn a zone on or off for a while",
+		Description: "After that long it goes back by itself to what it would have been: a zone that is on until five and is turned off for half an hour comes back on, and still goes off at five. A zone whose alert_when is times or started alerts about everything while it is turned on this way, in quiet hours too. switch_at says when it goes back; for started, watch_until does.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.switchZone , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/zones/{zone_id}/watch" , apidoc.Op{
 		Summary: "Watch a zone for a while",
 		Description: "For that long, the zone alerts about every aircraft that reaches it, whatever its alert_when says, and in quiet hours. Then it goes back to its settings by itself. A zone that is switched off stays off. The server does the watching: no page needs to stay open, except for a zone that follows you. Starting again replaces the time that was left.",
@@ -2446,6 +2452,11 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Name: "zones_restore",
 		Title: "Put a deleted zone back",
 		Description: "Undoes a delete from the last 10 minutes.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/zones/{zone_id}/switch" , handlers.switchZone , mcp.Tool{
+		Name: "zones_switch",
+		Title: "Turn a zone on or off for a while",
+		Description: "After that long it goes back by itself to what it would have been: a zone that is on until five and is turned off for half an hour comes back on, and still goes off at five. A zone whose alert_when is times or started alerts about everything while it is turned on this way, in quiet hours too. switch_at says when it goes back; for started, watch_until does.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/zones/{zone_id}" , handlers.updateZone , mcp.Tool{
 		Name: "zones_update",

@@ -4556,6 +4556,7 @@ Text, as `text/plain`.
 | GET | [`/api/zones/{zone_id}/analysis`](#get-apizoneszone_idanalysis) | What usually flies near one of your zones | browser session or API key, anyone signed in |
 | POST | [`/api/zones/{zone_id}/delete`](#post-apizoneszone_iddelete) | Delete a zone | browser session or API key, anyone signed in |
 | POST | [`/api/zones/{zone_id}/restore`](#post-apizoneszone_idrestore) | Put a deleted zone back | browser session or API key, anyone signed in |
+| POST | [`/api/zones/{zone_id}/switch`](#post-apizoneszone_idswitch) | Turn a zone on or off for a while | browser session or API key, anyone signed in |
 | POST | [`/api/zones/{zone_id}/watch`](#post-apizoneszone_idwatch) | Watch a zone for a while | browser session or API key, anyone signed in |
 
 ### GET /api/admin/place-providers
@@ -5345,7 +5346,7 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 | `device_id` | string or null | no | at most 64 characters | For follow: go around this one device, by the device_id it sends to POST /api/location. Empty goes around whichever device said last where it is. Left out of a change, it stays as it was. |
 | `device_name` | string | no | at most 80 characters | What to call that device. Only read with device_id. |
 | `elevation_ft` | number | no | -1500 to 30000 | The ground's height above sea level, in feet. POST /api/elevation looks it up. |
-| `enabled` | boolean | yes |  |  |
+| `enabled` | boolean | yes |  | Changing it is for good: it ends a switch from POST /api/zones/{zone_id}/switch (zones_switch over MCP). |
 | `ipb` | boolean | yes |  | Send through iPB. |
 | `lead_minutes` | integer | yes | 1 to 10 | How many minutes' warning to aim for. |
 | `max_altitude_ft` | number | no | 0 to 100000 | Leave out aircraft passing higher than this, in feet above sea level. 0 is no limit. |
@@ -5431,7 +5432,7 @@ Replaces every setting of the zone, so send them all. Left out, steady_only, pus
 | `device_id` | string or null | no | at most 64 characters | For follow: go around this one device, by the device_id it sends to POST /api/location. Empty goes around whichever device said last where it is. Left out of a change, it stays as it was. |
 | `device_name` | string | no | at most 80 characters | What to call that device. Only read with device_id. |
 | `elevation_ft` | number | no | -1500 to 30000 | The ground's height above sea level, in feet. POST /api/elevation looks it up. |
-| `enabled` | boolean | yes |  |  |
+| `enabled` | boolean | yes |  | Changing it is for good: it ends a switch from POST /api/zones/{zone_id}/switch (zones_switch over MCP). |
 | `ipb` | boolean | yes |  | Send through iPB. |
 | `lead_minutes` | integer | yes | 1 to 10 | How many minutes' warning to aim for. |
 | `max_altitude_ft` | number | no | 0 to 100000 | Leave out aircraft passing higher than this, in feet above sea level. 0 is no limit. |
@@ -5546,6 +5547,36 @@ Undoes a delete from the last 10 minutes.
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
 
+### POST /api/zones/{zone_id}/switch
+
+Turn a zone on or off for a while
+
+After that long it goes back by itself to what it would have been: a zone that is on until five and is turned off for half an hour comes back on, and still goes off at five. A zone whose alert_when is times or started alerts about everything while it is turned on this way, in quiet hours too. switch_at says when it goes back; for started, watch_until does.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`zones_switch`](mcp.md#zones_switch) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `zone_id` | path | string | yes |  | The zone's id, from GET /api/zones (zones_list over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `enabled` | boolean | yes |  | true turns it on for that long, false off. |
+| `minutes` | integer | yes | 1 to 525600 | How long from now, up to 365 days. |
+
+**Reply 200**: Success
+
+[`Zone`](#zone).
+
 ### POST /api/zones/{zone_id}/watch
 
 Watch a zone for a while
@@ -5569,7 +5600,7 @@ For that long, the zone alerts about every aircraft that reaches it, whatever it
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-| `minutes` | integer | yes | 0 to 1440 | How long to watch from now, up to a day. 0 stops. |
+| `minutes` | integer | yes | 0 to 525600 | How long to watch from now, up to 365 days. 0 stops. |
 
 **Reply 200**: Success
 
@@ -7446,6 +7477,8 @@ One of these:
 | `shape` | string | yes | one of `circle`, `polygon`, `follow` |  |
 | `sound` | string | yes |  | What Pushover plays, empty for your usual one. |
 | `steady_only` | boolean | yes |  | Whether an aircraft that is turning has to straighten toward the zone, or be coming however the turn ends, before it counts. |
+| `switch_at` | string (date-time) or null | yes |  | When it next switches itself off, or on when it is off. Null for never. |
+| `switch_minutes` | integer | yes |  | How long it was last switched on or off for, to offer again. |
 | `time_zone` | string | yes |  |  |
 | `urgency` | string | yes | one of `quiet`, `normal`, `high`, `emergency` |  |
 | `waiting` | boolean | yes |  | True for a follow zone with no position from the last 10 minutes: it is watching nothing. |

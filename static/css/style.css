@@ -606,6 +606,13 @@ body:has(.view-active #zone-form-card:not([hidden])) .toast-container { margin-b
 .map-tool.is-on { background: var(--bs-primary); color: #ffffff; }
 /* The form in a zone's row, inside the list's own card. */
 #all-zones .card { margin-top: 0.5rem; box-shadow: none; }
+.zone-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.5rem; }
+.zone-switch-time { display: flex; gap: 0.4rem; }
+.zone-switch .input-group { width: auto; flex-wrap: nowrap; }
+/* Without the browser's up and down arrows, which leave no room for the digits. */
+.zone-switch .form-control { width: 2.9rem; flex: none; padding-inline: 0.5rem; appearance: textfield; }
+.zone-switch .form-control::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.zone-switch .input-group-text { padding-inline: 0.4rem; }
 .zone-radius { flex: none; width: 6.5rem; }
 /* The place search over the map. What it found lies over what is under it. */
 .places { position: relative; }

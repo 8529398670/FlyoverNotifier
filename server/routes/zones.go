@@ -45,7 +45,7 @@ type zoneFields struct {
 	AlertWhen     *string     `json:"alert_when,omitempty" jsonschema:"enum=any,enum=times,enum=started" jsonschema_description:"When it alerts. any: any time, which a new one that leaves it out does. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. Left out of a change, this, windows and watch_minutes stay as they were. Changing it ends a running watch."`
 	Windows       []models.AlertWindow `json:"windows,omitempty" jsonschema_description:"The times for times, 1 to 10. They need time_zone."`
 	WatchMinutes  int         `json:"watch_minutes,omitempty" jsonschema:"minimum=0,maximum=1440" jsonschema_description:"How long the page's Go button watches the zone for. 60 when left out. It starts nothing itself." error:"a watch lasts at most 24 hours"`
-	Enabled       bool        `json:"enabled"`
+	Enabled       bool        `json:"enabled" jsonschema_description:"Changing it is for good: it ends a switch from POST /api/zones/{zone_id}/switch (zones_switch over MCP)."`
 	Push          bool        `json:"push" jsonschema_description:"Send to your own devices."`
 	IPB           bool        `json:"ipb" jsonschema_description:"Send through iPB."`
 	Pushover      *bool       `json:"pushover,omitempty" jsonschema_description:"Send through Pushover. Left out of a change, it stays as it was."`
@@ -106,6 +106,8 @@ type zoneRow struct {
 	WatchMinutes  int         `json:"watch_minutes"`
 	WatchUntil    *time.Time  `json:"watch_until" jsonschema_description:"When the watch of this zone that is running ends, or null for none."`
 	Enabled       bool        `json:"enabled"`
+	SwitchAt      *time.Time  `json:"switch_at" jsonschema_description:"When it next switches itself off, or on when it is off. Null for never."`
+	SwitchMinutes int         `json:"switch_minutes" jsonschema_description:"How long it was last switched on or off for, to offer again."`
 	Push          bool        `json:"push"`
 	IPB           bool        `json:"ipb"`
 	Pushover      bool        `json:"pushover"`
@@ -131,6 +133,7 @@ func ( handlers *Handlers ) zoneRow( c fiber.Ctx , zone *models.Zone ) ( row zon
 		Enabled: zone.Enabled , Push: zone.Push , IPB: zone.IPB , Pushover: zone.Pushover , Urgency: models.UrgencyOr( zone.Urgency ) , Sound: zone.Sound , CreatedAt: zone.CreatedAt,
 		DeviceID: zone.DeviceID , DeviceName: zone.DeviceName,
 		AlertWhen: zone.WhenOr() , Windows: zone.Windows , WatchMinutes: zone.WatchMinutesOr(),
+		SwitchAt: zone.SwitchAt() , SwitchMinutes: zone.SwitchMinutesOr(),
 	}
 	if row.Windows == nil { row.Windows = []models.AlertWindow{} }
 	if zone.Started( time.Now() ) { row.WatchUntil = zone.WatchUntil }
@@ -307,7 +310,7 @@ func ( handlers *Handlers ) updateZone( c fiber.Ctx , in *updateZoneRequest ) ( 
 
 type watchZoneRequest struct {
 	zoneIDPath
-	Minutes int `json:"minutes" jsonschema:"minimum=0,maximum=1440" jsonschema_description:"How long to watch from now, up to a day. 0 stops." error:"a watch lasts at most 24 hours"`
+	Minutes int `json:"minutes" jsonschema:"minimum=0,maximum=525600" jsonschema_description:"How long to watch from now, up to 365 days. 0 stops." error:"a watch lasts at most 365 days"`
 }
 
 // @route("POST /api/zones/{zone_id}/watch", summary="Watch a zone for a while",
@@ -319,6 +322,29 @@ func ( handlers *Handlers ) watchZone( c fiber.Ctx , in *watchZoneRequest ) ( re
 	zone , watch_err := models.WatchZone( handlers.store( c ) , security.UserFrom( c ).ID , in.ZoneID , time.Duration( in.Minutes ) * time.Minute , time.Now() )
 	if watch_err != nil {
 		err = zoneRefusal( watch_err )
+		return
+	}
+	handlers.zonesChanged( c )
+	row := handlers.zoneRow( c , zone )
+	reply = &row
+	return
+}
+
+type switchZoneRequest struct {
+	zoneIDPath
+	Enabled bool `json:"enabled" jsonschema_description:"true turns it on for that long, false off."`
+	Minutes int  `json:"minutes" jsonschema:"minimum=1,maximum=525600" jsonschema_description:"How long from now, up to 365 days." error:"the time must be 1 minute to 365 days"`
+}
+
+// @route("POST /api/zones/{zone_id}/switch", summary="Turn a zone on or off for a while",
+//     tag="Flyovers", errors=(404,),
+//     description="After that long it goes back by itself to what it would have been: a zone that is on until five and is turned off for half an hour comes back on, and still goes off at five. A zone whose alert_when is times or started alerts about everything while it is turned on this way, in quiet hours too. switch_at says when it goes back; for started, watch_until does.",
+//     mcp="zones_switch",
+// )
+func ( handlers *Handlers ) switchZone( c fiber.Ctx , in *switchZoneRequest ) ( reply *zoneRow , err error ) {
+	zone , switch_err := models.SwitchZone( handlers.store( c ) , security.UserFrom( c ).ID , in.ZoneID , in.Enabled , time.Duration( in.Minutes ) * time.Minute , time.Now() )
+	if switch_err != nil {
+		err = zoneRefusal( switch_err )
 		return
 	}
 	handlers.zonesChanged( c )

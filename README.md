@@ -69,11 +69,19 @@ turn is assumed to go on for a minute and then straighten. Over the API this is
 |---|---|
 | Any time (24/7) | Always |
 | At set times | Only aircraft that reach it in those times, on the days you tick. Up to 10, and one can run past midnight |
-| Only for a while | For the next minutes or hours you type, up to 24 hours, starting when you save. Then it is off until you press **Go** on the zone |
+| Only for a while | For the next minutes or hours you type, up to 24 hours, starting when you save. Then it is off until you turn it on again |
 
 While a zone is started this way it alerts in quiet hours too. **Stop** ends it
 early. The server does the watching, so you can close the page. Over the API:
 `POST /api/zones/{zone_id}/watch` with `minutes`, 0 to stop.
+
+**Turn on for** and **Turn off for**, on each zone's row, switch it for the days,
+hours and minutes typed beside them, up to 365 days. Then it goes back to what it
+would have been: a zone that is on until five and is turned off for half an hour
+comes back on, and still goes off at five. Turned on this way, a zone with set
+times, or only for a while, alerts about everything, in quiet hours too. **Turn
+on** and **Turn off** are for good. Over the API: `POST
+/api/zones/{zone_id}/switch` with `enabled` and `minutes`.
 
 Outside its alert times a zone sends nothing, but keeps learning for the
 Analysis screen. Switching it off stops that too.

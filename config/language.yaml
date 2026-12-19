@@ -1201,7 +1201,7 @@ zones:
   quiet_label: "Quiet hours"
   quiet_from: "From"
   quiet_to: "To"
-  quiet_help: "Alerts in this time are kept under Past alerts and not sent, unless you pressed Go."
+  quiet_help: "Alerts in this time are kept under Past alerts and not sent, unless you started the zone for a while yourself."
   save_button: "Save zone"
   # Opens the form in the zone's row, without its place. Also the form's title.
   alerts_button: "Alert settings"
@@ -1210,9 +1210,18 @@ zones:
   turn_on: "Turn on"
   turn_off: "Turn off"
   badge_off: "Off"
-  badge_not_started: "Off until you press Go"
+  badge_not_started: "Off until you turn it on"
   # {time} is a time of day, with the day when that is not today.
   badge_watched: "Alerting until {time}"
+  badge_on_until: "On until {time}"
+  badge_off_until: "Off until {time}"
+  # The button in front of three fields: days, hours and minutes.
+  switch_on: "Turn on for"
+  switch_off: "Turn off for"
+  switch_days: "days"
+  switch_hours: "hours"
+  switch_minutes: "min"
+  switch_wrong: "Choose a time from 1 minute to 365 days."
   # {length} is one of the watch_ lengths after it.
   watch_go: "Go for {length}"
   watch_stop: "Stop"
@@ -1225,7 +1234,7 @@ zones:
   when_started: "Only for a while"
   when_any_help: "Watched all the time, whether or not this page is open."
   when_times_help: "For aircraft that reach it in these times. You can still press Go on the zone at any other time."
-  when_started_help: "Starts when you save and stops by itself, up to 24 hours later. Press Go on the zone to start it again."
+  when_started_help: "Starts when you save and stops by itself, up to 24 hours later. Turn it on from its row on the Zones screen to start it again."
   when_running_help: "Alerting until {time}. Change the length to start again from now."
   # One set time: days to tick, a start and an end.
   window_label: "Time {number}"

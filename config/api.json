@@ -3880,6 +3880,18 @@
             "description": "Whether an aircraft that is turning has to straighten toward the zone, or be coming however the turn ends, before it counts.",
             "type": "boolean"
           },
+          "switch_at": {
+            "description": "When it next switches itself off, or on when it is off. Null for never.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "switch_minutes": {
+            "description": "How long it was last switched on or off for, to offer again.",
+            "type": "integer"
+          },
           "time_zone": {
             "type": "string"
           },
@@ -3962,6 +3974,8 @@
           "shape",
           "sound",
           "steady_only",
+          "switch_at",
+          "switch_minutes",
           "time_zone",
           "urgency",
           "waiting",
@@ -23705,6 +23719,7 @@
                     "type": "number"
                   },
                   "enabled": {
+                    "description": "Changing it is for good: it ends a switch from POST /api/zones/{zone_id}/switch (zones_switch over MCP).",
                     "type": "boolean"
                   },
                   "ipb": {
@@ -24100,6 +24115,7 @@
                     "type": "number"
                   },
                   "enabled": {
+                    "description": "Changing it is for good: it ends a switch from POST /api/zones/{zone_id}/switch (zones_switch over MCP).",
                     "type": "boolean"
                   },
                   "ipb": {
@@ -24583,6 +24599,96 @@
         ]
       }
     },
+    "/api/zones/{zone_id}/switch": {
+      "post": {
+        "description": "After that long it goes back by itself to what it would have been: a zone that is on until five and is turned off for half an hour comes back on, and still goes off at five. A zone whose alert_when is times or started alerts about everything while it is turned on this way, in quiet hours too. switch_at says when it goes back; for started, watch_until does.",
+        "operationId": "post_api_zones_zone_id_switch",
+        "parameters": [
+          {
+            "description": "The zone's id, from GET /api/zones (zones_list over MCP).",
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "description": "true turns it on for that long, false off.",
+                    "type": "boolean"
+                  },
+                  "minutes": {
+                    "description": "How long from now, up to 365 days.",
+                    "maximum": 525600,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "minutes"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Zone"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Turn a zone on or off for a while",
+        "tags": [
+          "Flyovers"
+        ]
+      }
+    },
     "/api/zones/{zone_id}/watch": {
       "post": {
         "description": "For that long, the zone alerts about every aircraft that reaches it, whatever its alert_when says, and in quiet hours. Then it goes back to its settings by itself. A zone that is switched off stays off. The server does the watching: no page needs to stay open, except for a zone that follows you. Starting again replaces the time that was left.",
@@ -24609,8 +24715,8 @@
                     "type": "string"
                   },
                   "minutes": {
-                    "description": "How long to watch from now, up to a day. 0 stops.",
-                    "maximum": 1440,
+                    "description": "How long to watch from now, up to 365 days. 0 stops.",
+                    "maximum": 525600,
                     "minimum": 0,
                     "type": "integer"
                   }

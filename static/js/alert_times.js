@@ -73,7 +73,7 @@ const AlertTimes = {
 
   // ---- in words
 
-  // Whether someone pressed Go on the zone, and it has not ended.
+  // Whether someone started the zone for a while, and it has not ended.
   watched( zone ) {
     return Boolean( zone.watch_until ) && new Date( zone.watch_until ) > new Date();
   },
@@ -93,6 +93,8 @@ const AlertTimes = {
     const until = new Date( value );
     const options = { hour: "numeric" , minute: "2-digit" };
     if ( until.toDateString() !== new Date().toDateString() ) options.weekday = "short";
+    // A weekday says which day only within the week.
+    if ( until - new Date() > 6 * 86400000 ) Object.assign( options , { month: "short" , day: "numeric" } );
     return until.toLocaleTimeString( [] , options );
   },
 

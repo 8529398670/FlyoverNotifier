@@ -126,6 +126,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`zones_hearable`](#zones_hearable) | [`GET /api/zones/hearable`](api.md#get-apizoneshearable) | any key | Where an aircraft counts as hearable from your zones |
 | [`zones_list`](#zones_list) | [`GET /api/zones`](api.md#get-apizones) | any key | List your zones |
 | [`zones_restore`](#zones_restore) | [`POST /api/zones/{zone_id}/restore`](api.md#post-apizoneszone_idrestore) | any key | Put a deleted zone back |
+| [`zones_switch`](#zones_switch) | [`POST /api/zones/{zone_id}/switch`](api.md#post-apizoneszone_idswitch) | any key | Turn a zone on or off for a while |
 | [`zones_update`](#zones_update) | [`POST /api/zones/{zone_id}`](api.md#post-apizoneszone_id) | any key | Change a zone |
 | [`zones_watch`](#zones_watch) | [`POST /api/zones/{zone_id}/watch`](api.md#post-apizoneszone_idwatch) | any key | Watch a zone for a while |
 
@@ -2137,7 +2138,7 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 | `device_id` | string or null | no | at most 64 characters | For follow: go around this one device, by the device_id it sends to POST /api/location. Empty goes around whichever device said last where it is. Left out of a change, it stays as it was. |
 | `device_name` | string | no | at most 80 characters | What to call that device. Only read with device_id. |
 | `elevation_ft` | number | no | -1500 to 30000 | The ground's height above sea level, in feet. POST /api/elevation looks it up. |
-| `enabled` | boolean | yes |  |  |
+| `enabled` | boolean | yes |  | Changing it is for good: it ends a switch from POST /api/zones/{zone_id}/switch (zones_switch over MCP). |
 | `ipb` | boolean | yes |  | Send through iPB. |
 | `lead_minutes` | integer | yes | 1 to 10 | How many minutes' warning to aim for. |
 | `max_altitude_ft` | number | no | 0 to 100000 | Leave out aircraft passing higher than this, in feet above sea level. 0 is no limit. |
@@ -2230,6 +2231,24 @@ Undoes a delete from the last 10 minutes.
 |---|---|---|---|---|
 | `zone_id` | string | yes |  | The zone's id, from GET /api/zones (zones_list over MCP). |
 
+## zones_switch
+
+After that long it goes back by itself to what it would have been: a zone that is on until five and is turned off for half an hour comes back on, and still goes off at five. A zone whose alert_when is times or started alerts about everything while it is turned on this way, in quiet hours too. switch_at says when it goes back; for started, watch_until does.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/zones/{zone_id}/switch`](api.md#post-apizoneszone_idswitch) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `enabled` | boolean | yes |  | true turns it on for that long, false off. |
+| `minutes` | integer | yes | 1 to 525600 | How long from now, up to 365 days. |
+| `zone_id` | string | yes |  | The zone's id, from GET /api/zones (zones_list over MCP). |
+
 ## zones_update
 
 Replaces every setting of the zone, so send them all. Left out, steady_only, pushover, urgency, sound, alert_when and device_id stay as they were.
@@ -2251,7 +2270,7 @@ Replaces every setting of the zone, so send them all. Left out, steady_only, pus
 | `device_id` | string or null | no | at most 64 characters | For follow: go around this one device, by the device_id it sends to POST /api/location. Empty goes around whichever device said last where it is. Left out of a change, it stays as it was. |
 | `device_name` | string | no | at most 80 characters | What to call that device. Only read with device_id. |
 | `elevation_ft` | number | no | -1500 to 30000 | The ground's height above sea level, in feet. POST /api/elevation looks it up. |
-| `enabled` | boolean | yes |  |  |
+| `enabled` | boolean | yes |  | Changing it is for good: it ends a switch from POST /api/zones/{zone_id}/switch (zones_switch over MCP). |
 | `ipb` | boolean | yes |  | Send through iPB. |
 | `lead_minutes` | integer | yes | 1 to 10 | How many minutes' warning to aim for. |
 | `max_altitude_ft` | number | no | 0 to 100000 | Leave out aircraft passing higher than this, in feet above sea level. 0 is no limit. |
@@ -2292,7 +2311,7 @@ For that long, the zone alerts about every aircraft that reaches it, whatever it
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `minutes` | integer | yes | 0 to 1440 | How long to watch from now, up to a day. 0 stops. |
+| `minutes` | integer | yes | 0 to 525600 | How long to watch from now, up to 365 days. 0 stops. |
 | `zone_id` | string | yes |  | The zone's id, from GET /api/zones (zones_list over MCP). |
 
 ## HTTP only

@@ -103,6 +103,11 @@ type Zone struct {
 	DeviceName string    `json:"device_name,omitempty"`
 	// WatchUntil is when the watch someone started ends, nil for none.
 	WatchUntil *time.Time `json:"watch_until,omitempty"`
+	// Switches is when the zone switches itself over, from on to off or back,
+	// soonest first: see zone_switch.go. SwitchMinutes is how long it was last
+	// switched for.
+	Switches      []time.Time `json:"switches,omitempty"`
+	SwitchMinutes int         `json:"switch_minutes,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	SoftDelete
 }
@@ -214,9 +219,13 @@ func quietAt( from string , to string , time_zone string , now time.Time ) ( qui
 // ones are left out.
 func ListZones( store *db.Store , user_id uint64 ) ( zones []*Zone , err error ) {
 	zones = []*Zone{}
+	now := time.Now()
 	err = store.ForEach( db.BucketZones , func() any { return &Zone{} } , func( _ []byte , item any ) bool {
 		zone := item.( *Zone )
-		if zone.Deleted() == false && ( user_id == 0 || zone.UserID == user_id ) { zones = append( zones , zone ) }
+		if zone.Deleted() == false && ( user_id == 0 || zone.UserID == user_id ) {
+			zone.settle( now )
+			zones = append( zones , zone )
+		}
 		return true
 	} )
 	sort.Slice( zones , func( i int , j int ) bool {
@@ -276,6 +285,9 @@ func UpdateZone( store *db.Store , user_id uint64 , zone_id string , settings Zo
 			tx_err = db.ErrNotFound
 			return
 		}
+		found.settle( time.Now() )
+		// Switching it by hand is for good.
+		if settings.Enabled != found.Enabled { found.Switches = nil }
 		if keep.Pushover { settings.Pushover = found.Pushover }
 		if keep.Urgency { settings.Urgency = found.Urgency }
 		if keep.Sound { settings.Sound = found.Sound }
@@ -288,6 +300,7 @@ func UpdateZone( store *db.Store , user_id uint64 , zone_id string , settings Zo
 			// Choosing when it alerts ends a watch from before.
 			found.WatchUntil = nil
 		}
+		if settings.WatchMinutes != found.WatchMinutes { found.SwitchMinutes = 0 }
 		found.ZoneSettings = settings
 		if device == nil { device = &ZoneDevice{ ID: found.DeviceID , Name: found.DeviceName } }
 		found.follow( *device )

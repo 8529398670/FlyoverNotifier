@@ -96,11 +96,70 @@ const Zones = {
 
   watchTimer: 0,
 
-  // A watch ends by itself, so the page says so then.
+  // A watch ends by itself and a zone switches itself over, so the page asks
+  // again then.
   paintLater() {
     window.clearTimeout( this.watchTimer );
-    const ends = this.rows.filter( ( row ) => AlertTimes.watched( row ) ).map( ( row ) => new Date( row.watch_until ) - new Date() );
-    if ( ends.length > 0 ) this.watchTimer = window.setTimeout( () => this.paint() , Math.min( ...ends ) + 500 );
+    const ends = this.rows.flatMap( ( row ) => [ AlertTimes.watched( row ) && row.watch_until , row.switch_at ] ).filter( Boolean )
+      .map( ( at ) => new Date( at ) - new Date() )
+      // Past already: this clock is ahead of the server's.
+      .map( ( left ) => left > 0 ? left + 500 : 5000 );
+    // A timer holds no more than 24 days.
+    if ( ends.length > 0 ) this.watchTimer = window.setTimeout( () => this.refresh().catch( () => this.paint() ) , Math.min( 86400000 , ...ends ) );
+  },
+
+  // ---- turning one on or off for a while
+
+  // The control in each zone's row, by the zone's id. It outlives the row,
+  // which is made again whenever something changes, with what was typed in it.
+  switches: new Map(),
+
+  // Whether the zone is on, as its row says: not one waiting to be started.
+  isOn( zone ) {
+    return zone.enabled && ( zone.alert_when !== "started" || AlertTimes.watched( zone ) );
+  },
+
+  switchRow( zone ) {
+    let made = this.switches.get( zone.id );
+    if ( !made ) {
+      const button = Dom.el( "button" , { class: "btn btn-sm" , attrs: { type: "submit" } } );
+      const field = ( unit , most ) => Dom.el( "input" , { class: "form-control" , attrs: { type: "number" , min: "0" , max: String( most ) , step: "1" , inputmode: "numeric" , "aria-label": I18n.get( "zones.switch_" + unit ) } } );
+      const fields = { days: field( "days" , 365 ) , hours: field( "hours" , 8760 ) , minutes: field( "minutes" , 525600 ) };
+      const form = Dom.el( "form" , { class: "zone-switch" , attrs: { "data-write": "" , novalidate: "" } , children: [
+        button,
+        Dom.el( "div" , { class: "zone-switch-time" , children: Object.keys( fields ).map( ( unit ) => Dom.el( "div" , { class: "input-group input-group-sm" , children: [ fields[ unit ] , Dom.el( "span" , { class: "input-group-text" , text: I18n.get( "zones.switch_" + unit ) } ) ] } ) ) } ),
+      ] } );
+      made = { form , button , fields , minutes: 0 , on: false };
+      this.switches.set( zone.id , made );
+      const current = made;
+      Dom.onSubmit( form , async ( event ) => {
+        event.preventDefault();
+        const count = ( unit ) => Number( fields[ unit ].value );
+        const minutes = count( "days" ) * 1440 + count( "hours" ) * 60 + count( "minutes" );
+        if ( Object.values( fields ).some( ( input ) => !input.checkValidity() ) || !( minutes >= 1 && minutes <= 525600 ) ) App.showError( I18n.get( "zones.switch_wrong" ) );
+        else await this.switchFor( zone.id , !current.on , minutes );
+      } );
+    }
+    made.on = this.isOn( zone );
+    Dom.text( made.button , I18n.get( made.on ? "zones.switch_off" : "zones.switch_on" ) );
+    made.button.classList.toggle( "btn-success" , !made.on );
+    made.button.classList.toggle( "btn-outline-secondary" , made.on );
+    made.form.setAttribute( "aria-label" , zone.name );
+    if ( made.minutes !== zone.switch_minutes ) {
+      made.minutes = zone.switch_minutes;
+      made.fields.days.value = Math.floor( made.minutes / 1440 );
+      made.fields.hours.value = Math.floor( made.minutes % 1440 / 60 );
+      made.fields.minutes.value = made.minutes % 60;
+    }
+    return made.form;
+  },
+
+  // Turns a zone on or off for that many minutes from now.
+  async switchFor( id , enabled , minutes ) {
+    try {
+      await Api.post( "/api/zones/" + id + "/switch" , { enabled , minutes } );
+      await this.refresh();
+    } catch ( error ) { App.showError( error.message ); }
   },
 
   // The Zones screen: all of them, in one list.
@@ -108,7 +167,11 @@ const Zones = {
     const on = this.rows.filter( ( zone ) => zone.enabled ).length;
     Dom.text( Dom.get( "all-zones-count" ) , this.rows.length === 0 ? I18n.get( "zones.empty" ) : I18n.get( "zones.count" ).replace( "{count}" , String( this.rows.length ) ).replace( "{on}" , String( on ) ) );
     Dom.show( Dom.get( "all-zones-card" ) , this.rows.length > 0 );
+    const focused = document.activeElement;
     this.paintRows( this.rows.map( ( zone ) => this.row( zone ) ) );
+    Array.from( this.switches.keys() ).forEach( ( id ) => { if ( !this.rows.some( ( zone ) => zone.id === id ) ) this.switches.delete( id ); } );
+    // Its row was replaced around it.
+    if ( focused && focused !== document.activeElement && focused.closest( ".zone-switch" ) ) focused.focus( { preventScroll: true } );
   },
 
   // A row with the form in it stays in the page while what is around the form
@@ -143,9 +206,11 @@ const Zones = {
   row( zone ) {
     const name = Dom.el( "div" , { class: "d-flex flex-wrap align-items-center gap-2" , children: [ Dom.el( "span" , { class: "fw-semibold text-break" , text: zone.name } ) ] } );
     const watched = AlertTimes.watched( zone );
-    if ( !zone.enabled ) name.appendChild( Dom.badge( I18n.get( "zones.badge_off" ) , "secondary" ) );
-    else if ( watched ) name.appendChild( Dom.badge( I18n.get( "zones.badge_watched" ).replace( "{time}" , () => AlertTimes.untilText( zone.watch_until ) ) , "success" ) );
+    const until = ( key , at , tone ) => Dom.badge( I18n.get( key ).replace( "{time}" , () => AlertTimes.untilText( at ) ) , tone );
+    if ( !zone.enabled ) name.appendChild( zone.switch_at ? until( "zones.badge_off_until" , zone.switch_at , "secondary" ) : Dom.badge( I18n.get( "zones.badge_off" ) , "secondary" ) );
+    else if ( watched ) name.appendChild( until( "zones.badge_watched" , zone.watch_until , "success" ) );
     else if ( zone.alert_when === "started" ) name.appendChild( Dom.badge( I18n.get( "zones.badge_not_started" ) , "secondary" ) );
+    else if ( zone.switch_at ) name.appendChild( until( "zones.badge_on_until" , zone.switch_at , "success" ) );
     if ( zone.enabled && zone.waiting ) name.appendChild( Dom.badge( I18n.get( "zones.badge_waiting" ) , "warning" ) );
     if ( zone.device_id && zone.device_id === Follow.device() ) name.appendChild( Dom.badge( I18n.get( "sessions.this_device" ) , "primary" ) );
     const details = [ I18n.get( "zones.summary" ).replace( "{mode}" , I18n.get( "zones.summary_" + zone.mode ) ).replace( "{count}" , String( zone.lead_minutes ) ) ];
@@ -153,7 +218,8 @@ const Zones = {
     if ( zone.alert_when === "times" ) details.push( AlertTimes.summary( zone.windows ) );
     details.push( Ways.summary( zone ) );
     const button = ( key , look , click ) => Dom.el( "button" , { class: "btn btn-sm " + look , text: I18n.get( key ) , attrs: { type: "button" } , on: { click } } );
-    const goes = zone.enabled && !watched && ( zone.alert_when === "started" || zone.alert_when === "times" );
+    // One that waits to be started has "Turn on for" instead.
+    const goes = zone.enabled && !watched && zone.alert_when === "times";
     // None beside the open form: saving it would undo what they did.
     const editing = this.inList && this.draft.id === zone.id;
     const alerts = button( "zones.alerts_button" , "btn-outline-secondary" , () => this.editAlerts( zone ) );
@@ -179,8 +245,9 @@ const Zones = {
     return Dom.el( "li" , { attrs: { "data-key": "zone-" + zone.id } , children: [
       name,
       Dom.el( "div" , { class: "small text-body-secondary mb-1" , text: details.join( " · " ) } ),
+      !editing && this.switchRow( zone ),
       show ? Dom.el( "div" , { class: "d-flex flex-wrap gap-2" , children: [ show , actions ] } ) : actions,
-    ] } );
+    ].filter( Boolean ) } );
   },
 
   // What the API takes, from a row or a draft.
@@ -218,8 +285,15 @@ const Zones = {
   async toggle( zone ) {
     const before = this.settingsOf( zone );
     const after = Object.assign( {} , before , { enabled: !zone.enabled } );
+    // One that was only on or off for a while goes back to what was left of it.
+    const undo = async () => {
+      if ( !zone.switch_at ) return this.send( zone.id , before );
+      const left = Math.ceil( ( new Date( zone.switch_at ) - new Date() ) / 60000 );
+      if ( left > 0 ) await Api.post( "/api/zones/" + zone.id + "/switch" , { enabled: zone.enabled , minutes: left } );
+      return this.refresh();
+    };
     try {
-      await Undo.run( { label: I18n.get( "undo.zone_change" ) , do: () => this.send( zone.id , after ) , undo: () => this.send( zone.id , before ) } );
+      await Undo.run( { label: I18n.get( "undo.zone_change" ) , do: () => this.send( zone.id , after ) , undo } );
     } catch ( error ) { App.showError( error.message ); }
   },
 
@@ -621,7 +695,9 @@ const Zones = {
     const inList = this.inList;
     const old = this.rows.find( ( zone ) => zone.id === draft.id );
     // The form has no place in it there, so one moved meanwhile stays moved.
-    if ( inList ) [ "radius_m" , "center" , "points" , "enabled" ].forEach( ( field ) => { draft[ field ] = old[ field ]; } );
+    if ( inList ) [ "radius_m" , "center" , "points" ].forEach( ( field ) => { draft[ field ] = old[ field ]; } );
+    // It may have switched itself over since the form was opened.
+    if ( old ) draft.enabled = old.enabled;
     Object.assign( draft , {
       name: Dom.get( "zone-name" ).value.trim(),
       mode: this.mode(),
