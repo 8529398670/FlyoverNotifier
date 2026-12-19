@@ -34,29 +34,40 @@ over https.
 
 ## Zones
 
-The **Zones** screen lists every zone you have, and **Show on map** goes to one.
-The Map screen shows the aircraft, with all your zones drawn on it.
+On a computer everything is on the **Map** screen, in the bar above the map: which
+zone, whether it is on, and a menu for each group of settings. What you change is
+drawn on the map at once and saves itself a moment later, with **Undo** beside
+it. A saved zone moves only after **Place**, **Move on map**, so a click on the
+map never moves one by accident.
 
-**Add a zone**, on either screen, asks three things:
+On a phone, or in a window narrower than 992 pixels, there are two screens. The
+**Zones** screen lists every zone you have, and **Show on map** goes to one. The
+Map screen shows the aircraft, with all your zones drawn on it. **Alert
+settings** on a zone opens its settings in the list, and **Change** shows them
+beside the map, with where it is.
+
+**Add a zone** starts a new one, which is kept once you press **Save zone**. On a
+phone it asks in three steps:
 
 1. **Where**: use your location, find an address or tap the map, then set the
    size. You can draw a shape instead, or have the zone go where you go.
 2. **What to tell you about**, and how far ahead.
-3. **A name, how to notify you, and when.** The height limit, ground height and
-   quiet hours are under **More options**.
-
-**Alert settings** on a zone opens the last two in the list, to change how that
-zone alerts. **Change** shows all three beside the map.
+3. **A name, how to notify you, when, quiet hours and limits.**
 
 | Setting | Meaning |
 |---|---|
 | Anything I could hear | Probably loud enough to hear at the zone's nearest edge, judged by kind of aircraft and distance |
 | Only directly overhead | The predicted path crosses the zone |
 | Only military | Like the first, for military aircraft only |
-| Warn me | 1 to 10 minutes ahead, when it can be seen coming that early |
+| How much to count as hearable | The quietest aircraft that counts, as a loudness from 20 to 90 dB. Any number works, such as 47.5, and a lower one counts more aircraft |
+| Warn me | 0.5 to 20 minutes ahead, when it can be seen coming that early. Any number works, such as 3.5, and long warnings are less certain |
 
-Under **More options**, **Wait for turning aircraft to straighten out** is on for
-every zone until you switch it off. An aircraft in a turn points at many places
+Over the API these are `heard_above_db` and `lead_minutes`. The older
+`sensitivity`, 1 to 5, still works and stands for 60, 54, 48, 42 and 36 dB; when
+both are sent, `heard_above_db` is used.
+
+**Wait for turning aircraft to straighten out** is on for every zone until you
+switch it off. An aircraft in a turn points at many places
 it never goes to, so it only counts when it would pass whether the turn ended now
 or went on for another 90 seconds. Far away that means waiting until it flies
 straight. Close in, every way leads past the zone, so it alerts at once. Off, a
@@ -69,13 +80,14 @@ turn is assumed to go on for a minute and then straighten. Over the API this is
 |---|---|
 | Any time (24/7) | Always |
 | At set times | Only aircraft that reach it in those times, on the days you tick. Up to 10, and one can run past midnight |
-| Only for a while | For the next minutes or hours you type, up to 24 hours, starting when you save. Then it is off until you turn it on again |
+| Only for a while | For the next minutes or hours you type, up to 24 hours. It starts when you press **Start**, or on a phone when you save. Then it is off until you start it again |
 
 While a zone is started this way it alerts in quiet hours too. **Stop** ends it
 early. The server does the watching, so you can close the page. Over the API:
 `POST /api/zones/{zone_id}/watch` with `minutes`, 0 to stop.
 
-**Turn on for** and **Turn off for**, on each zone's row, switch it for the days,
+**Turn on for** and **Turn off for**, on each zone's row or in the bar's **On**
+or **Off** menu, switch it for the days,
 hours and minutes typed beside them, up to 365 days. Then it goes back to what it
 would have been: a zone that is on until five and is turned off for half an hour
 comes back on, and still goes off at five. Turned on this way, a zone with set
@@ -92,7 +104,7 @@ with the page closed. The position is kept in memory only, and forgotten after 1
 minutes. An API key can send it too: `POST /api/location`.
 
 Every device that is allowed to use its location gets a zone of its own, named
-after the device and listed under **Zones**. It goes around that device only.
+after the device and listed with your other zones. It goes around that device only.
 
 - The device is recognized by an id its browser keeps, so it keeps its one zone.
   Clearing the site's data makes it a new device, and so does another browser or

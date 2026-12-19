@@ -32,11 +32,28 @@ const Nav = {
     "api-keys": "api-keys-panel",
   },
 
-  init() {
+  // Paths that open another screen's for now: see move.
+  moves: {},
+
+  // Sends one path to another, and takes its link out of the sidebar. null
+  // puts it back.
+  move( path , to ) {
+    if ( to ) this.moves[ path ] = to;
+    else delete this.moves[ path ];
+    this.paintLinks();
+    if ( this.shown !== undefined && this.clean( window.location.pathname ) === path && to ) this.render();
+  },
+
+  paintLinks() {
     Dom.all( "[data-nav]" ).forEach( ( link ) => {
-      Dom.show( link , this.available( link.getAttribute( "data-nav" ) ) );
-      link.addEventListener( "click" , () => this.closeSidebar() );
+      const name = link.getAttribute( "data-nav" );
+      Dom.show( link , this.available( name ) && !this.moves[ this.pathOf( name ) ] );
     } );
+  },
+
+  init() {
+    this.paintLinks();
+    Dom.all( "[data-nav]" ).forEach( ( link ) => link.addEventListener( "click" , () => this.closeSidebar() ) );
     // A group heading with nothing left under it goes too.
     Dom.all( ".sidebar-group" ).forEach( function ( group ) {
       Dom.show( group , Dom.all( "[data-nav]:not([hidden])" , group ).length > 0 );
@@ -103,7 +120,8 @@ const Nav = {
   // The screen (and card, if the path names one) a path opens, when this user
   // has that screen and the card is showing. null for anything else.
   find( path ) {
-    const node = Dom.all( "[data-path]" ).find( ( each ) => each.getAttribute( "data-path" ) === path );
+    const wanted = this.moves[ path ] || path;
+    const node = Dom.all( "[data-path]" ).find( ( each ) => each.getAttribute( "data-path" ) === wanted );
     const view = node && node.closest( ".view" );
     if ( !view || !this.available( view.getAttribute( "data-view" ) ) ) return null;
     if ( node !== view && node.hidden ) return null;
@@ -133,7 +151,7 @@ const Nav = {
     const found = this.find( this.clean( window.location.pathname ) );
     const name = found ? found.name : this.fallback;
     // The address bar says where they are, also after "/" or an unknown path.
-    if ( !found ) window.history.replaceState( null , "" , this.pathOf( name ) );
+    if ( !found || this.moves[ this.clean( window.location.pathname ) ] ) window.history.replaceState( null , "" , this.pathOf( name ) );
     Track.nav( name );
     Dom.all( ".view" ).forEach( function ( view ) {
       view.classList.toggle( "view-active" , view.getAttribute( "data-view" ) === name );

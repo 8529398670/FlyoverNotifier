@@ -9,6 +9,7 @@ const AlertTimes = {
     Dom.get( "zone-windows-add" ).addEventListener( "click" , () => {
       this.windows.push( this.fresh() );
       this.paint();
+      ZoneBar.touched();
     } );
   },
 
@@ -29,7 +30,16 @@ const AlertTimes = {
       App.showError( I18n.get( "zones.window_need_days" ) );
       return null;
     }
-    return JSON.parse( JSON.stringify( windows ) );
+    return this.copy();
+  },
+
+  copy() {
+    return JSON.parse( JSON.stringify( this.windows ) );
+  },
+
+  // Whether nothing is left to fill in.
+  complete() {
+    return this.windows.every( ( each ) => each.days.length > 0 && each.from !== "" && each.to !== "" );
   },
 
   paint() {
@@ -58,6 +68,7 @@ const AlertTimes = {
       const remove = Dom.el( "button" , { class: "btn btn-sm btn-link p-0" , text: I18n.get( "zones.window_remove" ) , attrs: { type: "button" , "aria-label": I18n.get( "zones.window_remove" ) + ": " + name } , on: { click: () => {
         windows.splice( index , 1 );
         this.paint();
+        ZoneBar.touched();
       } } } );
       const head = Dom.el( "div" , { class: "d-flex justify-content-between small" , children: [ Dom.el( "span" , { class: "fw-semibold" , text: name } ) ] } );
       if ( windows.length > 1 ) head.appendChild( remove );

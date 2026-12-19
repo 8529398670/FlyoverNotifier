@@ -29,7 +29,10 @@ const Ways = {
     this.names.forEach( ( name ) => {
       this.part( name ).addEventListener( "change" , () => this.paint() );
       // Going to set one up is choosing it. The form is still open on return.
-      this.part( name + "-setup" ).addEventListener( "click" , () => { this.part( name ).checked = true; } );
+      this.part( name + "-setup" ).addEventListener( "click" , () => {
+        this.part( name ).checked = true;
+        if ( this.prefix === "zone" ) ZoneBar.touched();
+      } );
     } );
     this.part( "urgency" ).addEventListener( "change" , () => this.paint() );
     Dom.onPress( this.part( "sound-test" ) , () => this.playSound() );

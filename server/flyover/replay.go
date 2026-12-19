@@ -155,7 +155,7 @@ func ( engine *Engine ) keepReplays() {
 // RuleOf is what a zone with these settings counts as a pass of the aircraft
 // an alert was about.
 func RuleOf( alert *models.FlyoverAlert , settings *models.ZoneSettings ) ( rule *models.ReplayRule ) {
-	rule = &models.ReplayRule{ Mode: settings.Mode , Kind: KindOf( alertAircraft( alert ) ) , HeardAboveDb: HeardAbove( settings.Sensitivity ) , MaxAltitudeFt: settings.MaxAltitudeFt }
+	rule = &models.ReplayRule{ Mode: settings.Mode , Kind: KindOf( alertAircraft( alert ) ) , HeardAboveDb: settings.HeardAbove() , MaxAltitudeFt: settings.MaxAltitudeFt }
 	if settings.Shape != models.ShapeFollow { rule.ElevationFt = settings.ElevationFt }
 	return
 }

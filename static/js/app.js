@@ -540,6 +540,10 @@ const App = {
     Dom.show( Dom.get( "display-name-text" ) , viewOnly );
   },
 
+  viewOnly() {
+    return document.documentElement.hasAttribute( "data-view-only" );
+  },
+
   // Opened through a view link: the sign-in cards go (style.css hides
   // [data-sign-in] under data-viewing), and the generic view-only banner
   // steps aside. Only a link made with show_banner says whose account this

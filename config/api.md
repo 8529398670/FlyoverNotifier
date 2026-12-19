@@ -5348,8 +5348,9 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 | `device_name` | string | no | at most 80 characters | What to call that device. Only read with device_id. |
 | `elevation_ft` | number | no | -1500 to 30000 | The ground's height above sea level, in feet. POST /api/elevation looks it up. |
 | `enabled` | boolean | yes |  | Changing it is for good: it ends a switch from POST /api/zones/{zone_id}/switch (zones_switch over MCP). |
+| `heard_above_db` | number or null | no | 20 to 90 | For hearing and military: the least estimated level at the zone's edge that counts, in dB. Lower counts more aircraft; 48 is normal. Left out, sensitivity decides. With neither, a new zone gets 48 and a change leaves it as it was. |
 | `ipb` | boolean | yes |  | Send through iPB. |
-| `lead_minutes` | integer | yes | 1 to 10 | How many minutes' warning to aim for. |
+| `lead_minutes` | number | yes | 0.5 to 20 | How many minutes' warning to aim for. Parts of a minute are fine. The longer it is, the less certain the pass. |
 | `max_altitude_ft` | number | no | 0 to 100000 | Leave out aircraft passing higher than this, in feet above sea level. 0 is no limit. |
 | `mode` | string | yes | one of `hearing`, `overhead`, `military` | hearing: probably loud enough to hear from the zone. overhead: the path crosses the zone. military: like hearing, for military aircraft only. |
 | `name` | string | yes | 1 to 80 characters |  |
@@ -5361,7 +5362,7 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 | `quiet_from` | string | no |  | HH:MM. Alerts from here to quiet_to are kept in the history and not sent. |
 | `quiet_to` | string | no |  | HH:MM, which may be the next morning. |
 | `radius_m` | number | no | 0 to 80000 | Meters, 50 to 80000. How large the place is, not how far to look: aircraft are looked for as far out as the warning time needs. |
-| `sensitivity` | integer | yes | 1 to 5 | For hearing and military: 1 only what is loud, 3 normal, 5 anything that might be made out. |
+| `sensitivity` | integer or null | no | 1 to 5 | A round number in place of heard_above_db, which wins when both are sent: 1 only what is loud (60 dB), 3 normal (48 dB), 5 anything that might be made out (36 dB). |
 | `shape` | string | yes | one of `circle`, `polygon`, `follow` | circle needs center and radius_m, polygon needs points, follow needs radius_m and goes where POST /api/location says you are. |
 | `sound` | string or null | no | at most 64 characters | What Pushover plays: an id from GET /api/notifications/pushover/sounds (notifications_pushover_sounds over MCP), or empty for your usual one. A quiet alert plays nothing. Left out of a change, it stays as it was. |
 | `steady_only` | boolean or null | no |  | Wait for an aircraft that is turning to straighten toward the zone, unless it is so close that it passes however the turn ends. true when a new one leaves it out; left out of a change, it stays as it was. |
@@ -5435,13 +5436,14 @@ Like GET /api/zones/hearable, for settings that are still being chosen. Nothing 
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `device_id` | string | no | at most 64 characters | For follow: the device it goes around, empty for whichever said last where it is. |
 | `elevation_ft` | number | no | -1500 to 30000 |  |
+| `heard_above_db` | number or null | no | 20 to 90 | As for POST /api/zones. |
 | `max_altitude_ft` | number | no | 0 to 100000 | Above sea level. 0 is no limit. |
 | `mode` | string | yes | one of `hearing`, `overhead`, `military` |  |
 | `points` | array of object | no |  |  |
 | `points[].lat` | number | yes |  |  |
 | `points[].lon` | number | yes |  |  |
 | `radius_m` | number | no | 0 to 80000 |  |
-| `sensitivity` | integer | yes | 1 to 5 |  |
+| `sensitivity` | integer or null | no | 1 to 5 | As for POST /api/zones. |
 | `shape` | string | yes | one of `circle`, `polygon`, `follow` | As for POST /api/zones. |
 
 **Reply 200**: Success
@@ -5454,7 +5456,7 @@ Like GET /api/zones/hearable, for settings that are still being chosen. Nothing 
 
 Change a zone
 
-Replaces every setting of the zone, so send them all. Left out, steady_only, pushover, urgency, sound, alert_when and device_id stay as they were.
+Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only, pushover, urgency, sound, alert_when and device_id stay as they were.
 
 |  |  |
 |---|---|
@@ -5481,8 +5483,9 @@ Replaces every setting of the zone, so send them all. Left out, steady_only, pus
 | `device_name` | string | no | at most 80 characters | What to call that device. Only read with device_id. |
 | `elevation_ft` | number | no | -1500 to 30000 | The ground's height above sea level, in feet. POST /api/elevation looks it up. |
 | `enabled` | boolean | yes |  | Changing it is for good: it ends a switch from POST /api/zones/{zone_id}/switch (zones_switch over MCP). |
+| `heard_above_db` | number or null | no | 20 to 90 | For hearing and military: the least estimated level at the zone's edge that counts, in dB. Lower counts more aircraft; 48 is normal. Left out, sensitivity decides. With neither, a new zone gets 48 and a change leaves it as it was. |
 | `ipb` | boolean | yes |  | Send through iPB. |
-| `lead_minutes` | integer | yes | 1 to 10 | How many minutes' warning to aim for. |
+| `lead_minutes` | number | yes | 0.5 to 20 | How many minutes' warning to aim for. Parts of a minute are fine. The longer it is, the less certain the pass. |
 | `max_altitude_ft` | number | no | 0 to 100000 | Leave out aircraft passing higher than this, in feet above sea level. 0 is no limit. |
 | `mode` | string | yes | one of `hearing`, `overhead`, `military` | hearing: probably loud enough to hear from the zone. overhead: the path crosses the zone. military: like hearing, for military aircraft only. |
 | `name` | string | yes | 1 to 80 characters |  |
@@ -5494,7 +5497,7 @@ Replaces every setting of the zone, so send them all. Left out, steady_only, pus
 | `quiet_from` | string | no |  | HH:MM. Alerts from here to quiet_to are kept in the history and not sent. |
 | `quiet_to` | string | no |  | HH:MM, which may be the next morning. |
 | `radius_m` | number | no | 0 to 80000 | Meters, 50 to 80000. How large the place is, not how far to look: aircraft are looked for as far out as the warning time needs. |
-| `sensitivity` | integer | yes | 1 to 5 | For hearing and military: 1 only what is loud, 3 normal, 5 anything that might be made out. |
+| `sensitivity` | integer or null | no | 1 to 5 | A round number in place of heard_above_db, which wins when both are sent: 1 only what is loud (60 dB), 3 normal (48 dB), 5 anything that might be made out (36 dB). |
 | `shape` | string | yes | one of `circle`, `polygon`, `follow` | circle needs center and radius_m, polygon needs points, follow needs radius_m and goes where POST /api/location says you are. |
 | `sound` | string or null | no | at most 64 characters | What Pushover plays: an id from GET /api/notifications/pushover/sounds (notifications_pushover_sounds over MCP), or empty for your usual one. A quiet alert plays nothing. Left out of a change, it stays as it was. |
 | `steady_only` | boolean or null | no |  | Wait for an aircraft that is turning to straighten toward the zone, unless it is so close that it passes however the turn ends. true when a new one leaves it out; left out of a change, it stays as it was. |
@@ -7506,9 +7509,10 @@ One of these:
 | `device_name` | string | yes |  |  |
 | `elevation_ft` | number | yes |  |  |
 | `enabled` | boolean | yes |  |  |
+| `heard_above_db` | number | yes |  | The least estimated level that counts as hearable, in dB. |
 | `id` | string | yes |  |  |
 | `ipb` | boolean | yes |  |  |
-| `lead_minutes` | integer | yes |  |  |
+| `lead_minutes` | number | yes |  |  |
 | `max_altitude_ft` | number | yes |  |  |
 | `mode` | string | yes | one of `hearing`, `overhead`, `military` |  |
 | `name` | string | yes |  |  |
@@ -7521,7 +7525,7 @@ One of these:
 | `quiet_from` | string | yes |  |  |
 | `quiet_to` | string | yes |  |  |
 | `radius_m` | number | yes |  |  |
-| `sensitivity` | integer | yes |  |  |
+| `sensitivity` | integer | yes |  | The round number from 1 to 5 nearest to heard_above_db. |
 | `shape` | string | yes | one of `circle`, `polygon`, `follow` |  |
 | `sound` | string | yes |  | What Pushover plays, empty for your usual one. |
 | `steady_only` | boolean | yes |  | Whether an aircraft that is turning has to straighten toward the zone, or be coming however the turn ends, before it counts. |

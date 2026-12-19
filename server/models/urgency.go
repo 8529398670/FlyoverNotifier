@@ -31,6 +31,8 @@ type Keep struct {
 	Sound    bool
 	When     bool
 	Steady   bool
+	// Heard is how loud counts as hearable.
+	Heard    bool
 }
 
 // The ways an alert can be sent, as a zone switches them.

@@ -161,17 +161,3 @@ func ( wanted *Wanted ) Hearable( kind string , altitude_ft float64 ) ( reach_m 
 	reach_m , ok = Reach( kind , ( altitude_ft - wanted.ElevationFt ) * geo.MetersPerFt , wanted.HeardAboveDb )
 	return
 }
-
-// Sensitivities run from 1, only what is loud, to 5, anything that might be
-// made out somewhere quiet.
-const (
-	SensitivityMin     = 1
-	SensitivityDefault = 3
-	SensitivityMax     = 5
-)
-
-// HeardAbove is the level that counts as heard at a sensitivity.
-func HeardAbove( sensitivity int ) ( db float64 ) {
-	db = 48 + 6 * float64( SensitivityDefault - min( max( sensitivity , SensitivityMin ) , SensitivityMax ) )
-	return
-}

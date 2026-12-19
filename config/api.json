@@ -3794,6 +3794,10 @@
           "enabled": {
             "type": "boolean"
           },
+          "heard_above_db": {
+            "description": "The least estimated level that counts as hearable, in dB.",
+            "type": "number"
+          },
           "id": {
             "type": "string"
           },
@@ -3801,7 +3805,7 @@
             "type": "boolean"
           },
           "lead_minutes": {
-            "type": "integer"
+            "type": "number"
           },
           "max_altitude_ft": {
             "type": "number"
@@ -3862,6 +3866,7 @@
             "type": "number"
           },
           "sensitivity": {
+            "description": "The round number from 1 to 5 nearest to heard_above_db.",
             "type": "integer"
           },
           "shape": {
@@ -3957,6 +3962,7 @@
           "device_name",
           "elevation_ft",
           "enabled",
+          "heard_above_db",
           "id",
           "ipb",
           "lead_minutes",
@@ -23722,15 +23728,24 @@
                     "description": "Changing it is for good: it ends a switch from POST /api/zones/{zone_id}/switch (zones_switch over MCP).",
                     "type": "boolean"
                   },
+                  "heard_above_db": {
+                    "description": "For hearing and military: the least estimated level at the zone's edge that counts, in dB. Lower counts more aircraft; 48 is normal. Left out, sensitivity decides. With neither, a new zone gets 48 and a change leaves it as it was.",
+                    "maximum": 90,
+                    "minimum": 20,
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
                   "ipb": {
                     "description": "Send through iPB.",
                     "type": "boolean"
                   },
                   "lead_minutes": {
-                    "description": "How many minutes' warning to aim for.",
-                    "maximum": 10,
-                    "minimum": 1,
-                    "type": "integer"
+                    "description": "How many minutes' warning to aim for. Parts of a minute are fine. The longer it is, the less certain the pass.",
+                    "maximum": 20,
+                    "minimum": 0.5,
+                    "type": "number"
                   },
                   "max_altitude_ft": {
                     "description": "Leave out aircraft passing higher than this, in feet above sea level. 0 is no limit.",
@@ -23798,10 +23813,13 @@
                     "type": "number"
                   },
                   "sensitivity": {
-                    "description": "For hearing and military: 1 only what is loud, 3 normal, 5 anything that might be made out.",
+                    "description": "A round number in place of heard_above_db, which wins when both are sent: 1 only what is loud (60 dB), 3 normal (48 dB), 5 anything that might be made out (36 dB).",
                     "maximum": 5,
                     "minimum": 1,
-                    "type": "integer"
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
                   },
                   "shape": {
                     "description": "circle needs center and radius_m, polygon needs points, follow needs radius_m and goes where POST /api/location says you are.",
@@ -23888,7 +23906,6 @@
                   "mode",
                   "name",
                   "push",
-                  "sensitivity",
                   "shape"
                 ],
                 "type": "object"
@@ -24131,6 +24148,15 @@
                     "minimum": -1500,
                     "type": "number"
                   },
+                  "heard_above_db": {
+                    "description": "As for POST /api/zones.",
+                    "maximum": 90,
+                    "minimum": 20,
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
                   "max_altitude_ft": {
                     "description": "Above sea level. 0 is no limit.",
                     "maximum": 100000,
@@ -24170,9 +24196,13 @@
                     "type": "number"
                   },
                   "sensitivity": {
+                    "description": "As for POST /api/zones.",
                     "maximum": 5,
                     "minimum": 1,
-                    "type": "integer"
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
                   },
                   "shape": {
                     "description": "As for POST /api/zones.",
@@ -24186,7 +24216,6 @@
                 },
                 "required": [
                   "mode",
-                  "sensitivity",
                   "shape"
                 ],
                 "type": "object"
@@ -24254,7 +24283,7 @@
     },
     "/api/zones/{zone_id}": {
       "post": {
-        "description": "Replaces every setting of the zone, so send them all. Left out, steady_only, pushover, urgency, sound, alert_when and device_id stay as they were.",
+        "description": "Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only, pushover, urgency, sound, alert_when and device_id stay as they were.",
         "operationId": "post_api_zones_zone_id",
         "parameters": [
           {
@@ -24335,15 +24364,24 @@
                     "description": "Changing it is for good: it ends a switch from POST /api/zones/{zone_id}/switch (zones_switch over MCP).",
                     "type": "boolean"
                   },
+                  "heard_above_db": {
+                    "description": "For hearing and military: the least estimated level at the zone's edge that counts, in dB. Lower counts more aircraft; 48 is normal. Left out, sensitivity decides. With neither, a new zone gets 48 and a change leaves it as it was.",
+                    "maximum": 90,
+                    "minimum": 20,
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
                   "ipb": {
                     "description": "Send through iPB.",
                     "type": "boolean"
                   },
                   "lead_minutes": {
-                    "description": "How many minutes' warning to aim for.",
-                    "maximum": 10,
-                    "minimum": 1,
-                    "type": "integer"
+                    "description": "How many minutes' warning to aim for. Parts of a minute are fine. The longer it is, the less certain the pass.",
+                    "maximum": 20,
+                    "minimum": 0.5,
+                    "type": "number"
                   },
                   "max_altitude_ft": {
                     "description": "Leave out aircraft passing higher than this, in feet above sea level. 0 is no limit.",
@@ -24411,10 +24449,13 @@
                     "type": "number"
                   },
                   "sensitivity": {
-                    "description": "For hearing and military: 1 only what is loud, 3 normal, 5 anything that might be made out.",
+                    "description": "A round number in place of heard_above_db, which wins when both are sent: 1 only what is loud (60 dB), 3 normal (48 dB), 5 anything that might be made out (36 dB).",
                     "maximum": 5,
                     "minimum": 1,
-                    "type": "integer"
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
                   },
                   "shape": {
                     "description": "circle needs center and radius_m, polygon needs points, follow needs radius_m and goes where POST /api/location says you are.",
@@ -24501,7 +24542,6 @@
                   "mode",
                   "name",
                   "push",
-                  "sensitivity",
                   "shape"
                 ],
                 "type": "object"

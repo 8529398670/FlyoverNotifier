@@ -197,8 +197,8 @@ func ( moving *flight ) past( kind string , wanted Wanted ) ( pass Pass , found 
 	return
 }
 
-// audibleMostM is past where the loudest aircraft can be heard at the highest
-// sensitivity.
+// audibleMostM is past where the loudest aircraft can be heard at the lowest
+// level a zone can ask for.
 const audibleMostM = 25000
 
 // turning is whether it is still in the turn it was seen in.

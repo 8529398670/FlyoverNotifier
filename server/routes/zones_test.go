@@ -155,3 +155,38 @@ func TestZonesSayWhereTheyHear( t *testing.T ) {
 	if theirs := ask( bob , "kind=airliner&altitude_ft=3000" ); len( theirs ) != 0 { t.Fatalf( "someone else's zones: %v" , theirs ) }
 	if status , _ := alice.do( t , http.MethodGet , "/api/zones/hearable?kind=zeppelin&altitude_ft=3000" , nil ); status != 400 { t.Fatalf( "an unknown kind: %d" , status ) }
 }
+
+func TestAZoneTakesAnyLevelAndWarning( t *testing.T ) {
+	fixture := newAuthFixture( t )
+	alice := fixture.signIn( t , fixture.alice.ID )
+	without := func( name string , changes fiber.Map ) ( body fiber.Map ) {
+		body = zoneBody( name , nil )
+		delete( body , "sensitivity" )
+		for field , value := range changes { body[ field ] = value }
+		return
+	}
+	row := func( name string ) ( found map[ string ]any ) { return rowsOf( t , alice , "/api/zones" , "zones" )[ name ] }
+	id := make201( t , alice , "/api/zones" , without( "Fine" , fiber.Map{ "heard_above_db": 45.3 , "lead_minutes": 2.5 } ) )
+	if fine := row( "Fine" ); fine[ "heard_above_db" ] != 45.3 || fine[ "lead_minutes" ] != 2.5 || fine[ "sensitivity" ] != 3.0 { t.Fatalf( "%v" , fine ) }
+	// It is heard from as far as its preview said.
+	preview := without( "" , fiber.Map{ "kind": "airliner" , "altitude_ft": 5000 , "heard_above_db": 45.3 } )
+	for _ , name := range []string{ "name" , "lead_minutes" , "enabled" , "push" , "ipb" } { delete( preview , name ) }
+	_ , previewed := send( t , alice , "/api/zones/hearable/preview" , preview )
+	_ , saved := alice.do( t , http.MethodGet , "/api/zones/hearable?kind=airliner&altitude_ft=5000" , nil )
+	reach := saved[ "areas" ].( []any )[ 0 ].( map[ string ]any )[ "reach_m" ]
+	if previewed[ "area" ].( map[ string ]any )[ "reach_m" ] != reach { t.Fatalf( "%v, not %v" , previewed[ "area" ] , reach ) }
+	for _ , step := range []struct {
+		changes fiber.Map
+		want    float64
+	}{
+		// Neither: as it was. Only the round number: that. Both: the level.
+		{ fiber.Map{} , 45.3 } , { fiber.Map{ "sensitivity": 5 } , 36 } , { fiber.Map{ "sensitivity": 5 , "heard_above_db": 70 } , 70 } , { fiber.Map{} , 70 },
+	} {
+		if status , reply := send( t , alice , "/api/zones/" + id , without( "Fine" , step.changes ) ); status != 200 || reply[ "heard_above_db" ] != step.want { t.Fatalf( "%v: %d %v" , step.changes , status , reply ) }
+	}
+	make201( t , alice , "/api/zones" , without( "Usual" , nil ) )
+	if usual := row( "Usual" ); usual[ "heard_above_db" ] != 48.0 { t.Fatalf( "%v" , usual ) }
+	for _ , wrong := range []fiber.Map{ { "heard_above_db": 19.9 } , { "heard_above_db": 90.5 } , { "lead_minutes": 0.4 } , { "lead_minutes": 20.5 } , { "sensitivity": 6 } } {
+		if status , _ := send( t , alice , "/api/zones" , zoneBody( "Wrong" , wrong ) ); status != 400 { t.Fatalf( "%v: %d" , wrong , status ) }
+	}
+}

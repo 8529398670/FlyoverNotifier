@@ -37,6 +37,8 @@ const FlyoverMap = {
   hearing: 0,
   // Bring the area of the zone in the form into view once it is drawn.
   fitHeard: false,
+  // Keep it in view, once, after someone changed what decides its size.
+  keepHeard: false,
   zones: [],
   pathLayer: null,
   // Where the opened aircraft has been, under the paths.
@@ -91,12 +93,12 @@ const FlyoverMap = {
 
     this.hearable = window.localStorage.getItem( this.hearableKey ) !== "off";
     this.paintHearable();
-    Dom.get( "map-hearable" ).addEventListener( "click" , () => {
+    Dom.all( "[data-hearable]" ).forEach( ( button ) => button.addEventListener( "click" , () => {
       this.hearable = !this.hearable;
       window.localStorage.setItem( this.hearableKey , this.hearable ? "on" : "off" );
       this.paintHearable();
       this.drawHearable( true );
-    } );
+    } ) );
 
     this.map.on( "moveend" , () => this.onMoved() );
     this.map.on( "zoomend" , () => this.paintZoom() );
@@ -242,9 +244,12 @@ const FlyoverMap = {
   },
 
   paintHearable() {
-    Dom.get( "map-hearable" ).setAttribute( "aria-pressed" , String( this.hearable ) );
-    Dom.get( "map-hearable-mark" ).classList.toggle( "bi-check-square" , this.hearable );
-    Dom.get( "map-hearable-mark" ).classList.toggle( "bi-square" , !this.hearable );
+    Dom.all( "[data-hearable]" ).forEach( ( button ) => {
+      button.setAttribute( "aria-pressed" , String( this.hearable ) );
+      button.querySelector( ".bi" ).classList.toggle( "bi-check-square" , this.hearable );
+      button.querySelector( ".bi" ).classList.toggle( "bi-square" , !this.hearable );
+    } );
+    Dom.show( Dom.get( "zone-hearable-off" ) , !this.hearable );
   },
 
   // The aircraft whose details are open, or null.
@@ -258,11 +263,15 @@ const FlyoverMap = {
   // form has it.
   async drawHearable( again ) {
     const note = Dom.get( "map-hearable-note" );
-    const zones = this.zones.filter( ( zone ) => zone.enabled && zone.mode !== "overhead" );
+    // Someone who may only look cannot ask about a form, and has not changed
+    // the zone in it.
+    const zones = ( App.viewOnly() ? Zones.rows : this.zones ).filter( ( zone ) => zone.enabled && zone.mode !== "overhead" );
     const draft = Zones.hearingDraft();
     if ( !this.hearable || ( zones.length === 0 && !draft ) ) {
       this.hearing += 1;
       this.heard = "";
+      this.keepHeard = false;
+      Dom.show( Dom.get( "zone-hearable-quiet" ) , false );
       this.hearLayer.clearLayers();
       Dom.show( note , false );
       return;
@@ -271,7 +280,10 @@ const FlyoverMap = {
     const known = open && !open.on_ground && open.altitude_ft !== null;
     const question = known ? { kind: open.kind , altitude_ft: Math.round( open.altitude_ft / 100 ) * 100 , civilian: !open.military } : this.usual;
     const key = JSON.stringify( [ question , known ? open.hex : "" , draft ] );
-    if ( !again && key === this.heard ) return;
+    if ( !again && key === this.heard ) {
+      this.keepHeard = false;
+      return;
+    }
     this.heard = key;
     const turn = this.hearing += 1;
     let reply;
@@ -283,7 +295,12 @@ const FlyoverMap = {
       ] );
     } catch ( error ) {
       // The next answer about the aircraft asks again.
-      if ( turn === this.hearing ) this.heard = "";
+      if ( turn !== this.hearing ) return;
+      this.heard = "";
+      // Left there, the last shape would look like the answer.
+      this.hearLayer.clearLayers();
+      Dom.text( note , I18n.get( "map.hearable_failed" ) );
+      Dom.show( note , true );
       return;
     }
     if ( turn !== this.hearing ) return;
@@ -292,12 +309,38 @@ const FlyoverMap = {
     if ( drafted.area ) areas.push( drafted.area );
     areas.forEach( ( area ) => {
       const shape = L.polygon( area.outline.map( ( point ) => [ point.lat , point.lon ] ) , { interactive: false , color: "#b26a00" , weight: 2 , dashArray: "3 5" , fillOpacity: 0.12 } ).addTo( this.hearLayer );
-      if ( area === drafted.area && this.fitHeard ) this.map.fitBounds( shape.getBounds().pad( 0.1 ) );
+      if ( area === drafted.area ) this.keepInView( shape.getBounds() );
     } );
-    if ( draft ) this.fitHeard = false;
-    const text = !known ? "map.hearable_usual" : areas.length > 0 ? "map.hearable_open" : "map.hearable_none";
+    if ( draft ) this.fitHeard = this.keepHeard = false;
+    // Nothing is drawn around the zone in the form: say why, beside the slider
+    // too.
+    const quiet = !known && draft && !drafted.area && draft.shape !== "follow";
+    Dom.text( Dom.get( "zone-hearable-quiet" ) , I18n.get( "map.hearable_quiet" ).replace( "{altitude}" , Units.height( question.altitude_ft ) ) );
+    Dom.show( Dom.get( "zone-hearable-quiet" ) , quiet );
+    const text = quiet ? "map.hearable_quiet" : !known ? "map.hearable_usual" : areas.length > 0 ? "map.hearable_open" : "map.hearable_none";
     Dom.text( note , I18n.get( text ).replace( "{aircraft}" , () => ( known ? open.name : "" ) ).replace( "{altitude}" , Units.height( question.altitude_ft ) ) );
     Dom.show( note , true );
+  },
+
+  // Moves the map to an area that was just asked for, or that a change made too
+  // large or too small to see. A menu open over the map does not count as view.
+  keepInView( bounds ) {
+    const size = this.map.getSize();
+    const menu = document.querySelector( "#zone-bar .dropdown-menu.show" );
+    const pad = { left: 0 , right: 0 , top: 0 };
+    if ( menu ) {
+      const [ over , frame ] = [ menu.getBoundingClientRect() , this.map.getContainer().getBoundingClientRect() ];
+      const hidden = { left: over.right - frame.left , right: frame.right - over.left , top: over.bottom - frame.top };
+      const share = { left: hidden.left / size.x , right: hidden.right / size.x , top: hidden.top / size.y };
+      // The side of the menu with the most map left beside it.
+      const side = Object.keys( share ).sort( ( a , b ) => share[ a ] - share[ b ] )[ 0 ];
+      if ( Object.values( hidden ).every( ( pixels ) => pixels > 0 ) && share[ side ] < 0.6 ) pad[ side ] = hidden[ side ];
+    }
+    const from = this.map.latLngToContainerPoint( bounds.getNorthWest() );
+    const to = this.map.latLngToContainerPoint( bounds.getSouthEast() );
+    const outside = from.x < pad.left || from.y < pad.top || to.x > size.x - pad.right || to.y > size.y;
+    if ( !this.fitHeard && !( this.keepHeard && ( outside || to.x - from.x < 60 ) ) ) return;
+    this.map.fitBounds( bounds.pad( 0.1 ) , { paddingTopLeft: [ pad.left , pad.top ] , paddingBottomRight: [ pad.right , 0 ] , animate: false } );
   },
 
   // Far out, the icons are drawn smaller so they do not hide each other.
@@ -407,7 +450,8 @@ const FlyoverMap = {
   // an aircraft three minutes away would be off the map.
   fit() {
     const bounds = L.latLngBounds( [] );
-    this.zoneLayer.eachLayer( ( layer ) => bounds.extend( layer.getBounds() ) );
+    // The zone in the form is in a layer of its own, with the dots to drag.
+    [ this.zoneLayer , Zones.layer ].forEach( ( layers ) => layers.eachLayer( ( layer ) => { if ( layer.getBounds ) bounds.extend( layer.getBounds() ); } ) );
     if ( this.hereMarker ) bounds.extend( this.hereMarker.getLatLng() );
     if ( bounds.isValid() ) this.map.fitBounds( bounds.pad( 1.5 ) , { maxZoom: 11 } );
   },

@@ -150,9 +150,9 @@ func WantedFor( zone *models.Zone , spot Spot , has_spot bool ) ( wanted Wanted 
 	wanted = Wanted{
 		ElevationFt:   zone.ElevationFt,
 		Overhead:      zone.Mode == models.ModeOverhead,
-		HeardAboveDb:  HeardAbove( zone.Sensitivity ),
+		HeardAboveDb:  zone.HeardAbove(),
 		MaxAltitudeFt: zone.MaxAltitudeFt,
-		Lead:          time.Duration( zone.LeadMinutes ) * time.Minute,
+		Lead:          zone.Lead(),
 		Steady:        zone.SteadyOnly(),
 	}
 	switch zone.Shape {
@@ -254,7 +254,7 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 		if zone.Enabled == false || active[ zone.UserID ] == false { continue }
 		zone = zone.Loud( now )
 		// A zone that is on learns all the time, whenever it alerts.
-		alerting := zone.AlertsWithin( now , time.Duration( zone.LeadMinutes ) * time.Minute )
+		alerting := zone.AlertsWithin( now , zone.Lead() )
 		if alerting == false && zone.TrafficPlace() == "" { continue }
 		spot , has_spot := engine.live.For( scope , zone )
 		wanted , ok := WantedFor( zone , spot , has_spot )

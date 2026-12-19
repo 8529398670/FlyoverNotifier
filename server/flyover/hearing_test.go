@@ -12,8 +12,7 @@ import (
 func TestReachIsWhereItIsJustHeard( t *testing.T ) {
 	if len( Kinds ) != len( levels ) { t.Fatalf( "%d kinds, %d levels" , len( Kinds ) , len( levels ) ) }
 	for kind := range levels {
-		for sensitivity := SensitivityMin; sensitivity <= SensitivityMax; sensitivity++ {
-			least := HeardAbove( sensitivity )
+		for _ , least := range []float64{ models.HeardAboveMinDb , 36 , 42.5 , 48 , 60 , models.HeardAboveMaxDb } {
 			for _ , above := range []float64{ 0 , 300 , 1000 , 3000 , 12000 } {
 				aside , ok := Reach( kind , above , least )
 				if ok == false {
@@ -25,7 +24,7 @@ func TestReachIsWhereItIsJustHeard( t *testing.T ) {
 		}
 	}
 	for kind := range levels {
-		if reach , _ := Reach( kind , 0 , HeardAbove( SensitivityMax ) ); reach > audibleMostM { t.Fatalf( "%s is heard from %.0f m, further than anything is looked for" , kind , reach ) }
+		if reach , _ := Reach( kind , 0 , models.HeardAboveMinDb ); reach > audibleMostM { t.Fatalf( "%s is heard from %.0f m, further than anything is looked for" , kind , reach ) }
 	}
 }
 

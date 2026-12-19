@@ -61,7 +61,11 @@ type ZoneSettings struct {
 
 	Mode        string `json:"mode"`
 	Sensitivity int    `json:"sensitivity"`
-	LeadMinutes int    `json:"lead_minutes"`
+	// HeardAboveDb is the least estimated level that counts as hearable. 0 is
+	// from before it could be chosen, or from a caller who gave a Sensitivity:
+	// see HeardAbove.
+	HeardAboveDb float64 `json:"heard_above_db,omitempty"`
+	LeadMinutes  float64 `json:"lead_minutes"`
 	// MaxAltitudeFt is above sea level; 0 is no limit.
 	MaxAltitudeFt float64 `json:"max_altitude_ft"`
 	ElevationFt   float64 `json:"elevation_ft"`
@@ -159,6 +163,51 @@ func ( settings *ZoneSettings ) Check() ( err error ) {
 // coming however its turn ends.
 func ( settings *ZoneSettings ) SteadyOnly() ( result bool ) {
 	result = settings.Turning == false
+	return
+}
+
+// Sensitivities run from 1, only what is loud, to 5, anything that might be
+// made out somewhere quiet. They are round numbers for a level in dB.
+const (
+	SensitivityMin     = 1
+	SensitivityDefault = 3
+	SensitivityMax     = 5
+
+	sensitivityNormalDb = 48
+	sensitivityStepDb   = 6
+)
+
+// The levels a zone can ask for, and the warning times.
+const (
+	HeardAboveMinDb = 20
+	HeardAboveMaxDb = 90
+	LeadMinutesMin  = 0.5
+	LeadMinutesMax  = 20
+)
+
+// SensitivityDb is the level that counts as heard at a sensitivity.
+func SensitivityDb( sensitivity int ) ( db float64 ) {
+	db = sensitivityNormalDb + sensitivityStepDb * float64( SensitivityDefault - min( max( sensitivity , SensitivityMin ) , SensitivityMax ) )
+	return
+}
+
+// HeardAbove is the level that counts as heard at the zone's edge.
+func ( settings *ZoneSettings ) HeardAbove() ( db float64 ) {
+	db = settings.HeardAboveDb
+	if db == 0 { db = SensitivityDb( settings.Sensitivity ) }
+	return
+}
+
+// SensitivityOr is the sensitivity nearest to the level the zone asks for.
+func ( settings *ZoneSettings ) SensitivityOr() ( sensitivity int ) {
+	nearest := SensitivityDefault - int( math.Round( ( settings.HeardAbove() - sensitivityNormalDb ) / sensitivityStepDb ) )
+	sensitivity = min( max( nearest , SensitivityMin ) , SensitivityMax )
+	return
+}
+
+// Lead is how long before a pass to warn.
+func ( settings *ZoneSettings ) Lead() ( length time.Duration ) {
+	length = time.Duration( settings.LeadMinutes * float64( time.Minute ) )
 	return
 }
 
@@ -291,6 +340,7 @@ func UpdateZone( store *db.Store , user_id uint64 , zone_id string , settings Zo
 		if keep.Pushover { settings.Pushover = found.Pushover }
 		if keep.Urgency { settings.Urgency = found.Urgency }
 		if keep.Sound { settings.Sound = found.Sound }
+		if keep.Heard { settings.Sensitivity , settings.HeardAboveDb = found.Sensitivity , found.HeardAboveDb }
 		if keep.Steady { settings.Turning = found.Turning }
 		if keep.When {
 			settings.AlertWhen , settings.Windows , settings.WatchMinutes = found.AlertWhen , found.Windows , found.WatchMinutes
