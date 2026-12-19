@@ -82,6 +82,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`list_team`](#list_team) | [`GET /api/team`](api.md#get-apiteam) | any key | List team |
 | [`location_forget`](#location_forget) | [`POST /api/location/forget`](api.md#post-apilocationforget) | any key | Stop following you |
 | [`location_set`](#location_set) | [`POST /api/location`](api.md#post-apilocation) | any key | Say where you are |
+| [`maps_choose`](#maps_choose) | [`POST /api/chosen-map`](api.md#post-apichosen-map) | any key | Choose the map your devices show |
 | [`maps_create`](#maps_create) | [`POST /api/maps`](api.md#post-apimaps) | any key | Save a map |
 | [`maps_delete`](#maps_delete) | [`POST /api/maps/{map_id}/delete`](api.md#post-apimapsmap_iddelete) | any key | Delete a saved map |
 | [`maps_list`](#maps_list) | [`GET /api/maps`](api.md#get-apimaps) | any key | List your saved maps |
@@ -1403,6 +1404,22 @@ Moves your follow zones here for the next 10 minutes. Only each device's latest 
 | `device_id` | string | no | at most 64 characters | Which of your devices this is: any id it keeps for itself. Zones with the same device_id go around it, and nothing else moves them. |
 | `lat` | number | yes |  |  |
 | `lon` | number | yes |  |  |
+
+## maps_choose
+
+Every device signed in to your account shows this saved map, with only its zones. Empty shows every zone. It changes nothing about which zones alert.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/chosen-map`](api.md#post-apichosen-map) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `map_id` | string | yes | at most 64 characters | The map's id, from GET /api/maps (maps_list over MCP), or empty for none. |
 
 ## maps_create
 

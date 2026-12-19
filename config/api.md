@@ -4528,6 +4528,7 @@ Text, as `text/plain`.
 | GET | [`/api/aircraft`](#get-apiaircraft) | Aircraft on the map, or around you and your zones | browser session or API key, anyone signed in |
 | GET | [`/api/aircraft/{hex}/flight`](#get-apiaircrafthexflight) | Where an aircraft is flying from and to, and where it has been | browser session or API key, anyone signed in |
 | GET | [`/api/alerts`](#get-apialerts) | Your past alerts | browser session or API key, anyone signed in |
+| POST | [`/api/chosen-map`](#post-apichosen-map) | Choose the map your devices show | browser session or API key, anyone signed in |
 | POST | [`/api/elevation`](#post-apielevation) | Look up the ground's height | browser session or API key, anyone signed in |
 | POST | [`/api/location`](#post-apilocation) | Say where you are | browser session or API key, anyone signed in |
 | POST | [`/api/location/forget`](#post-apilocationforget) | Stop following you | browser session or API key, anyone signed in |
@@ -4701,6 +4702,31 @@ Every aircraft you were alerted about, as it was predicted at that moment, newes
 | `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
 | `total` | integer | yes |  |  |
 
+### POST /api/chosen-map
+
+Choose the map your devices show
+
+Every device signed in to your account shows this saved map, with only its zones. Empty shows every zone. It changes nothing about which zones alert.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`maps_choose`](mcp.md#maps_choose) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `map_id` | string | yes | at most 64 characters | The map's id, from GET /api/maps (maps_list over MCP), or empty for none. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
 ### POST /api/elevation
 
 Look up the ground's height
@@ -4853,6 +4879,7 @@ Your saved maps, by name. Which zones are in each is in GET /api/zones. Nobody e
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `chosen_map_id` | string | yes |  | The map your devices show, empty for none: then every zone shows. |
 | `maps` | array of [`SavedMap`](#savedmap) | yes |  |  |
 | `max` | integer | yes |  | The most maps one person may have. |
 | `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |

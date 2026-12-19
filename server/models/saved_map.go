@@ -133,6 +133,23 @@ func getMapTx( tx *db.Tx , user_id uint64 , map_id string ) ( found *SavedMap , 
 	return
 }
 
+// ChooseMap stores which saved map the person's devices show, "" for none.
+func ChooseMap( store *db.Store , user_id uint64 , map_id string ) ( err error ) {
+	id := encryption.Uint64ToBytes( user_id )
+	err = store.Write( func( tx *db.Tx ) ( tx_err error ) {
+		if map_id != "" {
+			if _ , tx_err = getMapTx( tx , user_id , map_id ); tx_err != nil { return }
+		}
+		prefs := &FlyoverPrefs{ UserID: user_id , Units: UnitsUS }
+		tx_err = tx.Get( db.BucketFlyoverPrefs , id , prefs )
+		if tx_err != nil && errors.Is( tx_err , db.ErrNotFound ) == false { return }
+		prefs.ChosenMap = map_id
+		tx_err = tx.Put( db.BucketFlyoverPrefs , id , prefs )
+		return
+	} )
+	return
+}
+
 func countMapsTx( tx *db.Tx , user_id uint64 ) ( count int , err error ) {
 	err = tx.ForEach( db.BucketMaps , func() any { return &SavedMap{} } , func( _ []byte , item any ) bool {
 		if each := item.( *SavedMap ); each.UserID == user_id && each.Deleted() == false { count++ }

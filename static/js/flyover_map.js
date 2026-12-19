@@ -87,7 +87,7 @@ const FlyoverMap = {
       else this.setFull( false );
     } );
     document.addEventListener( "visibilitychange" , () => this.poll() );
-    Maps.init();
+    Maps.init( me );
     Places.init();
     try {
       await Zones.init( me );

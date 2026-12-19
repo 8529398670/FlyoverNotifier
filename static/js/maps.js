@@ -9,15 +9,27 @@
 // opens in shared_map.js.
 const Maps = {
   rows: [],
-  // The chosen map's id, "" for none. Remembered in this browser.
+  // The chosen map's id, "" for none. The account keeps it, so all of a
+  // person's devices show the same zones; synced is what the server last said
+  // it was, null before it has. This browser only notes which map it showed
+  // last, to tell when another device has chosen a new one.
   chosen: "",
+  synced: null,
   storageKey: "map-chosen",
+  // Choices on their way to the server, sent one after another.
+  saving: 0,
+  queue: Promise.resolve(),
+  // Someone who may only look chooses for this page alone.
+  readOnly: false,
+  // Whether another device's choice waits for a form here to close.
+  held: false,
   // The id of the map in the form, "" for a new one, null while it is closed.
   editing: null,
 
-  init() {
+  init( me ) {
+    this.readOnly = Boolean( me.viewing ) || me.role === "viewer";
     const asked = new URLSearchParams( window.location.search ).get( "map" );
-    this.chosen = asked || window.localStorage.getItem( this.storageKey ) || "";
+    this.chosen = asked || "";
     // An alert's link opens its map where it was saved, once: a reload later
     // is back to where the map was left.
     this.linked = Boolean( asked );
@@ -54,7 +66,39 @@ const Maps = {
   // Zones.refresh loads and paints both.
   take( payload ) {
     this.rows = payload.maps;
-    if ( this.chosen && !this.current() ) this.remember( "" );
+    const first = this.synced === null;
+    if ( first ) {
+      this.synced = payload.chosen_map_id;
+      // The map an alert's link names is a choice like any other.
+      if ( this.current() ) this.remember( this.chosen );
+      else this.adopt( this.synced );
+    } else if ( payload.chosen_map_id !== this.synced && this.saving === 0 ) {
+      // Another device chose. A form that is open here is left alone first.
+      this.held = Boolean( Zones.draft ) || this.editing !== null;
+      if ( !this.held ) {
+        this.synced = payload.chosen_map_id;
+        this.adopt( this.synced );
+      }
+    }
+    if ( this.chosen && !this.current() ) this.note( "" );
+  },
+
+  // A form closed: what another device chose meanwhile can show now.
+  release() {
+    if ( !this.held || Zones.draft || this.editing !== null ) return;
+    this.held = false;
+    Zones.refresh().catch( () => {} );
+  },
+
+  // Shows the map the account has chosen, and moves there when it is not the
+  // one this browser showed last.
+  adopt( id ) {
+    const moved = id !== ( window.localStorage.getItem( this.storageKey ) || "" );
+    this.note( id );
+    this.sharing = false;
+    if ( !moved || !this.current() ) return;
+    if ( !FlyoverMap.fitted ) this.linked = true;
+    else if ( SharedMap.address === "" ) this.show( this.current() );
   },
 
   find( id ) {
@@ -65,9 +109,24 @@ const Maps = {
     return this.find( this.chosen );
   },
 
-  remember( id ) {
+  note( id ) {
     this.chosen = id;
     window.localStorage.setItem( this.storageKey , id );
+  },
+
+  // Chooses it here and on the person's other devices.
+  remember( id ) {
+    this.note( id );
+    if ( this.readOnly || ( this.saving === 0 && id === this.synced ) ) return;
+    this.saving++;
+    this.queue = this.queue.then( async () => {
+      try {
+        await Api.post( "/api/chosen-map" , { map_id: id } );
+        this.synced = id;
+      } catch ( error ) {
+        App.showError( error.message );
+      } finally { this.saving--; }
+    } );
   },
 
   // ---- addresses
@@ -93,8 +152,17 @@ const Maps = {
     }
     SharedMap.leave();
     if ( !row ) return;
+    // A page the browser brought back still has the address of the map it
+    // showed, which is no choice: another device may have chosen since.
+    if ( !FlyoverMap.fitted && row.id !== this.chosen && this.restored() ) return;
     this.linked = true;
     if ( row.id !== this.chosen ) this.choose( row.id );
+  },
+
+  // Whether this page was reloaded or gone back to, not opened from a link.
+  restored() {
+    const entry = window.performance.getEntriesByType( "navigation" )[ 0 ];
+    return Boolean( entry ) && entry.type !== "navigate";
   },
 
   // The address bar names the chosen map, so a reload or a bookmark opens it.
@@ -311,6 +379,7 @@ const Maps = {
   close() {
     this.editing = null;
     Dom.show( Dom.get( "maps-form-card" ) , false );
+    this.release();
   },
 
   paintForm() {

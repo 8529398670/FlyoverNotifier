@@ -44,6 +44,7 @@ const Changes = {
   // a new one.
   asked: "",
   hiddenTimer: null,
+  hiddenAt: 0,
   retryTimer: null,
   openTimer: null,
 
@@ -138,9 +139,13 @@ const Changes = {
     window.clearTimeout( this.hiddenTimer );
     this.hiddenTimer = null;
     if ( document.hidden ) {
+      this.hiddenAt = Date.now();
       this.hiddenTimer = window.setTimeout( () => this.close() , this.hiddenMs );
       return;
     }
+    // A phone stops a page it has put away, timers and all, and its stream can
+    // be dead without saying so: a new one reads everything again.
+    if ( this.source && this.hiddenAt > 0 && Date.now() - this.hiddenAt >= this.hiddenMs ) this.close();
     if ( !this.source && !this.retryTimer ) this.connect();
   },
 

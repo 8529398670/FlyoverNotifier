@@ -12580,6 +12580,87 @@
         ]
       }
     },
+    "/api/chosen-map": {
+      "post": {
+        "description": "Every device signed in to your account shows this saved map, with only its zones. Empty shows every zone. It changes nothing about which zones alert.",
+        "operationId": "post_api_chosen_map",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "map_id": {
+                    "description": "The map's id, from GET /api/maps (maps_list over MCP), or empty for none.",
+                    "maxLength": 64,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "map_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Choose the map your devices show",
+        "tags": [
+          "Flyovers"
+        ]
+      }
+    },
     "/api/elevation": {
       "post": {
         "description": "Feet above sea level, for a zone's elevation_ft. Asks the service in flyover.elevation_url, for a point rounded to about 1 km.",
@@ -15770,6 +15851,10 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "chosen_map_id": {
+                      "description": "The map your devices show, empty for none: then every zone shows.",
+                      "type": "string"
+                    },
                     "maps": {
                       "items": {
                         "$ref": "#/components/schemas/SavedMap"
@@ -15792,6 +15877,7 @@
                     }
                   },
                   "required": [
+                    "chosen_map_id",
                     "maps",
                     "max",
                     "next",

@@ -275,6 +275,7 @@ const Zones = {
     Dom.get( "flyover-map" ).classList.remove( "is-drawing" );
     FlyoverMap.map.invalidateSize();
     this.paint();
+    Maps.release();
   },
 
   // ---- the steps

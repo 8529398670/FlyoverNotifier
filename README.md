@@ -72,6 +72,10 @@ after the device and listed under **Zones**. It goes around that device only.
 - If the browser would ask for the location again after a reload, following
   pauses until you press the button.
 
+The map you choose is kept with your account, so every device signed in to it
+shows the same zones. Choosing another on one device moves the others to it.
+Accounts in different instances are separate, even with the same name.
+
 ## The map
 
 Aircraft show wherever the map is scrolled, with or without a zone there. A

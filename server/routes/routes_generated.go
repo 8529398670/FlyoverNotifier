@@ -713,6 +713,12 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		ReplyType: "text/event-stream",
 		Errors: []int{ 400 , 401 , 403 },
 	} , handlers.streamChanges , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
+	apidoc.Mount( app , "POST" , "/api/chosen-map" , apidoc.Op{
+		Summary: "Choose the map your devices show",
+		Description: "Every device signed in to your account shows this saved map, with only its zones. Empty shows every zone. It changes nothing about which zones alert.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.chooseMap , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/elevation" , apidoc.Op{
 		Summary: "Look up the ground's height",
 		Description: "Feet above sea level, for a zone's elevation_ft. Asks the service in flyover.elevation_url, for a point rounded to about 1 km.",
@@ -2197,6 +2203,11 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Name: "location_set",
 		Title: "Say where you are",
 		Description: "Moves your follow zones here for the next 10 minutes. Only each device's latest position is kept, in memory. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/chosen-map" , handlers.chooseMap , mcp.Tool{
+		Name: "maps_choose",
+		Title: "Choose the map your devices show",
+		Description: "Every device signed in to your account shows this saved map, with only its zones. Empty shows every zone. It changes nothing about which zones alert.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/maps" , handlers.createMap , mcp.Tool{
 		Name: "maps_create",

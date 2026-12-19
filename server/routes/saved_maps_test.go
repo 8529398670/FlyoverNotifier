@@ -125,3 +125,32 @@ func TestAMapIsWatchedForAWhile( t *testing.T ) {
 	if status , _ := send( t , bob , watch , fiber.Map{ "minutes": 60 } ); status != 404 { t.Fatal( status ) }
 	if status , _ := send( t , alice , "/api/maps" , mapBody( "No zone" , fiber.Map{ "windows": windows } ) ); status != 400 { t.Fatal( status ) }
 }
+
+func TestEveryDeviceOfAnAccountShowsTheSameMap( t *testing.T ) {
+	fixture := newAuthFixture( t )
+	desktop , phone := fixture.signIn( t , fixture.alice.ID ) , fixture.signIn( t , fixture.alice.ID )
+	chosen := func( client *browser ) ( id string ) {
+		t.Helper()
+		status , reply := client.do( t , http.MethodGet , "/api/maps" , nil )
+		if status != 200 { t.Fatalf( "%d %v" , status , reply ) }
+		id = reply[ "chosen_map_id" ].( string )
+		return
+	}
+	if chosen( phone ) != "" { t.Fatal( "nothing was chosen yet" ) }
+	map_id := make201( t , desktop , "/api/maps" , mapBody( "Paris" , nil ) )
+	if status , reply := send( t , desktop , "/api/chosen-map" , fiber.Map{ "map_id": map_id } ); status != 200 { t.Fatalf( "%d %v" , status , reply ) }
+	if chosen( phone ) != map_id { t.Fatal( "the phone was not told of the desktop's map" ) }
+
+	// Someone else neither sees the choice nor can make it.
+	other := fixture.signIn( t , fixture.owner.ID )
+	if chosen( other ) != "" { t.Fatal( "the choice leaked to another account" ) }
+	if status , _ := send( t , other , "/api/chosen-map" , fiber.Map{ "map_id": map_id } ); status != 404 { t.Fatal( status ) }
+
+	// Deleted, it is nobody's choice; put back, it is again.
+	if status , _ := send( t , phone , "/api/maps/" + map_id + "/delete" , fiber.Map{} ); status != 200 { t.Fatal( status ) }
+	if chosen( desktop ) != "" { t.Fatal( "a deleted map is still chosen" ) }
+	if status , _ := send( t , phone , "/api/maps/" + map_id + "/restore" , fiber.Map{} ); status != 200 { t.Fatal( status ) }
+	if chosen( desktop ) != map_id { t.Fatal( "the map put back is not chosen again" ) }
+	if status , _ := send( t , phone , "/api/chosen-map" , fiber.Map{ "map_id": "" } ); status != 200 { t.Fatal( status ) }
+	if chosen( desktop ) != "" { t.Fatal( "the choice was not cleared" ) }
+}

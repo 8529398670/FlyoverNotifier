@@ -88,6 +88,7 @@ func newMapRow( saved *models.SavedMap , scope string , shared bool ) ( row mapR
 type mapsReply struct {
 	Maps []mapRow `json:"maps"`
 	Max  int      `json:"max" jsonschema_description:"The most maps one person may have."`
+	Chosen string `json:"chosen_map_id" jsonschema_description:"The map your devices show, empty for none: then every zone shows."`
 	Paged
 }
 
@@ -102,9 +103,33 @@ func ( handlers *Handlers ) listMaps( c fiber.Ctx , in *Page ) ( reply *mapsRepl
 	shared , err := models.SharedMaps( handlers.store( c ) , security.UserFrom( c ).ID )
 	if err != nil { return }
 	rows := []mapRow{}
-	for _ , each := range maps { rows = append( rows , newMapRow( each , security.ScopeFrom( c ) , shared[ each.ID ] ) ) }
+	prefs , err := models.GetFlyoverPrefs( handlers.store( c ) , security.UserFrom( c ).ID )
+	if err != nil { return }
 	reply = &mapsReply{ Max: models.MaxMapsPerUser }
+	for _ , each := range maps {
+		rows = append( rows , newMapRow( each , security.ScopeFrom( c ) , shared[ each.ID ] ) )
+		if each.ID == prefs.ChosenMap { reply.Chosen = each.ID }
+	}
 	reply.Maps , reply.Paged = cutPage( rows , *in )
+	return
+}
+
+type chooseMapRequest struct {
+	MapID string `json:"map_id" jsonschema:"maxLength=64" jsonschema_description:"The map's id, from GET /api/maps (maps_list over MCP), or empty for none."`
+}
+
+// @route("POST /api/chosen-map", summary="Choose the map your devices show",
+//     tag="Flyovers", errors=(404,),
+//     description="Every device signed in to your account shows this saved map, with only its zones. Empty shows every zone. It changes nothing about which zones alert.",
+//     mcp="maps_choose",
+// )
+func ( handlers *Handlers ) chooseMap( c fiber.Ctx , in *chooseMapRequest ) ( reply *okReply , err error ) {
+	if choose_err := models.ChooseMap( handlers.store( c ) , security.UserFrom( c ).ID , in.MapID ); choose_err != nil {
+		err = mapRefusal( choose_err )
+		return
+	}
+	handlers.zonesChanged( c )
+	reply = &okReply{ Ok: true }
 	return
 }
 

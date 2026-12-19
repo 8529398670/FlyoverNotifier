@@ -88,6 +88,9 @@ type FlyoverPrefs struct {
 	// PlaceProvider is who finds the places they search for (server/places),
 	// "" for whichever is the default.
 	PlaceProvider string `json:"place_provider,omitempty"`
+	// ChosenMap is the saved map all their devices show, "" for none. It may
+	// name one deleted since, which can still be put back.
+	ChosenMap string `json:"chosen_map,omitempty"`
 }
 
 // GetFlyoverPrefs is a person's choices, or the defaults.

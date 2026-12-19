@@ -3092,6 +3092,33 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Choose the map your devices show"
+      },
+      "description": "Every device signed in to your account shows this saved map, with only its zones. Empty shows every zone. It changes nothing about which zones alert.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "map_id": {
+            "description": "The map's id, from GET /api/maps (maps_list over MCP), or empty for none.",
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "map_id"
+        ],
+        "type": "object"
+      },
+      "name": "maps_choose",
+      "route": "POST /api/chosen-map",
+      "title": "Choose the map your devices show"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Save a map"
       },
       "description": "A named view with its own zones and notifications. Add zones to it with map_id in POST /api/zones.",
