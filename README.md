@@ -131,13 +131,14 @@ and the line below it says so.
 Type a country, city or address in the box above the map. Places you searched
 for before show at once, marked with a clock, and nothing is asked again for
 them. After 3 letters, suggestions follow. Pick one to go there, or press Enter
-for a full search.
+for a full search, which finds more street addresses. Places near the middle of
+the map come first when it is zoomed in, except with Google.
 
 **Address search** is where each person picks who finds places for them:
 
 | Service | Key | While typing | Map |
 |---|---|---|---|
-| [Photon](https://photon.komoot.io), used at first | None | Yes | OpenStreetMap |
+| [Photon](https://photon.komoot.io), used at first | None | Yes. Enter also asks Nominatim for a street address, or when Photon finds nothing | OpenStreetMap |
 | [Geoapify](https://www.geoapify.com) | Free | Yes. Not tested | OpenStreetMap |
 | [Nominatim](https://nominatim.org) | None | No, Enter only: its rules | OpenStreetMap |
 | [Google](https://developers.google.com/maps) | With billing | Yes. Not tested with a real key | Google's |
@@ -274,7 +275,9 @@ the sources: around your zones, around you while your location is followed, and
 of the part of the map you are looking at. A zone's middle, rounded to about 1 km, goes to Open-Meteo for the
 ground height (`flyover.elevation_url`, empty to switch it off).
 What is typed in the map's search box goes to the service each person chose,
-from this server, while they type if it suggests places. Each has a setting,
+from this server, while they type if it suggests places, and for Photon to
+Nominatim too on a full search. All but Google are also told the middle of the
+map, rounded to about 10 km, unless it is zoomed far out. Each has a setting,
 empty to switch it off: `flyover.photon_url`, `geoapify_url`, `places_url`
 (Nominatim), and `google_geocode_url` with `google_tiles_url`.
 Opening an aircraft asks

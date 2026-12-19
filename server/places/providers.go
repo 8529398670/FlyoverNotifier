@@ -33,6 +33,8 @@ type Provider struct {
 	// one person's may be kept, 0 for as long as they like.
 	Private bool
 	Keep    time.Duration
+	// Near is whether it is told where the map is.
+	Near bool
 
 	every   time.Duration
 	base    func( settings config.FlyoverSection ) string
@@ -59,19 +61,19 @@ type Provider struct {
 var Providers = []*Provider{
 	{
 		Name: Photon , Label: "Photon" , Website: "https://photon.komoot.io",
-		every: 200 * time.Millisecond,
+		Near: true , every: 200 * time.Millisecond,
 		base: func( settings config.FlyoverSection ) string { return settings.PhotonURL },
 		search: askPhoton , suggest: askPhoton,
 	},
 	{
 		Name: Geoapify , Label: "Geoapify" , Website: "https://www.geoapify.com",
-		NeedsKey: true , Daily: 2500 , every: 200 * time.Millisecond,
+		NeedsKey: true , Daily: 2500 , Near: true , every: 200 * time.Millisecond,
 		base: func( settings config.FlyoverSection ) string { return settings.GeoapifyURL },
 		search: askGeoapify( "/search" ) , suggest: askGeoapify( "/autocomplete" ),
 	},
 	{
 		Name: Nominatim , Label: "Nominatim" , Website: "https://nominatim.openstreetmap.org",
-		every: time.Second,
+		Near: true , every: time.Second,
 		base: func( settings config.FlyoverSection ) string { return settings.PlacesURL },
 		search: askNominatim,
 	},

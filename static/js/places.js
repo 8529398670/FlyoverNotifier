@@ -13,6 +13,8 @@ const Places = {
   fromLetters: 3,
   pauseMs: 300,
   pastMost: 5,
+  // Zoomed out further than this, the map is nowhere in particular.
+  nearZoom: 6,
   past: [],
   pastLoaded: false,
   options: [],
@@ -51,6 +53,18 @@ const Places = {
     // Searches are per service, and can be cleared on another screen.
     this.pastLoaded = false;
     FlyoverMap.setBase( this.provider );
+  },
+
+  // What to ask: the words, and roughly where the map is, for places nearby
+  // to come first.
+  question( query ) {
+    const asked = { query };
+    const map = FlyoverMap.map;
+    if ( map && map.getZoom() >= this.nearZoom ) {
+      const center = map.getCenter().wrap();
+      asked.near = { lat: Number( center.lat.toFixed( 1 ) ) , lon: Number( center.lng.toFixed( 1 ) ) };
+    }
+    return asked;
   },
 
   typed() {
@@ -134,12 +148,13 @@ const Places = {
       let found = [];
       let status = "";
       try {
-        found = ( await Api.post( "/api/places/suggest" , { query } ) ).places;
+        found = ( await Api.post( "/api/places/suggest" , this.question( query ) ) ).places;
       } catch ( error ) { status = error.message; }
       if ( turn !== this.turn ) return;
       const fresh = found.filter( ( place ) => !past.some( ( option ) => option.label === place.label ) );
       const options = past.concat( fresh.map( ( place ) => ( { label: place.label , suggestion: place , query } ) ) );
-      if ( options.length === 0 && status === "" ) return;
+      // Suggestions miss many house numbers, which the full search finds.
+      options.push( { full: true , label: I18n.get( "places.full" ).replace( "{query}" , () => query ) } );
       // The past ones stay where they are, and so does the marked one.
       const active = this.active;
       this.paint( options , status );
@@ -147,14 +162,18 @@ const Places = {
     } , this.pauseMs );
   },
 
-  async onSearch( event ) {
+  onSearch( event ) {
     event.preventDefault();
+    this.search();
+  },
+
+  async search() {
     const query = this.typed();
     if ( !query ) return;
     this.close();
     const turn = this.turn;
     try {
-      const found = await Api.post( "/api/places/search" , { query } );
+      const found = await Api.post( "/api/places/search" , this.question( query ) );
       this.pastLoaded = false;
       // Typed over while it was looking.
       if ( turn !== this.turn ) return;
@@ -171,6 +190,7 @@ const Places = {
     Dom.swap( Dom.get( "places-list" ) , ...options.map( ( option , index ) => {
       const children = [ Dom.el( "span" , { class: "places-label" , text: option.label } ) ];
       if ( option.past ) children.unshift( Dom.el( "i" , { class: "bi bi-clock-history" , attrs: { role: "img" , "aria-label": I18n.get( "places.past" ) , title: I18n.get( "places.past" ) } } ) );
+      if ( option.full ) children.unshift( Dom.el( "i" , { class: "bi bi-search" , attrs: { "aria-hidden": "true" } } ) );
       return Dom.el( "li" , { attrs: { id: "places-option-" + index , role: "option" , "aria-selected": "false" } , children , on: { click: () => this.pick( option ) } } );
     } ) );
     // Google wants its name beside what it found.
@@ -214,6 +234,10 @@ const Places = {
 
   async pick( option ) {
     this.close();
+    if ( option.full ) {
+      this.search();
+      return;
+    }
     if ( option.search ) {
       Dom.get( "places-query" ).value = option.search.query;
       this.paint( option.search.places.map( ( place ) => ( { past: true , label: place.label , place , query: option.search.query } ) ) , I18n.get( "places.choose" ) );

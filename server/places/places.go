@@ -8,6 +8,7 @@ import (
 	math "math"
 	http "net/http"
 	url "net/url"
+	strconv "strconv"
 	strings "strings"
 	sync "sync"
 	time "time"
@@ -78,6 +79,34 @@ type Question struct {
 	// Language is an Accept-Language header, for the names.
 	Language string
 	Key      string
+	// Near is where the map is, so that places around it come first. nil for
+	// nowhere in particular.
+	Near *geo.Point
+}
+
+// RoundNear is a point as it may be told to a provider: to about 10 km, so
+// that it says which town and not which house.
+func RoundNear( point geo.Point ) ( rounded geo.Point ) {
+	rounded = geo.Point{ Lat: math.Round( point.Lat * 10 ) / 10 , Lon: math.Round( point.Lon * 10 ) / 10 }
+	return
+}
+
+// Around names where a question was asked from, "" when the provider does not
+// use that: the same words can find other places elsewhere.
+func ( question Question ) Around( provider *Provider ) ( name string ) {
+	switch {
+	case provider.Near == false:
+	case question.Near == nil:
+		name = "anywhere"
+	default:
+		name = degrees( question.Near.Lat ) + "," + degrees( question.Near.Lon )
+	}
+	return
+}
+
+func degrees( value float64 ) ( text string ) {
+	text = strconv.FormatFloat( value , 'f' , -1 , 64 )
+	return
 }
 
 type answer struct {
@@ -105,6 +134,10 @@ func NewFinder() ( finder *Finder ) {
 
 // Search is the places a query matches, best first, none when there are none.
 func ( finder *Finder ) Search( settings config.FlyoverSection , provider *Provider , question Question ) ( places []Place , err error ) {
+	if provider.Name == Photon {
+		places , err = finder.searchPhoton( settings , provider , question )
+		return
+	}
 	places , err = finder.find( "search" , settings , provider , question , provider.search )
 	return
 }
@@ -141,7 +174,7 @@ func ( finder *Finder ) find( what string , settings config.FlyoverSection , pro
 	if question.Language == "" { question.Language = "en" }
 	base := provider.base( settings )
 	if what == "suggest" && provider.suggestBase != nil { base = provider.suggestBase( settings ) }
-	key := strings.Join( []string{ what , provider.Name , base , question.Language , strings.ToLower( question.Query ) } , "\n" )
+	key := strings.Join( []string{ what , provider.Name , base , question.Language , question.Around( provider ) , strings.ToLower( question.Query ) } , "\n" )
 	if provider.Private == false {
 		finder.lock.Lock()
 		held , known := finder.answers[ key ]
@@ -167,7 +200,7 @@ func ( finder *Finder ) Held( settings config.FlyoverSection , provider *Provide
 	what , language := "search" , question.Language
 	if suggest { what = "suggest" }
 	if language == "" { language = "en" }
-	key := strings.Join( []string{ what , provider.Name , provider.base( settings ) , language , strings.ToLower( strings.Join( strings.Fields( question.Query ) , " " ) ) } , "\n" )
+	key := strings.Join( []string{ what , provider.Name , provider.base( settings ) , language , question.Around( provider ) , strings.ToLower( strings.Join( strings.Fields( question.Query ) , " " ) ) } , "\n" )
 	finder.lock.Lock()
 	defer finder.lock.Unlock()
 	found , known := finder.answers[ key ]

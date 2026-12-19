@@ -28,10 +28,23 @@ type photonFeature struct {
 	} `json:"properties"`
 }
 
+// How much being near counts. Photon's own choice, or a smaller zoom, puts
+// Paris, Kentucky before Paris, France.
+const (
+	nearZoom  = "11"
+	nearScale = "0.5"
+)
+
 func askPhoton( finder *Finder , base string , question Question ) ( places []Place , err error ) {
 	answered := struct{ Features []photonFeature `json:"features"` }{}
 	// More than are shown: some differ only in what is not.
 	wanted := url.Values{ "q": { question.Query } , "limit": { strconv.Itoa( placesMost * 2 ) } }
+	if question.Near != nil {
+		wanted.Set( "lat" , degrees( question.Near.Lat ) )
+		wanted.Set( "lon" , degrees( question.Near.Lon ) )
+		wanted.Set( "zoom" , nearZoom )
+		wanted.Set( "location_bias_scale" , nearScale )
+	}
 	if err = finder.get( strings.TrimRight( base , "/" ) + "/api" , wanted , question.Language , &answered ); err != nil { return }
 	places = []Place{}
 	seen := map[ string ]bool{}

@@ -76,6 +76,12 @@ func TestARepeatedSearchAsksNobody( t *testing.T ) {
 	fixture.handlers.Places = places.NewFinder()
 	if search( "berlin" ) == false || fake.photon.Load() != 1 { t.Fatalf( "asked %d times" , fake.photon.Load() ) }
 	if queries := pastQueries( t , other ); len( queries ) != 0 { t.Fatalf( "Bob sees %v" , queries ) }
+	// The same words somewhere else can mean another place.
+	for index , wanted := range []bool{ false , true } {
+		_ , reply := send( t , alice , "/api/places/search" , fiber.Map{ "query": "berlin" , "near": fiber.Map{ "lat": 39.96 + float64( index ) / 100 , "lon": -84.2 } } )
+		if reply[ "past" ] != wanted { t.Fatalf( "%d: %v" , index , reply ) }
+	}
+	if status , _ := send( t , alice , "/api/places/search" , fiber.Map{ "query": "berlin" , "near": fiber.Map{ "lat": 900 , "lon": 0 } } ); status != 400 { t.Fatal( status ) }
 
 	// A picked suggestion is remembered, but is not the answer to its query.
 	status , reply := send( t , alice , "/api/places/suggest" , fiber.Map{ "query": "Berl" } )
@@ -102,7 +108,7 @@ func TestPastSearchesAreBoundedAndForgottenInTime( t *testing.T ) {
 	searches , _ := models.PlaceSearches( fixture.store , id , "photon" )
 	if len( searches ) != models.PlaceSearchesMost || searches[ 0 ].Query != "new" { t.Fatalf( "%d, first %q" , len( searches ) , searches[ 0 ].Query ) }
 	models.RememberPlaceSearch( fixture.store , id , models.PlaceSearch{ Provider: "google" , Query: "old" , Places: found , ExpiresAt: time.Now().Add( -time.Minute ) } )
-	if past , _ := models.FindPlaceSearch( fixture.store , id , "google" , "old" ); past != nil { t.Fatal( "an expired search was used" ) }
+	if past , _ := models.FindPlaceSearch( fixture.store , id , "google" , "old" , "" ); past != nil { t.Fatal( "an expired search was used" ) }
 	if removed , err := models.PurgeFlyover( fixture.store , time.Hour ); err != nil || removed != 1 { t.Fatalf( "removed %d, %v" , removed , err ) }
 }
 

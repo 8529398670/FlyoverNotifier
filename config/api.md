@@ -4988,6 +4988,9 @@ Answers where a suggestion is, and remembers it with your past searches. query i
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `id` | string | no | at most 400 characters | The suggestion's id, when it had one. |
+| `near` | object or null | no |  | Where to prefer places around, such as the middle of the map. It is rounded to about 10 km before a service is told, and Google is not told. |
+| `near.lat` | number | yes |  |  |
+| `near.lon` | number | yes |  |  |
 | `place` | [`Place`](#place) or null | no |  | The suggestion itself, when it said where it is. |
 | `query` | string | yes | 1 to 200 characters | A country, city, address or landmark. |
 
@@ -4999,7 +5002,7 @@ Answers where a suggestion is, and remembers it with your past searches. query i
 
 Find a place by name
 
-Where a country, city or address is, for a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before: then its answer from that time is given.
+Where a country, city or address is, for a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before, around the same place: then its answer from that time is given.
 
 |  |  |
 |---|---|
@@ -5012,6 +5015,9 @@ Where a country, city or address is, for a zone. Asks the service you chose (GET
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `near` | object or null | no |  | Where to prefer places around, such as the middle of the map. It is rounded to about 10 km before a service is told, and Google is not told. |
+| `near.lat` | number | yes |  |  |
+| `near.lon` | number | yes |  |  |
 | `query` | string | yes | 1 to 200 characters | A country, city, address or landmark. |
 
 **Reply 200**: Success
@@ -5038,6 +5044,9 @@ Like a search, for a query that is not finished. Empty when the service you chos
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `near` | object or null | no |  | Where to prefer places around, such as the middle of the map. It is rounded to about 10 km before a service is told, and Google is not told. |
+| `near.lat` | number | yes |  |  |
+| `near.lon` | number | yes |  |  |
 | `query` | string | yes | 1 to 200 characters | A country, city, address or landmark. |
 
 **Reply 200**: Success

@@ -1529,7 +1529,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.resolvePlace , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/places/search" , apidoc.Op{
 		Summary: "Find a place by name",
-		Description: "Where a country, city or address is, for a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before: then its answer from that time is given.",
+		Description: "Where a country, city or address is, for a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before, around the same place: then its answer from that time is given.",
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
 	} , handlers.searchPlaces , handlers.Guard.RequireLogin )
@@ -2241,7 +2241,7 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	server.Register( mcp.ForRoute( "POST /api/places/search" , handlers.searchPlaces , mcp.Tool{
 		Name: "places_search",
 		Title: "Find a place by name",
-		Description: "Where a country, city or address is, for a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before: then its answer from that time is given.",
+		Description: "Where a country, city or address is, for a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before, around the same place: then its answer from that time is given.",
 		ReadOnly: true,
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/places/providers/{name}/key" , handlers.setMyPlaceKey , mcp.Tool{

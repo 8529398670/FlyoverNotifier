@@ -31,6 +31,7 @@ func askGeoapify( path string ) ( ask asker ) {
 		answered := struct{ Results []geoapifyResult `json:"results"` }{}
 		language , _ , _ := strings.Cut( firstLanguage( question.Language ) , "-" )
 		wanted := url.Values{ "text": { question.Query } , "format": { "json" } , "limit": { strconv.Itoa( placesMost ) } , "lang": { language } , "apiKey": { question.Key } }
+		if question.Near != nil { wanted.Set( "bias" , "proximity:" + degrees( question.Near.Lon ) + "," + degrees( question.Near.Lat ) ) }
 		if err = finder.get( strings.TrimRight( base , "/" ) + path , wanted , question.Language , &answered ); err != nil { return }
 		places = []Place{}
 		for _ , each := range answered.Results {

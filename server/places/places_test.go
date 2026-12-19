@@ -44,7 +44,7 @@ func TestAPlaceIsFoundAndRemembered( t *testing.T ) {
 	found , err := nominatim( finder , base + "/" , "  Jordan " , "" )
 	if err != nil || len( found ) != 2 { t.Fatalf( "%v %v" , found , err ) }
 	if found[ 0 ].Name != "Jordan" || found[ 0 ].Center.Lat != 31.1667049 || found[ 0 ].View != ( Box{ 29.183401 , 33.373435 , 34.8844372 , 39.2998604 } ) { t.Fatalf( "%+v" , found[ 0 ] ) }
-	if found[ 1 ].Name != "12" { t.Fatalf( "%+v" , found[ 1 ] ) }
+	if found[ 1 ].Name != "12 Main Street" { t.Fatalf( "%+v" , found[ 1 ] ) }
 	if last.URL.Path != "/search" || last.URL.Query().Get( "q" ) != "Jordan" || last.Header.Get( "Accept-Language" ) != "en" || last.Header.Get( "User-Agent" ) != "flyover-notifier" { t.Fatalf( "%v %v" , last.URL , last.Header ) }
 	nominatim( finder , base + "/" , "jordan" , "" )
 	if asked.Load() != 1 { t.Fatalf( "asked %d times" , asked.Load() ) }
@@ -195,4 +195,54 @@ func TestGoogleTilesShareASession( t *testing.T ) {
 	if _ , err := tiles.Get( server.URL , "k" , "en" , 3 , 8 , 0 ); err != ErrNoTile { t.Fatal( err ) }
 	kind = "text/html"
 	if _ , err := tiles.Get( server.URL , "k" , "en" , 3 , 1 , 1 ); err != ErrNoAnswer { t.Fatal( "a page was passed on as a picture" ) }
+}
+
+func TestAStreetAddressIsFoundWhenPhotonMissesIt( t *testing.T ) {
+	photon , _ , photon_last := service( t , 200 , `{"features":[
+		{"geometry":{"coordinates":[-94.59,39.04]},"properties":{"housenumber":"4521","street":"Summit Street","city":"Kansas City","type":"house"}},
+		{"geometry":{"coordinates":[-94.5801,39.0401]},"properties":{"name":"Oak Cafe","city":"Kansas City","type":"house"}}]}` )
+	nominatim , asked , last := service( t , 200 , `[{"name":"","display_name":"Oak Street, Kansas City, 4521","lat":"39.1","lon":"-94.5","boundingbox":["39","39.2","-94.6","-94.4"]},
+		{"name":"","display_name":"4521, Oak Street, Kansas City","lat":"39.04","lon":"-94.58","boundingbox":["39.03","39.05","-94.59","-94.57"]}]` )
+	settings , provider , finder := config.FlyoverSection{ PhotonURL: photon , PlacesURL: nominatim } , FindProvider( Photon ) , NewFinder()
+	finder.every[ Nominatim ] = 0
+	near := geo.Point{ Lat: 39.1 , Lon: -94.6 }
+	found , err := finder.Search( settings , provider , Question{ Query: "4521 Oak St Apt 4, Kansas City" , Near: &near } )
+	if err != nil || len( found ) != 3 || found[ 0 ].Name != "4521 Oak Street" || found[ 1 ].Name != "4521 Summit Street" || found[ 2 ].Name != "Oak Street" { t.Fatalf( "%+v %v" , found , err ) }
+	if last.URL.Query().Get( "q" ) != "4521 Oak St, Kansas City" || last.URL.Query().Get( "viewbox" ) != "-95.6,40.1,-93.6,38.1" { t.Fatalf( "%v" , last.URL ) }
+	if photon_last.URL.Query().Get( "lat" ) != "39.1" || photon_last.URL.Query().Get( "location_bias_scale" ) != "0.5" { t.Fatalf( "%v" , photon_last.URL ) }
+	finder.Search( settings , FindProvider( Nominatim ) , Question{ Query: "Paris" , Near: &near } )
+	if last.URL.Query().Has( "viewbox" ) { t.Fatalf( "%v" , last.URL ) }
+	asked.Store( 1 )
+	// A name Photon knows is not sent on, nor is anything while typing.
+	finder.Search( settings , provider , Question{ Query: "Oak Cafe" } )
+	finder.Suggest( settings , provider , Question{ Query: "4521 Oak" } )
+	if asked.Load() != 1 { t.Fatalf( "asked %d times" , asked.Load() ) }
+}
+
+func TestNominatimStandsInForPhoton( t *testing.T ) {
+	nominatim , _ , _ := service( t , 200 , jordan )
+	provider := FindProvider( Photon )
+	for status , body := range map[ int ]string{ 503: "" , 200: `{"features":[]}` } {
+		photon , _ , _ := service( t , status , body )
+		found , err := NewFinder().Search( config.FlyoverSection{ PhotonURL: photon , PlacesURL: nominatim } , provider , Question{ Query: "Jordan" } )
+		if err != nil || len( found ) != 2 { t.Fatalf( "%d: %+v %v" , status , found , err ) }
+	}
+	photon , _ , _ := service( t , 503 , "" )
+	if _ , err := NewFinder().Search( config.FlyoverSection{ PhotonURL: photon , PlacesURL: photon } , provider , Question{ Query: "Jordan" } ); err != ErrNoAnswer { t.Fatal( err ) }
+}
+
+func TestAUnitIsLeftOut( t *testing.T ) {
+	for query , wanted := range map[ string ]string{
+		"350 5th Ave Apt 4, New York": "350 5th Ave, New York" , "350 5th Ave, Suite 200B": "350 5th Ave" , "350 5th Ave #4 New York": "350 5th Ave New York",
+		"12 Main St, Sault Ste Marie": "12 Main St, Sault Ste Marie" , "12 Unity Road": "12 Unity Road" , "Unit 4": "Unit 4" , "12 Apt Street": "12 Apt Street",
+	} {
+		if got := withoutUnit( query ); got != wanted { t.Errorf( "%q: %q" , query , got ) }
+	}
+}
+
+func TestAnswersDifferByWhereTheMapIs( t *testing.T ) {
+	photon , asked , _ := service( t , 200 , `{"features":[]}` )
+	finder , settings , provider := NewFinder() , config.FlyoverSection{ PhotonURL: photon } , FindProvider( Photon )
+	for _ , near := range []*geo.Point{ nil , { Lat: 1 , Lon: 2 } , { Lat: 1 , Lon: 2 } , { Lat: 3 , Lon: 4 } } { finder.Search( settings , provider , Question{ Query: "x" , Near: near } ) }
+	if asked.Load() != 3 { t.Fatalf( "asked %d times" , asked.Load() ) }
 }

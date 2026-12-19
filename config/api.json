@@ -21203,6 +21203,29 @@
                     "maxLength": 400,
                     "type": "string"
                   },
+                  "near": {
+                    "description": "Where to prefer places around, such as the middle of the map. It is rounded to about 10 km before a service is told, and Google is not told.",
+                    "oneOf": [
+                      {
+                        "properties": {
+                          "lat": {
+                            "type": "number"
+                          },
+                          "lon": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "lat",
+                          "lon"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "place": {
                     "description": "The suggestion itself, when it said where it is.",
                     "oneOf": [
@@ -21279,7 +21302,7 @@
     },
     "/api/places/search": {
       "post": {
-        "description": "Where a country, city or address is, for a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before: then its answer from that time is given.",
+        "description": "Where a country, city or address is, for a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before, around the same place: then its answer from that time is given.",
         "operationId": "post_api_places_search",
         "requestBody": {
           "content": {
@@ -21290,6 +21313,29 @@
                   "csrf_token": {
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
+                  },
+                  "near": {
+                    "description": "Where to prefer places around, such as the middle of the map. It is rounded to about 10 km before a service is told, and Google is not told.",
+                    "oneOf": [
+                      {
+                        "properties": {
+                          "lat": {
+                            "type": "number"
+                          },
+                          "lon": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "lat",
+                          "lon"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "query": {
                     "description": "A country, city, address or landmark.",
@@ -21384,6 +21430,29 @@
                   "csrf_token": {
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
+                  },
+                  "near": {
+                    "description": "Where to prefer places around, such as the middle of the map. It is rounded to about 10 km before a service is told, and Google is not told.",
+                    "oneOf": [
+                      {
+                        "properties": {
+                          "lat": {
+                            "type": "number"
+                          },
+                          "lon": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "lat",
+                          "lon"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "query": {
                     "description": "A country, city, address or landmark.",

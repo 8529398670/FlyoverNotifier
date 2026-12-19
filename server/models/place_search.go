@@ -42,6 +42,8 @@ type PlaceSearch struct {
 	Provider string       `json:"provider"`
 	Query    string       `json:"query"`
 	Places   []FoundPlace `json:"places"`
+	// Around is where it was asked from, as places.Question.Around names it.
+	Around string `json:"around,omitempty"`
 	// Picked is a suggestion someone chose: one place, not every match of
 	// the query, so it is not the answer to the query typed out in full.
 	Picked bool      `json:"picked,omitempty"`
@@ -90,13 +92,14 @@ func PlaceSearches( store *db.Store , user_id uint64 , provider string ) ( searc
 	return
 }
 
-// FindPlaceSearch is what the same search found before, nil when it is new.
-func FindPlaceSearch( store *db.Store , user_id uint64 , provider string , query string ) ( found *PlaceSearch , err error ) {
+// FindPlaceSearch is what the same search found before from the same place,
+// nil when it is new.
+func FindPlaceSearch( store *db.Store , user_id uint64 , provider string , query string , around string ) ( found *PlaceSearch , err error ) {
 	searches , err := PlaceSearches( store , user_id , provider )
 	if err != nil { return }
 	wanted := &PlaceSearch{ Provider: provider , Query: query }
 	for index := range searches {
-		if searches[ index ].same( wanted ) {
+		if searches[ index ].same( wanted ) && searches[ index ].Around == around {
 			found = &searches[ index ]
 			return
 		}

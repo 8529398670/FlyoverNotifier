@@ -1124,7 +1124,9 @@ places:
   past: "Searched before"
   # Over the list of matches.
   choose: "Go to:"
-  none: "Nothing found. Check the spelling, or add the country."
+  none: "Nothing found. Check the spelling, or add the city and state or country."
+  # The last line under the suggestions: asks for the full search.
+  full: "Search for \"{query}\""
 
 # Zones: the Zones screen and the form beside the map (static/js/zones.js,
 # alert_times.js).
@@ -1499,14 +1501,14 @@ source_keys:
 # The Address search screen (static/js/place_providers.js).
 place_providers:
   heading: "Address search"
-  description: "Choose which service finds the places you type over the map. What you type is sent to it."
+  description: "Choose which service finds the places you type over the map. What you type is sent to it, and, except to Google, roughly which area the map shows."
   my_heading: "Your search"
   my_intro: "A key of your own is used first, then one set here by an admin, then the server's."
   # A choice's name for screen readers.
   choose: "Search with {name}"
   table_name: "Service"
   table_use: "Today"
-  about_photon: "Suggests places as you type."
+  about_photon: "Suggests places as you type. When you press Enter, Nominatim is asked too if you typed a house number or Photon finds nothing."
   about_geoapify: "Suggests places as you type. Needs a free key."
   about_nominatim: "Searches when you press Enter."
   about_google: "Suggests places as you type, and shows Google's map. Needs a key with billing."

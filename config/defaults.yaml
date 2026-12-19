@@ -339,7 +339,9 @@ flyover:
   # Where the map's search box looks places up. Each person picks one under
   # Address search, and what they type is sent to it. Empty switches that one
   # off; with all of them off there is no search box. Photon is used for
-  # anyone who has not picked, or Nominatim when Photon is off.
+  # anyone who has not picked, or Nominatim when Photon is off. A full search
+  # with Photon also asks Nominatim, if it is on, for a street address or when
+  # Photon finds nothing.
   photon_url: "https://photon.komoot.io"                     # [live]
   places_url: "https://nominatim.openstreetmap.org"          # [live]
   # These two need a key, entered on the Address search or Aircraft sources

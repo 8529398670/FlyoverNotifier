@@ -19,6 +19,7 @@ import (
 
 type placeSearchRequest struct {
 	Query string `json:"query" jsonschema:"minLength=1,maxLength=200" jsonschema_description:"A country, city, address or landmark." error:"type 1-200 characters to search for"`
+	Near  *geo.Point `json:"near,omitempty" jsonschema_description:"Where to prefer places around, such as the middle of the map. It is rounded to about 10 km before a service is told, and Google is not told."`
 }
 
 type placeRow struct {
@@ -71,7 +72,7 @@ func placeRefusal( provider *places.Provider , cause error ) ( err error ) {
 }
 
 // askPlaces is who to ask, and the question with the key to ask it with.
-func ( handlers *Handlers ) askPlaces( c fiber.Ctx , query string ) ( provider *places.Provider , key placeKey , question places.Question , err error ) {
+func ( handlers *Handlers ) askPlaces( c fiber.Ctx , in *placeSearchRequest ) ( provider *places.Provider , key placeKey , question places.Question , err error ) {
 	if security.InControl( c ) == false { provider , err = handlers.placeProvider( c ) }
 	if err != nil { return }
 	if provider == nil {
@@ -83,7 +84,15 @@ func ( handlers *Handlers ) askPlaces( c fiber.Ctx , query string ) ( provider *
 		err = refuse( fiber.StatusConflict , provider.Label + " needs a key: add one, or choose another, under Address search" )
 		return
 	}
-	question = places.Question{ Query: strings.Clone( query ) , Language: handlers.placeLanguage( c ) , Key: key.key }
+	question = places.Question{ Query: strings.Clone( in.Query ) , Language: handlers.placeLanguage( c ) , Key: key.key }
+	if in.Near != nil {
+		if in.Near.Valid() == false {
+			err = refuse( fiber.StatusBadRequest , "near is not a place on the map" )
+			return
+		}
+		rounded := places.RoundNear( *in.Near )
+		question.Near = &rounded
+	}
 	return
 }
 
@@ -100,19 +109,19 @@ func placeExpiry( provider *places.Provider ) ( expires time.Time ) {
 
 // @route("POST /api/places/search", summary="Find a place by name",
 //     tag="Flyovers", errors=(404,409),
-//     description="Where a country, city or address is, for a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before: then its answer from that time is given.",
+//     description="Where a country, city or address is, for a zone. Asks the service you chose (GET /api/places/providers), unless you searched for the same before, around the same place: then its answer from that time is given.",
 //     mcp="places_search", read_only=True,
 // )
 func ( handlers *Handlers ) searchPlaces( c fiber.Ctx , in *placeSearchRequest ) ( reply *placesReply , err error ) {
-	provider , key , question , err := handlers.askPlaces( c , in.Query )
+	provider , key , question , err := handlers.askPlaces( c , in )
 	if err != nil { return }
 	if strings.TrimSpace( question.Query ) == "" {
 		err = refuse( fiber.StatusBadRequest , "type 1-200 characters to search for" )
 		return
 	}
 	user_id := security.UserFrom( c ).ID
-	remembered := models.PlaceSearch{ Provider: provider.Name , Query: question.Query , ExpiresAt: placeExpiry( provider ) }
-	past , err := models.FindPlaceSearch( handlers.store( c ) , user_id , provider.Name , question.Query )
+	remembered := models.PlaceSearch{ Provider: provider.Name , Query: question.Query , Around: question.Around( provider ) , ExpiresAt: placeExpiry( provider ) }
+	past , err := models.FindPlaceSearch( handlers.store( c ) , user_id , provider.Name , question.Query , remembered.Around )
 	if err != nil { return }
 	if past != nil {
 		// Used again, and no younger: it is forgotten when it would have been.
@@ -140,7 +149,7 @@ func ( handlers *Handlers ) searchPlaces( c fiber.Ctx , in *placeSearchRequest )
 //     mcp="places_suggest", read_only=True,
 // )
 func ( handlers *Handlers ) suggestPlaces( c fiber.Ctx , in *placeSearchRequest ) ( reply *suggestionsReply , err error ) {
-	provider , key , question , err := handlers.askPlaces( c , in.Query )
+	provider , key , question , err := handlers.askPlaces( c , in )
 	if err != nil { return }
 	reply = &suggestionsReply{ Places: []suggestionRow{} }
 	if provider.Suggests( handlers.cfg().Flyover ) == false || strings.TrimSpace( question.Query ) == "" { return }
@@ -177,7 +186,7 @@ type resolvePlaceRequest struct {
 //     mcp="places_resolve",
 // )
 func ( handlers *Handlers ) resolvePlace( c fiber.Ctx , in *resolvePlaceRequest ) ( reply *placeRow , err error ) {
-	provider , key , question , err := handlers.askPlaces( c , in.Query )
+	provider , key , question , err := handlers.askPlaces( c , &in.placeSearchRequest )
 	if err != nil { return }
 	var found models.FoundPlace
 	switch {
