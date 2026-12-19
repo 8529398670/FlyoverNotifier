@@ -1,4 +1,5 @@
-// The person's zones: the list beside the map, and the form with its drawing.
+// The person's zones: the Zones screen with every one of them, the chosen
+// map's list beside the map, and the form with its drawing.
 //
 // A zone being made or changed is this.draft: the settings the API takes, plus
 // id for one that exists. The map shows it in its own layer until it is saved.
@@ -19,7 +20,13 @@ const Zones = {
 
   async init() {
     this.layer = L.layerGroup().addTo( FlyoverMap.map );
+    Dom.show( Dom.get( "zones-panel" ) , true );
     Dom.get( "zone-add" ).addEventListener( "click" , () => this.add() );
+    Dom.get( "all-zones-add" ).addEventListener( "click" , () => {
+      Nav.show( "map" );
+      // One already being made is carried on with.
+      if ( !this.draft ) this.add();
+    } );
     [ "circle" , "polygon" , "follow" ].forEach( ( shape ) => {
       Dom.get( "zone-shape-" + shape ).addEventListener( "click" , () => this.setShape( shape ) );
     } );
@@ -48,23 +55,27 @@ const Zones = {
     window.addEventListener( "nav" , ( event ) => {
       if ( event.detail.screen === "map" && this.draft ) this.showStep( this.step );
     } );
-    Changes.watch( "zones" , { screen: "map" , refresh: () => this.refresh() } );
+    [ "map" , "zones" ].forEach( ( screen ) => Changes.watch( "zones" , { screen , refresh: () => this.refresh() } ) );
     await this.refresh();
   },
 
   async refresh() {
+    const listed = Follow.made();
     const [ payload , maps ] = await Promise.all( [ Api.request( "/api/zones" ) , Api.request( "/api/maps" ) ] );
     Maps.take( maps );
     this.rows = payload.zones;
-    this.position = payload.position;
+    // The newest of the person's devices, unless this one knows where it is.
+    this.position = Follow.sent || payload.position;
     this.elevationLookup = payload.elevation_lookup;
     Places.take( payload );
     this.paint();
     FlyoverMap.poll();
+    if ( listed ) Follow.check();
   },
 
   paint() {
     Maps.paint();
+    this.paintAll();
     if ( SharedMap.map ) {
       FlyoverMap.drawZones( SharedMap.zones() , null );
       return;
@@ -72,31 +83,70 @@ const Zones = {
     const shown = this.rows.filter( ( zone ) => Maps.holds( zone ) );
     FlyoverMap.drawZones( shown.filter( ( zone ) => !this.draft || zone.id !== this.draft.id ) , this.position );
     FlyoverMap.showHere( this.position );
+    // With no map chosen the list would be the Zones screen again.
+    const listed = Maps.current() ? shown : [];
+    Dom.show( Dom.get( "zones-list" ) , listed.length > 0 );
     Dom.show( Dom.get( "zones-empty" ) , shown.length === 0 );
-    Dom.swap( Dom.get( "zones-list" ) , ...shown.map( ( zone ) => this.row( zone ) ) );
+    Dom.swap( Dom.get( "zones-list" ) , ...listed.map( ( zone ) => this.row( zone ) ) );
     Dom.show( Dom.get( "zone-add" ) , !this.draft );
     Notifications.paintOffers();
   },
 
-  row( zone ) {
+  // The Zones screen: a card for each map that has zones, then one for the
+  // zones in no map.
+  paintAll() {
+    const on = this.rows.filter( ( zone ) => zone.enabled ).length;
+    Dom.text( Dom.get( "all-zones-count" ) , this.rows.length === 0 ? I18n.get( "zones.empty" )
+      : I18n.get( "zones.count" ).replace( "{count}" , String( this.rows.length ) ).replace( "{on}" , String( on ) ) );
+    const card = ( key , heading , zones ) => zones.length > 0 && Dom.el( "section" , { class: "card" , attrs: { "data-key": "zones-of-" + key } , children: [
+      Dom.el( "div" , { class: "card-body" , children: [
+        heading && Dom.el( "h3" , { class: "card-title text-break" , text: heading } ),
+        Dom.el( "ul" , { class: "list-unstyled d-flex flex-column gap-3 mb-0" , children: zones.map( ( zone ) => this.row( zone , true ) ) } ),
+      ].filter( Boolean ) } ),
+    ] } );
+    const loose = this.rows.filter( ( zone ) => !Maps.find( zone.map_id ) );
+    Dom.swap( Dom.get( "all-zones" ),
+      ...Maps.rows.map( ( map ) => card( map.id , map.name , this.rows.filter( ( zone ) => zone.map_id === map.id ) ) ),
+      card( "none" , loose.length < this.rows.length ? I18n.get( "zones.map_none" ) : "" , loose ) );
+  },
+
+  // Opens the Map screen with the zone on it: a chosen map hides the zones
+  // that are not its own.
+  goTo( zone ) {
+    Nav.show( "map" );
+    if ( !Maps.holds( zone ) ) Maps.choose( Maps.find( zone.map_id ) ? zone.map_id : "" );
+  },
+
+  // all is whether the row is on the Zones screen, away from the map.
+  row( zone , all = false ) {
     const name = Dom.el( "div" , { class: "d-flex flex-wrap align-items-center gap-2" , children: [ Dom.el( "span" , { class: "fw-semibold text-break" , text: zone.name } ) ] } );
     if ( !zone.enabled ) name.appendChild( Dom.badge( I18n.get( "zones.badge_off" ) , "secondary" ) );
     else if ( Maps.find( zone.map_id ) && !Maps.find( zone.map_id ).alerts && !Maps.watched( Maps.find( zone.map_id ) ) ) name.appendChild( Dom.badge( I18n.get( "zones.badge_map_off" ) , "secondary" ) );
     else if ( zone.waiting ) name.appendChild( Dom.badge( I18n.get( "zones.badge_waiting" ) , "warning" ) );
+    if ( zone.device_id && zone.device_id === Follow.device() ) name.appendChild( Dom.badge( I18n.get( "sessions.this_device" ) , "primary" ) );
     const details = [ I18n.get( "zones.summary" ).replace( "{mode}" , I18n.get( "zones.summary_" + zone.mode ) ).replace( "{count}" , String( zone.lead_minutes ) ) ];
-    if ( !Maps.current() && Maps.find( zone.map_id ) ) details.push( Maps.find( zone.map_id ).name );
+    if ( zone.device_name && zone.device_name !== zone.name ) details.push( zone.device_name );
     details.push( Ways.summary( Maps.find( zone.map_id ) && zone.use_map_alerts ? Maps.find( zone.map_id ) : zone ) );
     const button = ( key , look , click ) => Dom.el( "button" , { class: "btn btn-sm " + look , text: I18n.get( key ) , attrs: { type: "button" } , on: { click } } );
     const actions = Dom.rowActions( zone.name , [
-      button( "zones.edit_button" , "btn-outline-secondary" , () => this.edit( zone ) ),
+      button( "zones.edit_button" , "btn-outline-secondary" , () => {
+        if ( all ) this.goTo( zone );
+        this.edit( zone );
+      } ),
       button( zone.enabled ? "zones.turn_off" : "zones.turn_on" , "btn-outline-secondary" , () => this.toggle( zone ) ),
       button( "zones.delete_button" , "btn-outline-danger" , () => this.remove( zone ) ),
     ] , 3 );
     actions.setAttribute( "data-write" , "" );
+    // Apart from the others, which someone who may only look does not get.
+    const show = all && FlyoverMap.shapeOf( zone , this.position ) && button( "zones.show_button" , "btn-outline-secondary" , () => {
+      this.goTo( zone );
+      this.lookAt( zone );
+      this.revealMap();
+    } );
     return Dom.el( "li" , { attrs: { "data-key": "zone-" + zone.id } , children: [
       name,
       Dom.el( "div" , { class: "small text-body-secondary mb-1" , text: details.join( " · " ) } ),
-      actions,
+      show ? Dom.el( "div" , { class: "d-flex flex-wrap gap-2" , children: [ show , actions ] } ) : actions,
     ] } );
   },
 
@@ -144,17 +194,29 @@ const Zones = {
   // ---- the form
 
   add() {
-    this.open( {
-      id: "" , name: this.rows.length === 0 ? I18n.get( "zones.default_name" ) : "" , shape: "circle",
+    this.open( Object.assign( this.fresh() , {
+      name: this.rows.length === 0 ? I18n.get( "zones.default_name" ) : "",
+      map_id: Maps.current() ? Maps.chosen : "" , use_map_alerts: Boolean( Maps.current() ),
+    } ) );
+  },
+
+  // What a new zone starts as.
+  fresh() {
+    return {
+      id: "" , name: "" , shape: "circle",
       center: null , radius_m: Units.farToMeters( Units.metric ? 1 : 0.5 ) , points: [],
       mode: "hearing" , sensitivity: 3 , lead_minutes: 3 , max_altitude_ft: 0 , elevation_ft: 0,
       quiet_from: "" , quiet_to: "" , time_zone: "" , enabled: true , ...Ways.defaults(),
-      map_id: Maps.current() ? Maps.chosen : "" , use_map_alerts: Boolean( Maps.current() ),
-    } );
+      map_id: "" , use_map_alerts: false,
+    };
   },
 
   edit( zone ) {
-    this.open( Object.assign( { id: zone.id , center: zone.center , points: zone.points } , this.settingsOf( zone ) ) );
+    this.open( Object.assign( { id: zone.id , center: zone.center , points: zone.points , device_id: zone.device_id , position: zone.position } , this.settingsOf( zone ) ) );
+    this.lookAt( zone );
+  },
+
+  lookAt( zone ) {
     const shape = FlyoverMap.shapeOf( zone , this.position );
     if ( shape ) {
       // A circle has no bounds until it is on a map.
@@ -324,11 +386,13 @@ const Zones = {
     }
     const draft = this.draft;
     try {
-      const fix = await new Promise( ( resolve , reject ) => navigator.geolocation.getCurrentPosition( resolve , reject , { enableHighAccuracy: true , maximumAge: 30000 , timeout: 20000 } ) );
+      // Known already while following, so the browser is not asked again.
+      const fix = Follow.last ? { coords: Follow.last } : await new Promise( ( resolve , reject ) => navigator.geolocation.getCurrentPosition( resolve , reject , { enableHighAccuracy: true , maximumAge: 30000 , timeout: 20000 } ) );
       if ( this.draft !== draft || draft.shape !== "circle" ) return;
       const point = this.point( L.latLng( fix.coords.latitude , fix.coords.longitude ) );
       this.placed( point , "" );
       this.showDraft();
+      Follow.list( false );
     } catch ( error ) {
       App.showError( I18n.get( error.code === 1 ? "map.follow_denied" : "zones.location_failed" ) );
     }
@@ -419,8 +483,9 @@ const Zones = {
         circle.setLatLng( [ point.lat , point.lon ] );
       } );
     }
-    if ( draft.shape === "follow" && this.position ) {
-      L.circle( [ this.position.lat , this.position.lon ] , Object.assign( { radius: draft.radius_m } , style ) ).addTo( this.layer );
+    const around = draft.device_id ? draft.position : this.position;
+    if ( draft.shape === "follow" && around ) {
+      L.circle( [ around.lat , around.lon ] , Object.assign( { radius: draft.radius_m } , style ) ).addTo( this.layer );
     }
     if ( draft.shape !== "polygon" ) return;
     const corners = () => draft.points.map( ( point ) => [ point.lat , point.lon ] );
@@ -480,6 +545,9 @@ const Zones = {
     } );
     const old = this.rows.find( ( zone ) => zone.id === draft.id );
     const settings = this.settingsOf( draft );
+    // One that goes where this device goes. Not following yet, Follow.start
+    // below ties it.
+    if ( !draft.id && draft.shape === "follow" && Follow.zone() ) Object.assign( settings , { device_id: Follow.device() , device_name: Follow.zone().device_name } );
     try {
       const saved = await Api.post( "/api/zones" + ( draft.id ? "/" + draft.id : "" ) , settings );
       Undo.saved( event.target );

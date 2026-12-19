@@ -4730,7 +4730,7 @@ Feet above sea level, for a zone's elevation_ft. Asks the service in flyover.ele
 
 Say where you are
 
-Moves your follow zones here for the next 10 minutes. Only the latest position is kept, in memory. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.
+Moves your follow zones here for the next 10 minutes. Only each device's latest position is kept, in memory. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.
 
 |  |  |
 |---|---|
@@ -4744,6 +4744,7 @@ Moves your follow zones here for the next 10 minutes. Only the latest position i
 |---|---|---|---|---|
 | `altitude_m` | number or null | no | -500 to 10000 | Your height above sea level in meters, if known. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `device_id` | string | no | at most 64 characters | Which of your devices this is: any id it keeps for itself. Zones with the same device_id go around it, and nothing else moves them. |
 | `lat` | number | yes |  |  |
 | `lon` | number | yes |  |  |
 
@@ -4757,7 +4758,7 @@ Moves your follow zones here for the next 10 minutes. Only the latest position i
 
 Stop following you
 
-Forgets your position. Your follow zones wait until you send another.
+Forgets where your devices are, or one of them. The follow zones around them wait until you send another position.
 
 |  |  |
 |---|---|
@@ -4770,6 +4771,7 @@ Forgets your position. Your follow zones wait until you send another.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `device_id` | string | no | at most 64 characters | Forget only this device's position. Left out, all of them. |
 
 **Reply 200**: Success
 
@@ -5363,6 +5365,8 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 | `center.lat` | number | yes |  |  |
 | `center.lon` | number | yes |  |  |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `device_id` | string or null | no | at most 64 characters | For follow: go around this one device, by the device_id it sends to POST /api/location. Empty goes around whichever device said last where it is. Left out of a change, it stays as it was. |
+| `device_name` | string | no | at most 80 characters | What to call that device. Only read with device_id. |
 | `elevation_ft` | number | no | -1500 to 30000 | The ground's height above sea level, in feet. POST /api/elevation looks it up. |
 | `enabled` | boolean | yes |  |  |
 | `ipb` | boolean | yes |  | Send through iPB. |
@@ -5394,7 +5398,7 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 
 Change a zone
 
-Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound and map_id stay as they were.
+Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, map_id and device_id stay as they were.
 
 |  |  |
 |---|---|
@@ -5416,6 +5420,8 @@ Replaces every setting of the zone, so send them all. Left out, pushover, urgenc
 | `center.lat` | number | yes |  |  |
 | `center.lon` | number | yes |  |  |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `device_id` | string or null | no | at most 64 characters | For follow: go around this one device, by the device_id it sends to POST /api/location. Empty goes around whichever device said last where it is. Left out of a change, it stays as it was. |
+| `device_name` | string | no | at most 80 characters | What to call that device. Only read with device_id. |
 | `elevation_ft` | number | no | -1500 to 30000 | The ground's height above sea level, in feet. POST /api/elevation looks it up. |
 | `enabled` | boolean | yes |  |  |
 | `ipb` | boolean | yes |  | Send through iPB. |
@@ -7247,6 +7253,8 @@ One of these:
 | `center.lat` | number | yes |  |  |
 | `center.lon` | number | yes |  |  |
 | `created_at` | string (date-time) | yes |  |  |
+| `device_id` | string | yes |  | The one device a follow zone goes around, empty when it goes around whichever said last where it is. |
+| `device_name` | string | yes |  |  |
 | `elevation_ft` | number | yes |  |  |
 | `enabled` | boolean | yes |  |  |
 | `id` | string | yes |  |  |
@@ -7259,6 +7267,7 @@ One of these:
 | `points` | array of object | yes |  |  |
 | `points[].lat` | number | yes |  |  |
 | `points[].lon` | number | yes |  |  |
+| `position` | [`LivePosition`](#liveposition) or null | yes |  | Where a follow zone is now, or null when that is not known or it does not follow. |
 | `push` | boolean | yes |  |  |
 | `pushover` | boolean | yes |  |  |
 | `quiet_from` | string | yes |  |  |

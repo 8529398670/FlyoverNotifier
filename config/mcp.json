@@ -3027,10 +3027,16 @@
         "readOnlyHint": false,
         "title": "Stop following you"
       },
-      "description": "Forgets your position. Your follow zones wait until you send another.",
+      "description": "Forgets where your devices are, or one of them. The follow zones around them wait until you send another position.",
       "inputSchema": {
         "additionalProperties": false,
-        "properties": {},
+        "properties": {
+          "device_id": {
+            "description": "Forget only this device's position. Left out, all of them.",
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "name": "location_forget",
@@ -3045,7 +3051,7 @@
         "readOnlyHint": false,
         "title": "Say where you are"
       },
-      "description": "Moves your follow zones here for the next 10 minutes. Only the latest position is kept, in memory. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.",
+      "description": "Moves your follow zones here for the next 10 minutes. Only each device's latest position is kept, in memory. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -3057,6 +3063,11 @@
               "number",
               "null"
             ]
+          },
+          "device_id": {
+            "description": "Which of your devices this is: any id it keeps for itself. Zones with the same device_id go around it, and nothing else moves them.",
+            "maxLength": 64,
+            "type": "string"
           },
           "lat": {
             "type": "number"
@@ -4679,6 +4690,19 @@
               }
             ]
           },
+          "device_id": {
+            "description": "For follow: go around this one device, by the device_id it sends to POST /api/location. Empty goes around whichever device said last where it is. Left out of a change, it stays as it was.",
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "device_name": {
+            "description": "What to call that device. Only read with device_id.",
+            "maxLength": 80,
+            "type": "string"
+          },
           "elevation_ft": {
             "description": "The ground's height above sea level, in feet. POST /api/elevation looks it up.",
             "maximum": 30000,
@@ -4922,7 +4946,7 @@
         "readOnlyHint": false,
         "title": "Change a zone"
       },
-      "description": "Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound and map_id stay as they were.",
+      "description": "Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, map_id and device_id stay as they were.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -4948,6 +4972,19 @@
                 "type": "null"
               }
             ]
+          },
+          "device_id": {
+            "description": "For follow: go around this one device, by the device_id it sends to POST /api/location. Empty goes around whichever device said last where it is. Left out of a change, it stays as it was.",
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "device_name": {
+            "description": "What to call that device. Only read with device_id.",
+            "maxLength": 80,
+            "type": "string"
           },
           "elevation_ft": {
             "description": "The ground's height above sea level, in feet. POST /api/elevation looks it up.",

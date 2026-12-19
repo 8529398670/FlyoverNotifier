@@ -2,11 +2,11 @@ package routes
 
 import (
 	errors "errors"
+	strings "strings"
 	time "time"
 
 	fiber "github.com/gofiber/fiber/v3"
 
-	apidoc "flyovernotifier/server/apidoc"
 	db "flyovernotifier/server/db"
 	flyover "flyovernotifier/server/flyover"
 	geo "flyovernotifier/server/geo"
@@ -48,6 +48,14 @@ type zoneFields struct {
 	Sound         *string     `json:"sound,omitempty" jsonschema:"maxLength=64" jsonschema_description:"What Pushover plays: an id from GET /api/notifications/pushover/sounds (notifications_pushover_sounds over MCP), or empty for your usual one. A quiet alert plays nothing. Left out of a change, it stays as it was."`
 	MapID         *string     `json:"map_id,omitempty" jsonschema_description:"The saved map the zone is in, from GET /api/maps, or empty for none. Left out of a change, the zone stays where it is, and so does use_map_alerts."`
 	UseMapAlerts  bool        `json:"use_map_alerts,omitempty" jsonschema_description:"Use the map's push, pushover, ipb, urgency, sound and quiet hours in place of the zone's own."`
+	DeviceID      *string     `json:"device_id,omitempty" jsonschema:"maxLength=64" jsonschema_description:"For follow: go around this one device, by the device_id it sends to POST /api/location. Empty goes around whichever device said last where it is. Left out of a change, it stays as it was."`
+	DeviceName    string      `json:"device_name,omitempty" jsonschema:"maxLength=80" jsonschema_description:"What to call that device. Only read with device_id."`
+}
+
+// device is the device asked for, nil when the request does not say.
+func ( fields *zoneFields ) device() ( device *models.ZoneDevice ) {
+	if fields.DeviceID != nil { device = &models.ZoneDevice{ ID: *fields.DeviceID , Name: strings.TrimSpace( fields.DeviceName ) } }
+	return
 }
 
 func ( fields *zoneFields ) settings() ( settings models.ZoneSettings , refused *refusal ) {
@@ -96,21 +104,30 @@ type zoneRow struct {
 	Sound         string      `json:"sound" jsonschema_description:"What Pushover plays, empty for your usual one."`
 	MapID         string      `json:"map_id" jsonschema_description:"The saved map it is in, empty for none."`
 	UseMapAlerts  bool        `json:"use_map_alerts" jsonschema_description:"True when the map's push, pushover, ipb, urgency, sound and quiet hours are used in place of the zone's own."`
+	DeviceID      string      `json:"device_id" jsonschema_description:"The one device a follow zone goes around, empty when it goes around whichever said last where it is."`
+	DeviceName    string      `json:"device_name"`
 	CreatedAt     time.Time   `json:"created_at"`
+	// Position is where a zone that follows is now.
+	Position *livePosition `json:"position" jsonschema_description:"Where a follow zone is now, or null when that is not known or it does not follow."`
 	// Waiting is a zone that follows and does not know where.
 	Waiting bool `json:"waiting" jsonschema_description:"True for a follow zone with no position from the last 10 minutes: it is watching nothing."`
 }
 
 func ( zoneRow ) APIName() ( name string ) { name = "Zone"; return }
 
-func newZoneRow( zone *models.Zone , located bool ) ( row zoneRow ) {
+func ( handlers *Handlers ) zoneRow( c fiber.Ctx , zone *models.Zone ) ( row zoneRow ) {
 	row = zoneRow{
 		ID: zone.ID , Name: zone.Name , Shape: zone.Shape , Center: zone.Center , RadiusM: zone.RadiusM , Points: zone.Points,
 		Mode: zone.Mode , Sensitivity: zone.Sensitivity , LeadMinutes: zone.LeadMinutes,
 		MaxAltitudeFt: zone.MaxAltitudeFt , ElevationFt: zone.ElevationFt,
 		QuietFrom: zone.QuietFrom , QuietTo: zone.QuietTo , TimeZone: zone.TimeZone,
 		Enabled: zone.Enabled , Push: zone.Push , IPB: zone.IPB , Pushover: zone.Pushover , Urgency: models.UrgencyOr( zone.Urgency ) , Sound: zone.Sound , MapID: zone.MapID , UseMapAlerts: zone.UseMapAlerts , CreatedAt: zone.CreatedAt,
-		Waiting: zone.Shape == models.ShapeFollow && located == false,
+		DeviceID: zone.DeviceID , DeviceName: zone.DeviceName,
+	}
+	if zone.Shape == models.ShapeFollow {
+		spot , located := handlers.Live.For( security.ScopeFrom( c ) , zone )
+		if located { row.Position = &livePosition{ Point: spot.Point , At: spot.At } }
+		row.Waiting = located == false
 	}
 	if row.Points == nil { row.Points = []geo.Point{} }
 	return
@@ -158,7 +175,7 @@ func ( handlers *Handlers ) listZones( c fiber.Ctx , in *Page ) ( reply *zonesRe
 	if err != nil { return }
 	spot , located := handlers.mySpot( c )
 	rows := []zoneRow{}
-	for _ , zone := range zones { rows = append( rows , newZoneRow( zone , located ) ) }
+	for _ , zone := range zones { rows = append( rows , handlers.zoneRow( c , zone ) ) }
 	reply = &zonesReply{ ElevationLookup: handlers.cfg().Flyover.ElevationURL != "" , PlaceSearch: provider != nil , Max: models.MaxZonesPerUser }
 	if provider != nil { reply.PlaceProvider , reply.PlaceSuggest = provider.Name , provider.Suggests( handlers.cfg().Flyover ) }
 	reply.Zones , reply.Paged = cutPage( rows , *in )
@@ -200,14 +217,15 @@ func ( handlers *Handlers ) createZone( c fiber.Ctx , in *createZoneRequest ) ( 
 		err = refused
 		return
 	}
-	zone , create_err := models.CreateZone( handlers.store( c ) , security.UserFrom( c ).ID , settings )
+	device := models.ZoneDevice{}
+	if asked := in.device(); asked != nil { device = *asked }
+	zone , create_err := models.CreateZone( handlers.store( c ) , security.UserFrom( c ).ID , settings , device )
 	if create_err != nil {
 		err = zoneRefusal( create_err )
 		return
 	}
 	handlers.zonesChanged( c )
-	_ , located := handlers.mySpot( c )
-	row := newZoneRow( zone , located )
+	row := handlers.zoneRow( c , zone )
 	reply = &row
 	return
 }
@@ -219,7 +237,7 @@ type updateZoneRequest struct {
 
 // @route("POST /api/zones/{zone_id}", summary="Change a zone",
 //     tag="Flyovers", errors=(404,),
-//     description="Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound and map_id stay as they were.",
+//     description="Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, map_id and device_id stay as they were.",
 //     mcp="zones_update",
 // )
 func ( handlers *Handlers ) updateZone( c fiber.Ctx , in *updateZoneRequest ) ( reply *zoneRow , err error ) {
@@ -228,14 +246,13 @@ func ( handlers *Handlers ) updateZone( c fiber.Ctx , in *updateZoneRequest ) ( 
 		err = refused
 		return
 	}
-	zone , update_err := models.UpdateZone( handlers.store( c ) , security.UserFrom( c ).ID , in.ZoneID , settings , models.Keep{ Map: in.MapID == nil , Pushover: in.Pushover == nil , Urgency: in.Urgency == nil , Sound: in.Sound == nil } )
+	zone , update_err := models.UpdateZone( handlers.store( c ) , security.UserFrom( c ).ID , in.ZoneID , settings , in.device() , models.Keep{ Map: in.MapID == nil , Pushover: in.Pushover == nil , Urgency: in.Urgency == nil , Sound: in.Sound == nil } )
 	if update_err != nil {
 		err = zoneRefusal( update_err )
 		return
 	}
 	handlers.zonesChanged( c )
-	_ , located := handlers.mySpot( c )
-	row := newZoneRow( zone , located )
+	row := handlers.zoneRow( c , zone )
 	reply = &row
 	return
 }
@@ -280,6 +297,7 @@ func ( handlers *Handlers ) restoreZone( c fiber.Ctx , in *zoneIDRequest ) ( rep
 
 type locationRequest struct {
 	geo.Point
+	DeviceID  string   `json:"device_id,omitempty" jsonschema:"maxLength=64" jsonschema_description:"Which of your devices this is: any id it keeps for itself. Zones with the same device_id go around it, and nothing else moves them."`
 	AltitudeM *float64 `json:"altitude_m,omitempty" jsonschema:"minimum=-500,maximum=10000" jsonschema_description:"Your height above sea level in meters, if known." error:"the altitude must be -500 to 10000 meters"`
 }
 
@@ -288,7 +306,7 @@ type locationRequest struct {
 //
 // @route("POST /api/location", summary="Say where you are",
 //     tag="Flyovers",
-//     description="Moves your follow zones here for the next 10 minutes. Only the latest position is kept, in memory. "
+//     description="Moves your follow zones here for the next 10 minutes. Only each device's latest position is kept, in memory. "
 //         "Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.",
 //     mcp="location_set",
 // )
@@ -300,19 +318,26 @@ func ( handlers *Handlers ) setLocation( c fiber.Ctx , in *locationRequest ) ( r
 	spot := flyover.Spot{ Point: in.Point , At: time.Now() }
 	if in.AltitudeM != nil { spot.ElevationFt , spot.HasElevation = *in.AltitudeM / geo.MetersPerFt , true }
 	_ , located := handlers.mySpot( c )
-	handlers.Live.Set( security.ScopeFrom( c ) , security.UserFrom( c ).ID , spot )
-	if located == false { handlers.zonesChanged( c ) }
+	handlers.Live.Set( security.ScopeFrom( c ) , security.UserFrom( c ).ID , in.DeviceID , spot )
+	// A device has a zone that the person's other devices show.
+	if located == false || in.DeviceID != "" { handlers.zonesChanged( c ) }
 	reply = &okReply{ Ok: true }
 	return
 }
 
+type forgetLocationRequest struct {
+	DeviceID string `json:"device_id,omitempty" jsonschema:"maxLength=64" jsonschema_description:"Forget only this device's position. Left out, all of them."`
+}
+
 // @route("POST /api/location/forget", summary="Stop following you",
 //     tag="Flyovers",
-//     description="Forgets your position. Your follow zones wait until you send another.",
+//     description="Forgets where your devices are, or one of them. The follow zones around them wait until you send another position.",
 //     mcp="location_forget",
 // )
-func ( handlers *Handlers ) forgetLocation( c fiber.Ctx , in *apidoc.None ) ( reply *okReply , err error ) {
-	handlers.Live.Forget( security.ScopeFrom( c ) , security.UserFrom( c ).ID )
+func ( handlers *Handlers ) forgetLocation( c fiber.Ctx , in *forgetLocationRequest ) ( reply *okReply , err error ) {
+	if in.DeviceID == "" {
+		handlers.Live.ForgetAll( security.ScopeFrom( c ) , security.UserFrom( c ).ID )
+	} else { handlers.Live.Forget( security.ScopeFrom( c ) , security.UserFrom( c ).ID , in.DeviceID ) }
 	handlers.zonesChanged( c )
 	reply = &okReply{ Ok: true }
 	return

@@ -42,6 +42,7 @@ nav:
   appearance: "Appearance"
   shortcuts: "Shortcuts"
   map: "Map"
+  zones: "Zones"
   alerts: "Past alerts"
   notifications: "Notifications"
   source_keys: "Aircraft sources"
@@ -1009,6 +1010,10 @@ map:
   paths_button: "Show every path"
   follow_start: "Follow my location"
   follow_stop: "Following you: stop"
+  # Following was on, and carrying on would make the browser ask again.
+  follow_paused: "Your location is paused on this device. Press Follow my location to carry on."
+  full_start: "Full screen"
+  full_stop: "Leave full screen"
   # {count} is a number.
   status_looking: "Looking for aircraft here..."
   status_more: "{count} aircraft so far, still looking..."
@@ -1200,10 +1205,14 @@ shared_map:
   # Beside a zone that goes around its owner.
   follow: "goes around whoever has the map"
 
-# Zones: the list beside the map and its form (static/js/zones.js).
+# Zones: their own screen, a chosen map's list and the form (static/js/zones.js).
 zones:
   heading: "Your zones"
   empty: "No zones here yet. Add a place to watch."
+  # Under the Zones screen's heading. {on} is how many are switched on.
+  count: "Zones: {count}. Switched on: {on}."
+  see_all: "See all your zones"
+  show_button: "Show on map"
   add_button: "Add a zone"
   new_title: "New zone"
   # Making a zone, a step at a time.

@@ -155,7 +155,8 @@ func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *listAircraftRequest 
 	places := []watched{}
 	for _ , zone := range zones {
 		if zone.Enabled == false || ( in.MapID != "" && zone.MapID != in.MapID ) { continue }
-		wanted , ok := flyover.WantedFor( zone , spot , located )
+		around , known := handlers.Live.For( security.ScopeFrom( c ) , zone )
+		wanted , ok := flyover.WantedFor( zone , around , known )
 		if ok { places = append( places , watched{ zone , wanted , flyover.AreaFor( wanted ) } ) }
 	}
 	prefs , err := models.GetFlyoverPrefs( handlers.store( c ) , security.UserFrom( c ).ID )

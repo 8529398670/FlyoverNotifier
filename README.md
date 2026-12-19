@@ -34,7 +34,11 @@ over https.
 
 ## Zones
 
-**Add a zone**, on the Map screen, asks three things:
+The **Zones** screen lists every zone you have, grouped by saved map, with how
+many are switched on. **Show on map** goes to one. The Map screen lists only the
+zones of the map that is open.
+
+**Add a zone**, on either screen, asks three things:
 
 1. **Where**: use your location, find an address or tap the map, then set the
    size. You can draw a shape instead, or have the zone go where you go.
@@ -55,6 +59,18 @@ A zone that goes where you go (**Go where I go instead**) follows a phone while
 the page is open and **Follow my location** is on. Every other zone is watched
 with the page closed. The position is kept in memory only, and forgotten after 10
 minutes. An API key can send it too: `POST /api/location`.
+
+Every device that is allowed to use its location gets a zone of its own, named
+after the device and listed under **Zones**. It goes around that device only.
+
+- The device is recognized by an id its browser keeps, so it keeps its one zone.
+  Clearing the site's data makes it a new device, and so does another browser or
+  the Home Screen app on the same phone.
+- It waits for a position until **Follow my location** is on there.
+- Deleting it stops the device following. Pressing **Follow my location** there
+  makes a new one.
+- If the browser would ask for the location again after a reload, following
+  pauses until you press the button.
 
 ## The map
 
@@ -122,6 +138,8 @@ zone does not end up in it.
   They start again at midnight UTC.
 - Up to 200 past searches are kept per person, and only they can see them.
   Google's are deleted after 30 days. **Clear past searches** deletes them all.
+- The full screen button makes the map fill the screen. Press it again, or
+  Escape, to go back. An iPhone lets it fill only the page.
 
 ### Saved maps
 

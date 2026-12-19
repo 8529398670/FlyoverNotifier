@@ -596,6 +596,11 @@ body:has(.view-active #zone-form-card:not([hidden])) .toast-container { margin-b
 }
 .map-frame { position: relative; scroll-margin-top: calc(var(--app-navbar-height) + 0.5rem); }
 .map-tools { position: absolute; z-index: 1; top: 0.625rem; right: 0.625rem; display: grid; gap: 0.5rem; }
+/* Full screen (setFull in js/flyover_map.js): over the bars, under a toast. */
+.map-is-full { overflow: hidden; scrollbar-gutter: auto; }
+.map-is-full .map-frame { position: fixed; z-index: 1040; inset: 0; }
+.map-is-full .map-frame .flyover-map { height: 100%; min-height: 0; border-radius: 0; }
+.map-is-full .map-tools { top: max(0.625rem, env(safe-area-inset-top)); right: max(0.625rem, env(safe-area-inset-right)); }
 .map-tool { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--app-border); background: var(--app-surface); color: var(--app-text); box-shadow: var(--app-shadow); }
 .map-tool:is(:hover, :active) { border-color: var(--app-border); background: var(--app-nested); color: var(--app-text); }
 .map-tool.is-on { background: var(--bs-primary); color: #ffffff; }

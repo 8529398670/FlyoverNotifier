@@ -66,6 +66,7 @@ const FlyoverMap = {
     this.trailLayer = L.layerGroup().addTo( this.map );
     this.pathLayer = L.layerGroup().addTo( this.map );
     Dom.get( "map-fit" ).addEventListener( "click" , () => this.fit() );
+    this.initFull();
     this.allPaths = window.localStorage.getItem( this.pathsKey ) !== "off";
     this.paintPaths();
     Dom.get( "map-paths" ).addEventListener( "click" , () => {
@@ -83,6 +84,7 @@ const FlyoverMap = {
     // Leaflet measures its box once, and a hidden screen has no size.
     window.addEventListener( "nav" , ( event ) => {
       if ( event.detail.screen === "map" ) this.opened();
+      else this.setFull( false );
     } );
     document.addEventListener( "visibilitychange" , () => this.poll() );
     Maps.init();
@@ -94,6 +96,39 @@ const FlyoverMap = {
       if ( !this.baseLayer ) this.setBase( "" );
     }
     Follow.init( me );
+  },
+
+  // ---- full screen
+
+  // The map fills the page, and the page the screen where the browser lets
+  // it: an iPhone does not. It is the whole page that goes full screen, not
+  // the map alone, so messages still show over it.
+  full: false,
+
+  initFull() {
+    Dom.get( "map-full" ).addEventListener( "click" , () => this.setFull( !this.full ) );
+    document.addEventListener( "fullscreenchange" , () => {
+      if ( !document.fullscreenElement ) this.setFull( false );
+    } );
+    document.addEventListener( "keydown" , ( event ) => {
+      if ( event.key === "Escape" && this.full && !event.defaultPrevented ) this.setFull( false );
+    } );
+  },
+
+  setFull( full ) {
+    if ( full === this.full ) return;
+    this.full = full;
+    document.documentElement.classList.toggle( "map-is-full" , full );
+    const button = Dom.get( "map-full" );
+    const label = I18n.get( full ? "map.full_stop" : "map.full_start" );
+    button.setAttribute( "aria-label" , label );
+    button.title = label;
+    button.classList.toggle( "is-on" , full );
+    Dom.get( "map-full-icon" ).className = "bi " + ( full ? "bi-fullscreen-exit" : "bi-fullscreen" );
+    this.map.invalidateSize();
+    // Refused, it still fills the page.
+    if ( full && document.documentElement.requestFullscreen ) document.documentElement.requestFullscreen().catch( () => {} );
+    if ( !full && document.fullscreenElement ) document.exitFullscreen().catch( () => {} );
   },
 
   // ---- the map under everything
@@ -259,7 +294,8 @@ const FlyoverMap = {
     if ( bounds.isValid() ) this.map.fitBounds( bounds.pad( 1.5 ) , { maxZoom: 11 } );
   },
 
-  // zones are rows from GET /api/zones, position theirs or null.
+  // zones are rows from GET /api/zones, position the person's or null. A zone
+  // around one device has its own.
   drawZones( zones , position ) {
     this.zoneLayer.clearLayers();
     zones.forEach( ( zone ) => {
@@ -271,7 +307,7 @@ const FlyoverMap = {
   shapeOf( zone , position ) {
     const style = { color: zone.enabled ? "#1f5fd6" : "#6c7f80" , weight: 2 , fillOpacity: 0.12 , dashArray: zone.enabled ? null : "4 4" };
     if ( zone.shape === "polygon" ) return L.polygon( zone.points.map( ( point ) => [ point.lat , point.lon ] ) , style );
-    const center = zone.shape === "follow" ? position : zone.center;
+    const center = zone.shape !== "follow" ? zone.center : zone.device_id ? zone.position : position;
     if ( !center ) return null;
     return L.circle( [ center.lat , center.lon ] , Object.assign( { radius: zone.radius_m } , style ) );
   },

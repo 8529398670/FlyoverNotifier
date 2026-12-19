@@ -930,13 +930,13 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.getLanguage )
 	apidoc.Mount( app , "POST" , "/api/location" , apidoc.Op{
 		Summary: "Say where you are",
-		Description: "Moves your follow zones here for the next 10 minutes. Only the latest position is kept, in memory. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.",
+		Description: "Moves your follow zones here for the next 10 minutes. Only each device's latest position is kept, in memory. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.",
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 403 },
 	} , handlers.setLocation , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/location/forget" , apidoc.Op{
 		Summary: "Stop following you",
-		Description: "Forgets your position. Your follow zones wait until you send another.",
+		Description: "Forgets where your devices are, or one of them. The follow zones around them wait until you send another position.",
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 403 },
 	} , handlers.forgetLocation , handlers.Guard.RequireLogin )
@@ -1674,7 +1674,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.createZone , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/zones/{zone_id}" , apidoc.Op{
 		Summary: "Change a zone",
-		Description: "Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound and map_id stay as they were.",
+		Description: "Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, map_id and device_id stay as they were.",
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 403 , 404 },
 	} , handlers.updateZone , handlers.Guard.RequireLogin )
@@ -2185,12 +2185,12 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	server.Register( mcp.ForRoute( "POST /api/location/forget" , handlers.forgetLocation , mcp.Tool{
 		Name: "location_forget",
 		Title: "Stop following you",
-		Description: "Forgets your position. Your follow zones wait until you send another.",
+		Description: "Forgets where your devices are, or one of them. The follow zones around them wait until you send another position.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/location" , handlers.setLocation , mcp.Tool{
 		Name: "location_set",
 		Title: "Say where you are",
-		Description: "Moves your follow zones here for the next 10 minutes. Only the latest position is kept, in memory. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.",
+		Description: "Moves your follow zones here for the next 10 minutes. Only each device's latest position is kept, in memory. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/maps" , handlers.createMap , mcp.Tool{
 		Name: "maps_create",
@@ -2430,6 +2430,6 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	server.Register( mcp.ForRoute( "POST /api/zones/{zone_id}" , handlers.updateZone , mcp.Tool{
 		Name: "zones_update",
 		Title: "Change a zone",
-		Description: "Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound and map_id stay as they were.",
+		Description: "Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, map_id and device_id stay as they were.",
 	} , nil ) )
 }

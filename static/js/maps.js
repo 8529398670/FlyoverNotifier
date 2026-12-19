@@ -248,7 +248,7 @@ const Maps = {
     const row = this.current();
     Dom.show( Dom.get( "maps-edit" ) , Boolean( row ) );
     Dom.show( Dom.get( "maps-delete" ) , Boolean( row ) );
-    Dom.text( Dom.get( "zones-heading" ) , row ? I18n.get( "maps.zones_heading" ).replace( "{map}" , () => row.name ) : I18n.get( "zones.heading" ) );
+    Dom.text( Dom.get( "zones-heading" ) , row ? I18n.get( "maps.zones_heading" ).replace( "{map}" , () => row.name ) : I18n.get( "nav.zones" ) );
     Dom.text( Dom.get( "maps-summary" ) , row ? this.summary( row ) : "" );
     Dom.show( Dom.get( "maps-summary" ) , Boolean( row ) );
     this.paintWatch();

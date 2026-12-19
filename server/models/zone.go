@@ -90,6 +90,12 @@ type Zone struct {
 	ID     string `json:"id"`
 	UserID uint64 `json:"user_id"`
 	ZoneSettings
+	// DeviceID is the one device a zone that follows goes around, as that
+	// device named itself, and DeviceName what to call it. Empty for one that
+	// goes around whichever device said last where it is. Not settings: a copy
+	// someone else makes has none.
+	DeviceID   string    `json:"device_id,omitempty"`
+	DeviceName string    `json:"device_name,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	SoftDelete
 }
@@ -209,9 +215,22 @@ func countZonesTx( tx *db.Tx , user_id uint64 ) ( count int , err error ) {
 	return
 }
 
+// ZoneDevice is the device a zone goes around. Empty is none.
+type ZoneDevice struct {
+	ID   string
+	Name string
+}
+
+// follow ties a zone to a device. Only a zone that follows can be.
+func ( zone *Zone ) follow( device ZoneDevice ) {
+	if zone.Shape != ShapeFollow || device.ID == "" { device = ZoneDevice{} }
+	zone.DeviceID , zone.DeviceName = device.ID , device.Name
+}
+
 // CreateZone stores settings that passed Check.
-func CreateZone( store *db.Store , user_id uint64 , settings ZoneSettings ) ( zone *Zone , err error ) {
+func CreateZone( store *db.Store , user_id uint64 , settings ZoneSettings , device ZoneDevice ) ( zone *Zone , err error ) {
 	created := &Zone{ ID: encryption.GenerateURLToken( 12 ) , UserID: user_id , ZoneSettings: settings , CreatedAt: time.Now().UTC() }
+	created.follow( device )
 	err = store.Write( func( tx *db.Tx ) ( tx_err error ) {
 		count , tx_err := countZonesTx( tx , user_id )
 		if tx_err != nil { return }
@@ -231,8 +250,8 @@ func CreateZone( store *db.Store , user_id uint64 , settings ZoneSettings ) ( zo
 
 // UpdateZone replaces the settings of one of the person's own zones. Anyone
 // else's is db.ErrNotFound. What keep names stays as it was, whatever settings
-// say.
-func UpdateZone( store *db.Store , user_id uint64 , zone_id string , settings ZoneSettings , keep Keep ) ( zone *Zone , err error ) {
+// say, and so does the device when device is nil.
+func UpdateZone( store *db.Store , user_id uint64 , zone_id string , settings ZoneSettings , device *ZoneDevice , keep Keep ) ( zone *Zone , err error ) {
 	err = store.Write( func( tx *db.Tx ) ( tx_err error ) {
 		found := &Zone{}
 		if tx_err = tx.Get( db.BucketZones , []byte( zone_id ) , found ); tx_err != nil { return }
@@ -249,6 +268,8 @@ func UpdateZone( store *db.Store , user_id uint64 , zone_id string , settings Zo
 			if _ , tx_err = getMapTx( tx , user_id , settings.MapID ); tx_err != nil { return }
 		}
 		found.ZoneSettings = settings
+		if device == nil { device = &ZoneDevice{ ID: found.DeviceID , Name: found.DeviceName } }
+		found.follow( *device )
 		zone = found
 		tx_err = tx.Put( db.BucketZones , []byte( zone_id ) , found )
 		return

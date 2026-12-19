@@ -232,7 +232,7 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 		zone = zone.Under( in , now )
 		if zone.Enabled == false || active[ zone.UserID ] == false { continue }
 		if in != nil && in.AlertsWithin( now , time.Duration( zone.LeadMinutes ) * time.Minute ) == false { continue }
-		spot , has_spot := engine.live.Get( scope , zone.UserID )
+		spot , has_spot := engine.live.For( scope , zone )
 		wanted , ok := WantedFor( zone , spot , has_spot )
 		if ok == false { continue }
 		areas[ zone.UserID ] = append( areas[ zone.UserID ] , AreaFor( wanted ) )

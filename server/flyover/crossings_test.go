@@ -129,10 +129,10 @@ func TestSomeoneWithNoZonesIsAskedForWhereTheyAre( t *testing.T ) {
 	engine := NewEngine( manager , settings , adsb.New( manager.Control() , settings ) , live , NewViews() , nil )
 	nobody := func( adsb.Choice ) []adsb.Aircraft { return nil }
 	if askers , _ := engine.lookAt( instance.IID , store , nobody , time.Now() ); len( askers ) != 0 { t.Fatalf( "%v" , askers ) }
-	live.Set( instance.IID , user.ID , Spot{ Point: home , At: time.Now() } )
+	live.Set( instance.IID , user.ID , "" , Spot{ Point: home , At: time.Now() } )
 	askers , err := engine.lookAt( instance.IID , store , nobody , time.Now() )
 	if err != nil || len( askers ) != 1 || len( askers[ 0 ].Areas ) != 1 { t.Fatalf( "%v %v" , askers , err ) }
 	if askers[ 0 ].Choice != adsb.NewChoice( []string{ adsb.SourceOpenSky } , true ) { t.Fatalf( "%v" , askers[ 0 ].Choice ) }
-	live.Set( instance.IID , user.ID , Spot{ Point: home , At: time.Now().Add( -LiveFor - time.Second ) } )
+	live.Set( instance.IID , user.ID , "" , Spot{ Point: home , At: time.Now().Add( -LiveFor - time.Second ) } )
 	if askers , _ = engine.lookAt( instance.IID , store , nobody , time.Now() ); len( askers ) != 0 { t.Fatal( "an old position was asked about" ) }
 }

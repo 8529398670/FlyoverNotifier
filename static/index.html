@@ -70,6 +70,7 @@
           <!-- Account, first: its second line names who is signed in (App.labelAccount). -->
           <a class="nav-link" href="/account" data-nav="account"><i class="bi bi-person-circle" aria-hidden="true"></i><span class="nav-link-text"><span data-i18n="nav.account"></span><span id="sidebar-user" class="nav-link-sub"></span></span></a>
           <a class="nav-link" href="/map" data-nav="map"><i class="bi bi-map" aria-hidden="true"></i><span data-i18n="nav.map"></span></a>
+          <a class="nav-link" href="/zones" data-nav="zones"><i class="bi bi-geo-alt" aria-hidden="true"></i><span data-i18n="nav.zones"></span></a>
           <a class="nav-link" href="/alerts" data-nav="alerts"><i class="bi bi-airplane" aria-hidden="true"></i><span data-i18n="nav.alerts"></span></a>
           <a class="nav-link" href="/notifications" data-nav="notifications"><i class="bi bi-bell" aria-hidden="true"></i><span data-i18n="nav.notifications"></span></a>
           <a class="nav-link" href="/source-keys" data-nav="source-keys"><i class="bi bi-broadcast-pin" aria-hidden="true"></i><span data-i18n="nav.source_keys"></span></a>
@@ -769,6 +770,7 @@
                   <div id="map-frame" class="map-frame">
                     <div id="flyover-map" class="flyover-map" role="application" data-i18n-attr="aria-label:map.heading"></div>
                     <div class="map-tools">
+                      <button id="map-full" type="button" class="btn map-tool" data-i18n-attr="aria-label:map.full_start,title:map.full_start"><i id="map-full-icon" class="bi bi-fullscreen" aria-hidden="true"></i></button>
                       <button id="map-fit" type="button" class="btn map-tool" data-own data-i18n-attr="aria-label:map.fit_button,title:map.fit_button"><i class="bi bi-bounding-box" aria-hidden="true"></i></button>
                       <button id="follow-start" type="button" class="btn map-tool" data-own data-write data-i18n-attr="aria-label:map.follow_start,title:map.follow_start"><i class="bi bi-crosshair" aria-hidden="true"></i></button>
                       <button id="follow-stop" type="button" class="btn map-tool is-on" data-write hidden data-i18n-attr="aria-label:map.follow_stop,title:map.follow_stop"><i class="bi bi-crosshair" aria-hidden="true"></i></button>
@@ -1054,8 +1056,9 @@
                   <p id="maps-summary" class="small text-body-secondary" hidden></p>
                   <ul id="zones-list" class="list-unstyled d-flex flex-column gap-3 mb-0"></ul>
                   <p id="zones-empty" class="text-body-secondary mb-0" data-i18n="zones.empty"></p>
-                  <div class="d-flex flex-wrap gap-2 pt-3" data-write>
-                    <button id="zone-add" type="button" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><span data-i18n="zones.add_button"></span></button>
+                  <div class="d-flex flex-wrap align-items-center gap-3 pt-3">
+                    <button id="zone-add" type="button" class="btn btn-primary" data-write><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><span data-i18n="zones.add_button"></span></button>
+                    <a href="/zones" data-i18n="zones.see_all"></a>
                   </div>
                 </div>
               </section>
@@ -1078,6 +1081,16 @@
               <p id="map-credits" class="small text-body-secondary mb-0"></p>
             </div>
           </div>
+        </section>
+
+        <!-- Every zone, whatever map it is in: js/zones.js. -->
+        <section class="view" data-view="zones" data-path="/zones" id="zones-panel" data-no-track hidden>
+          <h2 class="view-title" data-i18n="zones.heading"></h2>
+          <p id="all-zones-count" class="view-description"></p>
+          <div data-write>
+            <button id="all-zones-add" type="button" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><span data-i18n="zones.add_button"></span></button>
+          </div>
+          <div id="all-zones" class="d-flex flex-column gap-3"></div>
         </section>
 
         <!-- Past alerts: js/alerts.js. -->

@@ -33,7 +33,7 @@ func TestTheKeysAPersonsZonesAreAskedWith( t *testing.T ) {
 		if create_err != nil { t.Fatal( create_err ) }
 		people[ user.ID ] = name
 		settings := models.ZoneSettings{ Name: "Home" , Shape: models.ShapeCircle , Center: geo.Point{ Lat: 42.36 , Lon: -71.06 } , RadiusM: 1000 , Mode: models.ModeHearing , Sensitivity: 3 , LeadMinutes: 3 , Enabled: true }
-		if _ , err = models.CreateZone( store , user.ID , settings ); err != nil { t.Fatal( err ) }
+		if _ , err = models.CreateZone( store , user.ID , settings , models.ZoneDevice{} ); err != nil { t.Fatal( err ) }
 		if name == "Alice" { err = models.SetSourceKey( store , user.ID , adsb.SourceADSBExchange , "alices" ) }
 		if err != nil { t.Fatal( err ) }
 	}
@@ -81,9 +81,9 @@ func TestAMapsNotificationsAreItsZones( t *testing.T ) {
 	saved , err := models.CreateMap( store , user.ID , settings , nil )
 	if err != nil { t.Fatal( err ) }
 	zone := models.ZoneSettings{ Name: "Shared" , Shape: models.ShapeCircle , Center: home , RadiusM: 1000 , Mode: models.ModeOverhead , Sensitivity: 3 , LeadMinutes: 3 , Enabled: true , Push: true , MapID: saved.ID , UseMapAlerts: true }
-	if _ , err = models.CreateZone( store , user.ID , zone ); err != nil { t.Fatal( err ) }
+	if _ , err = models.CreateZone( store , user.ID , zone , models.ZoneDevice{} ); err != nil { t.Fatal( err ) }
 	zone.Name , zone.UseMapAlerts = "Own" , false
-	if _ , err = models.CreateZone( store , user.ID , zone ); err != nil { t.Fatal( err ) }
+	if _ , err = models.CreateZone( store , user.ID , zone , models.ZoneDevice{} ); err != nil { t.Fatal( err ) }
 
 	sent := map[ string ]*models.Zone{}
 	holder := config.NewStaticHolder( cfg )

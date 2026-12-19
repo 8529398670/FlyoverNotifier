@@ -29,7 +29,7 @@ func TestAWatchAlertsUntilItEnds( t *testing.T ) {
 	if err != nil { t.Fatal( err ) }
 	saved , err := models.CreateMap( store , user.ID , models.MapSettings{ Name: "Drive" , Center: home , Zoom: 10 , Push: true } , nil )
 	if err != nil { t.Fatal( err ) }
-	if _ , err = models.CreateZone( store , user.ID , models.ZoneSettings{ Name: "Road" , Shape: models.ShapeCircle , Center: home , RadiusM: 1000 , Mode: models.ModeOverhead , Sensitivity: 3 , LeadMinutes: 3 , Enabled: true , Push: true , MapID: saved.ID , UseMapAlerts: true } ); err != nil { t.Fatal( err ) }
+	if _ , err = models.CreateZone( store , user.ID , models.ZoneSettings{ Name: "Road" , Shape: models.ShapeCircle , Center: home , RadiusM: 1000 , Mode: models.ModeOverhead , Sensitivity: 3 , LeadMinutes: 3 , Enabled: true , Push: true , MapID: saved.ID , UseMapAlerts: true } , models.ZoneDevice{} ); err != nil { t.Fatal( err ) }
 
 	now := time.Now()
 	settings := config.NewStaticHolder( cfg )

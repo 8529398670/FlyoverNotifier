@@ -1370,7 +1370,7 @@ People with an active account, a page at a time: id and display name. Use the id
 
 ## location_forget
 
-Forgets your position. Your follow zones wait until you send another.
+Forgets where your devices are, or one of them. The follow zones around them wait until you send another position.
 
 |  |  |
 |---|---|
@@ -1382,10 +1382,11 @@ Forgets your position. Your follow zones wait until you send another.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `device_id` | string | no | at most 64 characters | Forget only this device's position. Left out, all of them. |
 
 ## location_set
 
-Moves your follow zones here for the next 10 minutes. Only the latest position is kept, in memory. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.
+Moves your follow zones here for the next 10 minutes. Only each device's latest position is kept, in memory. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.
 
 |  |  |
 |---|---|
@@ -1398,6 +1399,7 @@ Moves your follow zones here for the next 10 minutes. Only the latest position i
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `altitude_m` | number or null | no | -500 to 10000 | Your height above sea level in meters, if known. |
+| `device_id` | string | no | at most 64 characters | Which of your devices this is: any id it keeps for itself. Zones with the same device_id go around it, and nothing else moves them. |
 | `lat` | number | yes |  |  |
 | `lon` | number | yes |  |  |
 
@@ -2125,6 +2127,8 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 | `center` | object or null | no |  | The middle of a circle. |
 | `center.lat` | number | yes |  |  |
 | `center.lon` | number | yes |  |  |
+| `device_id` | string or null | no | at most 64 characters | For follow: go around this one device, by the device_id it sends to POST /api/location. Empty goes around whichever device said last where it is. Left out of a change, it stays as it was. |
+| `device_name` | string | no | at most 80 characters | What to call that device. Only read with device_id. |
 | `elevation_ft` | number | no | -1500 to 30000 | The ground's height above sea level, in feet. POST /api/elevation looks it up. |
 | `enabled` | boolean | yes |  |  |
 | `ipb` | boolean | yes |  | Send through iPB. |
@@ -2199,7 +2203,7 @@ Undoes a delete from the last 10 minutes.
 
 ## zones_update
 
-Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound and map_id stay as they were.
+Replaces every setting of the zone, so send them all. Left out, pushover, urgency, sound, map_id and device_id stay as they were.
 
 |  |  |
 |---|---|
@@ -2214,6 +2218,8 @@ Replaces every setting of the zone, so send them all. Left out, pushover, urgenc
 | `center` | object or null | no |  | The middle of a circle. |
 | `center.lat` | number | yes |  |  |
 | `center.lon` | number | yes |  |  |
+| `device_id` | string or null | no | at most 64 characters | For follow: go around this one device, by the device_id it sends to POST /api/location. Empty goes around whichever device said last where it is. Left out of a change, it stays as it was. |
+| `device_name` | string | no | at most 80 characters | What to call that device. Only read with device_id. |
 | `elevation_ft` | number | no | -1500 to 30000 | The ground's height above sea level, in feet. POST /api/elevation looks it up. |
 | `enabled` | boolean | yes |  |  |
 | `ipb` | boolean | yes |  | Send through iPB. |
