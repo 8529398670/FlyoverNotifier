@@ -3,6 +3,7 @@ package flyover
 import (
 	log "log"
 	math "math"
+	sync "sync"
 	time "time"
 
 	adsb "flyovernotifier/server/adsb"
@@ -51,8 +52,10 @@ type trafficHour struct {
 	hour time.Time
 }
 
-// traffic notes what flies near each zone. Only the engine's goroutine uses it.
+// traffic notes what flies near each zone. Only the engine's goroutine changes
+// it; lock is for those who ask about visits that are not written down yet.
 type traffic struct {
+	lock    sync.Mutex
 	passing map[ trafficVisit ]*passing
 	// looked is when each zone was last watched with a source answering.
 	looked map[ trafficZone ]time.Time
@@ -79,6 +82,8 @@ func trafficShape( zone *models.Zone ) ( shape *Shape , reach_m float64 ) {
 // observe takes one look at one zone. watching is whether a source has
 // answered about it lately: without one, seeing nothing means nothing.
 func ( learned *traffic ) observe( scope string , zone *models.Zone , seen []adsb.Aircraft , watching bool , now time.Time ) {
+	learned.lock.Lock()
+	defer learned.lock.Unlock()
 	at := trafficZone{ scope , zone.ID , zone.TrafficPlace() }
 	if at.place == "" { return }
 	if watching {
@@ -154,12 +159,28 @@ func ( learned *traffic ) hour( at trafficZone , when time.Time ) ( record *mode
 // end closes the visits of aircraft that have been away long enough, or with
 // all, every one.
 func ( learned *traffic ) end( scope string , all bool , now time.Time ) ( ended int ) {
+	learned.lock.Lock()
+	defer learned.lock.Unlock()
 	for key , current := range learned.passing {
 		if key.scope != scope || ( all == false && now.Sub( current.near ) <= leftAfter ) { continue }
 		record := learned.hour( key.trafficZone , current.visit.At )
 		record.Visits = append( record.Visits , current.visit )
 		delete( learned.passing , key )
 		ended++
+	}
+	return
+}
+
+// passed is the visits at a place that are not written down yet, without those
+// still coming closer.
+func ( learned *traffic ) passed( at trafficZone ) ( visits []models.Visit ) {
+	learned.lock.Lock()
+	defer learned.lock.Unlock()
+	for key , current := range learned.passing {
+		if key.trafficZone == at && current.visit.At.Before( current.lastFix.Truncate( time.Second ) ) { visits = append( visits , current.visit ) }
+	}
+	for key , record := range learned.unsaved[ at.scope ] {
+		if key.trafficZone == at { visits = append( visits , record.Visits... ) }
 	}
 	return
 }
@@ -171,6 +192,8 @@ func ( learned *traffic ) due( scope string , now time.Time ) ( result bool ) {
 
 // taken is what there is to write for a scope, which is then forgotten here.
 func ( learned *traffic ) taken( scope string , now time.Time ) ( hours []*models.TrafficHour ) {
+	learned.lock.Lock()
+	defer learned.lock.Unlock()
 	learned.saved[ scope ] = now
 	for _ , record := range learned.unsaved[ scope ] { hours = append( hours , record ) }
 	delete( learned.unsaved , scope )

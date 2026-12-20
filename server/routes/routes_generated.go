@@ -1083,6 +1083,12 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Tag: "Notifications",
 		Errors: []int{ 400 , 401 , 403 },
 	} , handlers.useEverywhere , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "GET" , "/api/overhead" , apidoc.Op{
+		Summary: "What is over your zones now, and what is about to be",
+		Description: "For each zone: the aircraft over it or heard there now, and those on their way, each with how near, how high and how loud. Ask about one zone by its name. What has already gone over is in GET /api/passes (passes_list over MCP), and where an aircraft is flying from and to in GET /api/aircraft/{hex}/flight (aircraft_flight over MCP).",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 404 },
+	} , handlers.overhead , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/owner/control" , apidoc.Op{
 		Summary: "Go back to the Instances screen",
 		Tag: "Instances",
@@ -1503,6 +1509,12 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Status: 202,
 		Errors: []int{ 400 , 403 , 404 },
 	} , handlers.testWebhook , handlers.featureGuards()[ "webhooks" ] , handlers.Guard.RequireOwner )
+	apidoc.Mount( app , "GET" , "/api/passes" , apidoc.Op{
+		Summary: "What has flown over your zones",
+		Description: "Every aircraft that went over a zone or was probably heard there, newest first, whether or not you were alerted. One shows up as soon as it is past its nearest point. Ask about one zone by its name. A zone that goes where you go has only the aircraft it alerted about. What is there now is in GET /api/overhead (overhead over MCP).",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 404 },
+	} , handlers.listPasses , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "GET" , "/api/places/history" , apidoc.Op{
 		Summary: "Your past searches",
 		Description: "What you searched the map for with the service you use now, and what was found. Nobody else can see them, not even through a view link.",
@@ -2287,6 +2299,18 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Name: "notifications_use_everywhere",
 		Title: "Switch a way to send on or off for all your zones",
 		Description: "For every zone you have, or only those named. Says which ones it changed, so that sending those back with the opposite undoes it.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "GET /api/overhead" , handlers.overhead , mcp.Tool{
+		Name: "overhead",
+		Title: "What is over your zones now, and what is about to be",
+		Description: "For each zone: the aircraft over it or heard there now, and those on their way, each with how near, how high and how loud. Ask about one zone by its name. What has already gone over is in GET /api/passes (passes_list over MCP), and where an aircraft is flying from and to in GET /api/aircraft/{hex}/flight (aircraft_flight over MCP).",
+		ReadOnly: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "GET /api/passes" , handlers.listPasses , mcp.Tool{
+		Name: "passes_list",
+		Title: "What has flown over your zones",
+		Description: "Every aircraft that went over a zone or was probably heard there, newest first, whether or not you were alerted. One shows up as soon as it is past its nearest point. Ask about one zone by its name. A zone that goes where you go has only the aircraft it alerted about. What is there now is in GET /api/overhead (overhead over MCP).",
+		ReadOnly: true,
 	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/places/history" , handlers.listPastSearches , mcp.Tool{
 		Name: "places_history",

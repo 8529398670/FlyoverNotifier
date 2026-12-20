@@ -95,6 +95,8 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`notifications_set_units`](#notifications_set_units) | [`POST /api/notifications/units`](api.md#post-apinotificationsunits) | any key | Choose miles or kilometers |
 | [`notifications_test`](#notifications_test) | [`POST /api/notifications/test`](api.md#post-apinotificationstest) | any key | Send yourself a test |
 | [`notifications_use_everywhere`](#notifications_use_everywhere) | [`POST /api/notifications/use-everywhere`](api.md#post-apinotificationsuse-everywhere) | any key | Switch a way to send on or off for all your zones |
+| [`overhead`](#overhead) | [`GET /api/overhead`](api.md#get-apioverhead) | any key | What is over your zones now, and what is about to be |
+| [`passes_list`](#passes_list) | [`GET /api/passes`](api.md#get-apipasses) | any key | What has flown over your zones |
 | [`places_history`](#places_history) | [`GET /api/places/history`](api.md#get-apiplaceshistory) | any key | Your past searches |
 | [`places_history_clear`](#places_history_clear) | [`POST /api/places/history/clear`](api.md#post-apiplaceshistoryclear) | any key | Forget your past searches |
 | [`places_providers`](#places_providers) | [`GET /api/places/providers`](api.md#get-apiplacesproviders) | any key | Who finds places for you |
@@ -1616,6 +1618,45 @@ For every zone you have, or only those named. Says which ones it changed, so tha
 | `channel` | string | yes | one of `push`, `pushover`, `ipb` |  |
 | `on` | boolean | yes |  |  |
 | `zone_ids` | array of string | no |  | Only these zones. Left out, all your zones. |
+
+## overhead
+
+For each zone: the aircraft over it or heard there now, and those on their way, each with how near, how high and how loud. Ask about one zone by its name. What has already gone over is in GET /api/passes (passes_list over MCP), and where an aircraft is flying from and to in GET /api/aircraft/{hex}/flight (aircraft_flight over MCP).
+
+|  |  |
+|---|---|
+| Route | [`GET /api/overhead`](api.md#get-apioverhead) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `within_m` | number or null | no | 0 to 16100 | Also list in now any aircraft this near the zone's edge, in meters, heard or not. |
+| `zone` | string | no | at most 80 characters | A zone's name, part of one, or its id, in any case. All the zones that match are answered about. Without it, every zone that is switched on. |
+
+## passes_list
+
+Every aircraft that went over a zone or was probably heard there, newest first, whether or not you were alerted. One shows up as soon as it is past its nearest point. Ask about one zone by its name. A zone that goes where you go has only the aircraft it alerted about. What is there now is in GET /api/overhead (overhead over MCP).
+
+|  |  |
+|---|---|
+| Route | [`GET /api/passes`](api.md#get-apipasses) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `military` | boolean | no |  | Only military aircraft. |
+| `minutes` | integer | no | 0 to 525600 | How far back to look, 60 without it. Nothing is kept longer than flyover.traffic_days. |
+| `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+| `q` | string | no |  | Keep passes whose aircraft, type, kind or registration contains this, in any case. |
+| `within_m` | number or null | no | 0 to 16100 | Also list any aircraft that came this near the zone's edge, in meters, heard or not. |
+| `zone` | string | no | at most 80 characters | A zone's name, part of one, or its id, in any case. Without it, every zone that is switched on. |
 
 ## places_history
 

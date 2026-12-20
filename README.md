@@ -322,6 +322,24 @@ the path predicted when you were alerted (dashed red), where it really flew
   source switched off.
 - A replay is deleted with its alert, after `flyover.history_days`.
 
+## Asking what is up there
+
+Two routes answer in a few lines, for a script or an agent:
+
+| Question | API | MCP tool |
+|---|---|---|
+| What is over me now, and what is about to be? | `GET /api/overhead` | `overhead` |
+| What just flew over? | `GET /api/passes` | `passes_list` |
+
+Both take `zone`, a zone's name or part of one, and otherwise answer about every
+zone that is on. They list what goes over the zone or can probably be heard
+there; `within_m` adds anything that near. `GET /api/passes` looks back an hour
+unless `minutes` says otherwise, and has every aircraft, not only those you were
+alerted about. A zone that goes where you go has only those.
+
+Each zone comes with a `status`. Unless that is `watching`, an empty list does
+not mean an empty sky.
+
 ## Analysis
 
 The **Analysis** screen shows what usually flies near each zone: the busy hours

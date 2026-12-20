@@ -17,6 +17,9 @@ func TestTrafficKeepsTheClosestPoint( t *testing.T ) {
 	start := time.Date( 2026 , 6 , 1 , 10 , 0 , 0 , 0 , time.UTC )
 	plane := geo.Plane{ Origin: home }
 	for seconds := 0; seconds <= 600; seconds += 5 {
+		// It is nearest at 273 seconds.
+		passed := learned.passed( trafficZone{ "s" , "z" , zone.TrafficPlace() } )
+		if ( seconds <= 270 && len( passed ) != 0 ) || ( seconds > 290 && len( passed ) != 1 ) { t.Fatalf( "%d seconds in, %d have passed" , seconds , len( passed ) ) }
 		now := start.Add( time.Duration( seconds ) * time.Second )
 		reported := seconds - seconds % 15
 		at := plane.Unflatten( geo.XY{ X: -30000 + 110 * float64( reported ) , Y: 2000 } )

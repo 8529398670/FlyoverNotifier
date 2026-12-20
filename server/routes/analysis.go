@@ -6,7 +6,6 @@ import (
 
 	fiber "github.com/gofiber/fiber/v3"
 
-	adsb "flyovernotifier/server/adsb"
 	analysis "flyovernotifier/server/analysis"
 	flyover "flyovernotifier/server/flyover"
 	models "flyovernotifier/server/models"
@@ -106,10 +105,7 @@ func ( analysisReply ) APIName() ( name string ) { name = "ZoneAnalysis"; return
 
 // visitIcon is which silhouette a visit had.
 func visitIcon( visit *models.Visit ) ( icon string ) {
-	icon = flyover.IconOf( &adsb.Aircraft{
-		Hex: visit.Hex , Flight: visit.Flight , Registration: visit.Registration , Type: visit.Type,
-		Description: visit.Description , Category: visit.Category , Military: visit.Military,
-	} )
+	icon = flyover.IconOf( flyover.VisitAircraft( visit ) )
 	return
 }
 

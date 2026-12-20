@@ -2008,6 +2008,319 @@
         ],
         "type": "object"
       },
+      "OverheadComing": {
+        "properties": {
+          "altitude_ft": {
+            "description": "Its height above sea level as it passes.",
+            "type": "number"
+          },
+          "counts": {
+            "description": "The zone is due to alert about it, or has.",
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "distance_m": {
+            "description": "How far to the side it will pass.",
+            "type": "number"
+          },
+          "from_deg": {
+            "description": "The direction it comes from, in degrees clockwise from north.",
+            "type": "number"
+          },
+          "hex": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "What it probably sounds like, such as helicopter or airliner.",
+            "type": "string"
+          },
+          "loudest_db": {
+            "description": "A rough estimate of how loud it will be there.",
+            "type": "number"
+          },
+          "military": {
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The callsign, else the registration, else the 24-bit address.",
+            "type": "string"
+          },
+          "over": {
+            "description": "It will go over the zone itself.",
+            "type": "boolean"
+          },
+          "pass_in_seconds": {
+            "description": "Until it is nearest.",
+            "type": "integer"
+          },
+          "reason": {
+            "description": "Why it crosses the zone without counting, as in skips of GET /api/aircraft (aircraft_list over MCP). Empty when it counts.",
+            "enum": [
+              "",
+              "quiet",
+              "too_high",
+              "civilian",
+              "times",
+              "turning",
+              "later"
+            ],
+            "type": "string"
+          },
+          "registration": {
+            "type": "string"
+          },
+          "starts_in_seconds": {
+            "description": "Until it can be heard there, or crosses the edge.",
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "altitude_ft",
+          "counts",
+          "description",
+          "distance_m",
+          "from_deg",
+          "hex",
+          "kind",
+          "loudest_db",
+          "military",
+          "name",
+          "over",
+          "pass_in_seconds",
+          "reason",
+          "registration",
+          "starts_in_seconds",
+          "type"
+        ],
+        "type": "object"
+      },
+      "OverheadNow": {
+        "properties": {
+          "age_seconds": {
+            "description": "How old its last report is. Where it is now is worked out from that.",
+            "type": "integer"
+          },
+          "altitude_ft": {
+            "description": "Above sea level, or null when it reports none.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "bearing_deg": {
+            "description": "Where to look for it from the middle of the zone, in degrees clockwise from north.",
+            "type": "number"
+          },
+          "counts": {
+            "description": "It is what the zone alerts about: loud enough to hear there, or over it, whichever the zone is for.",
+            "type": "boolean"
+          },
+          "db": {
+            "description": "A rough estimate of how loud it is at the zone now. Null without an altitude.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "distance_m": {
+            "description": "How far to the side of the zone it is. 0 is over it.",
+            "type": "number"
+          },
+          "hex": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "What it probably sounds like, such as helicopter or airliner.",
+            "type": "string"
+          },
+          "military": {
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The callsign, else the registration, else the 24-bit address.",
+            "type": "string"
+          },
+          "over": {
+            "description": "It is over the zone itself.",
+            "type": "boolean"
+          },
+          "registration": {
+            "type": "string"
+          },
+          "speed_kt": {
+            "type": "number"
+          },
+          "track_deg": {
+            "description": "Which way it is flying.",
+            "type": "number"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "age_seconds",
+          "altitude_ft",
+          "bearing_deg",
+          "counts",
+          "db",
+          "description",
+          "distance_m",
+          "hex",
+          "kind",
+          "military",
+          "name",
+          "over",
+          "registration",
+          "speed_kt",
+          "track_deg",
+          "type"
+        ],
+        "type": "object"
+      },
+      "OverheadZone": {
+        "properties": {
+          "coming": {
+            "description": "Soonest first. None of these are in now.",
+            "items": {
+              "$ref": "#/components/schemas/OverheadComing"
+            },
+            "type": "array"
+          },
+          "now": {
+            "description": "Nearest first.",
+            "items": {
+              "$ref": "#/components/schemas/OverheadNow"
+            },
+            "type": "array"
+          },
+          "status": {
+            "description": "watching: nothing listed means nothing is there. For the others aircraft may be missing. not_watching: no source has answered about it lately. no_position: it goes where you go, and where that is is not known. off: the zone is switched off.",
+            "enum": [
+              "watching",
+              "not_watching",
+              "no_position",
+              "off"
+            ],
+            "type": "string"
+          },
+          "zone_id": {
+            "type": "string"
+          },
+          "zone_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "coming",
+          "now",
+          "status",
+          "zone_id",
+          "zone_name"
+        ],
+        "type": "object"
+      },
+      "PastPass": {
+        "properties": {
+          "alert_id": {
+            "description": "The alert the zone made about it, empty for none. See GET /api/alerts/{id}/replay (alert_replay over MCP) and GET /api/alerts/{id}/live (alert_live over MCP).",
+            "type": "string"
+          },
+          "altitude_ft": {
+            "description": "Its height above sea level as it passed.",
+            "type": "number"
+          },
+          "at": {
+            "description": "When it was nearest.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "counts": {
+            "description": "It was what the zone alerts about, by the zone's settings now: loud enough to hear there, or over it, whichever the zone is for.",
+            "type": "boolean"
+          },
+          "db": {
+            "description": "A rough estimate of how loud it was there.",
+            "type": "number"
+          },
+          "description": {
+            "type": "string"
+          },
+          "distance_m": {
+            "description": "How far to the side of the zone it passed. 0 is over it.",
+            "type": "number"
+          },
+          "hex": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "What it probably sounds like, such as helicopter or airliner.",
+            "type": "string"
+          },
+          "military": {
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The callsign, else the registration, else the 24-bit address.",
+            "type": "string"
+          },
+          "over": {
+            "description": "It went over the zone itself.",
+            "type": "boolean"
+          },
+          "registration": {
+            "type": "string"
+          },
+          "seconds_ago": {
+            "type": "integer"
+          },
+          "track_deg": {
+            "description": "Which way it was flying, or null when not known.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": {
+            "type": "string"
+          },
+          "zone_id": {
+            "type": "string"
+          },
+          "zone_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "alert_id",
+          "altitude_ft",
+          "at",
+          "counts",
+          "db",
+          "description",
+          "distance_m",
+          "hex",
+          "kind",
+          "military",
+          "name",
+          "over",
+          "registration",
+          "seconds_ago",
+          "track_deg",
+          "type",
+          "zone_id",
+          "zone_name"
+        ],
+        "type": "object"
+      },
       "PastSearch": {
         "properties": {
           "places": {
@@ -4237,6 +4550,32 @@
           "outline",
           "reach_m",
           "zone_id"
+        ],
+        "type": "object"
+      },
+      "ZoneWatch": {
+        "properties": {
+          "status": {
+            "description": "watching: nothing listed means nothing is there. For the others aircraft may be missing. not_watching: no source has answered about it lately. no_position: it goes where you go, and where that is is not known. off: the zone is switched off.",
+            "enum": [
+              "watching",
+              "not_watching",
+              "no_position",
+              "off"
+            ],
+            "type": "string"
+          },
+          "zone_id": {
+            "type": "string"
+          },
+          "zone_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "zone_id",
+          "zone_name"
         ],
         "type": "object"
       }
@@ -17244,6 +17583,99 @@
         ]
       }
     },
+    "/api/overhead": {
+      "get": {
+        "description": "For each zone: the aircraft over it or heard there now, and those on their way, each with how near, how high and how loud. Ask about one zone by its name. What has already gone over is in GET /api/passes (passes_list over MCP), and where an aircraft is flying from and to in GET /api/aircraft/{hex}/flight (aircraft_flight over MCP).",
+        "operationId": "get_api_overhead",
+        "parameters": [
+          {
+            "description": "A zone's name, part of one, or its id, in any case. All the zones that match are answered about. Without it, every zone that is switched on.",
+            "in": "query",
+            "name": "zone",
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Also list in now any aircraft this near the zone's edge, in meters, heard or not.",
+            "in": "query",
+            "name": "within_m",
+            "schema": {
+              "maximum": 16100,
+              "minimum": 0,
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "at": {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "credits": {
+                      "description": "Where these positions came from. Show this wherever you show them.",
+                      "items": {
+                        "$ref": "#/components/schemas/DataCredit"
+                      },
+                      "type": "array"
+                    },
+                    "zones": {
+                      "items": {
+                        "$ref": "#/components/schemas/OverheadZone"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "credits",
+                    "zones"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "What is over your zones now, and what is about to be",
+        "tags": [
+          "Flyovers"
+        ]
+      }
+    },
     "/api/owner/control": {
       "post": {
         "operationId": "post_api_owner_control",
@@ -21495,6 +21927,152 @@
         "x-required-role": "owner"
       },
       "x-feature": "webhooks"
+    },
+    "/api/passes": {
+      "get": {
+        "description": "Every aircraft that went over a zone or was probably heard there, newest first, whether or not you were alerted. One shows up as soon as it is past its nearest point. Ask about one zone by its name. A zone that goes where you go has only the aircraft it alerted about. What is there now is in GET /api/overhead (overhead over MCP).",
+        "operationId": "get_api_passes",
+        "parameters": [
+          {
+            "description": "Rows to return. Default 200.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip: the next value of the previous page.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A zone's name, part of one, or its id, in any case. Without it, every zone that is switched on.",
+            "in": "query",
+            "name": "zone",
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          {
+            "description": "How far back to look, 60 without it. Nothing is kept longer than flyover.traffic_days.",
+            "in": "query",
+            "name": "minutes",
+            "schema": {
+              "maximum": 525600,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Also list any aircraft that came this near the zone's edge, in meters, heard or not.",
+            "in": "query",
+            "name": "within_m",
+            "schema": {
+              "maximum": 16100,
+              "minimum": 0,
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Only military aircraft.",
+            "in": "query",
+            "name": "military",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Keep passes whose aircraft, type, kind or registration contains this, in any case.",
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "next": {
+                      "description": "Offset of the next page, or null on the last one.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "passes": {
+                      "items": {
+                        "$ref": "#/components/schemas/PastPass"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "zones": {
+                      "description": "The zones looked at, and how well each is watched now.",
+                      "items": {
+                        "$ref": "#/components/schemas/ZoneWatch"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "next",
+                    "passes",
+                    "total",
+                    "zones"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "What has flown over your zones",
+        "tags": [
+          "Flyovers"
+        ]
+      }
     },
     "/api/places/history": {
       "get": {

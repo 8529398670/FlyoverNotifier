@@ -97,6 +97,9 @@ type Handlers struct {
 	// Views is the maps people have open, which the feed asks about too.
 	Views    *flyover.Views
 	Notifier *push.Notifier
+	// Passed is the visits to a zone that are not written down yet
+	// (flyover.Engine), set by main.go. Nil is fine: there are none.
+	Passed   func( scope string , zone *models.Zone ) []models.Visit
 	// Routes is the airports flights go between (server/flights).
 	Routes   *flights.Routes
 	// Places finds a place by its name (server/places).

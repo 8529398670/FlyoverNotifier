@@ -310,6 +310,7 @@ func run() ( err error ) {
 	// (server/adsb, server/flyover). An alert is written and sent from here.
 	engine := flyover.NewEngine( manager , settings , handlers.Feed , handlers.Live , handlers.Views , sendAlert( manager , handlers.Notifier , lang ) )
 	engine.Tell = notifier.Tell
+	handlers.Passed = engine.Passed
 	registry.Register( "flyover-history" , 6 * time.Hour , jobs.PerScope( manager , func( store *db.Store ) jobs.Func {
 		return func() ( note string , err error ) {
 			removed , err := models.PurgeFlyover( store , time.Duration( settings.Get().Flyover.HistoryDays ) * 24 * time.Hour )

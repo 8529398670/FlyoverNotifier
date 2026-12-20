@@ -263,8 +263,15 @@ func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *listAircraftRequest 
 			}
 		}
 	}
+	reply.Credits = creditsFor( used )
+	return
+}
+
+// creditsFor is the thanks due to the sources used, by name.
+func creditsFor( used map[ string ]bool ) ( rows []creditRow ) {
+	rows = []creditRow{}
 	for _ , source := range adsb.Sources {
-		if used[ source.Name ] { reply.Credits = append( reply.Credits , creditRow{ Name: source.Label , Website: source.Website , License: source.License } ) }
+		if used[ source.Name ] { rows = append( rows , creditRow{ Name: source.Label , Website: source.Website , License: source.License } ) }
 	}
 	return
 }

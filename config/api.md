@@ -4536,6 +4536,8 @@ Text, as `text/plain`.
 | POST | [`/api/location/forget`](#post-apilocationforget) | Stop following you | browser session or API key, anyone signed in |
 | GET | [`/api/map-tiles/google/attribution`](#get-apimap-tilesgoogleattribution) | Whose data Google's map shows | browser session only, anyone signed in |
 | GET | [`/api/map-tiles/google/{zoom}/{x}/{y}`](#get-apimap-tilesgooglezoomxy) | A piece of Google's map | browser session only, anyone signed in |
+| GET | [`/api/overhead`](#get-apioverhead) | What is over your zones now, and what is about to be | browser session or API key, anyone signed in |
+| GET | [`/api/passes`](#get-apipasses) | What has flown over your zones | browser session or API key, anyone signed in |
 | GET | [`/api/places/history`](#get-apiplaceshistory) | Your past searches | browser session or API key, anyone signed in |
 | POST | [`/api/places/history/clear`](#post-apiplaceshistoryclear) | Forget your past searches | browser session or API key, anyone signed in |
 | POST | [`/api/places/provider`](#post-apiplacesprovider) | Choose who finds places for you | browser session or API key, anyone signed in |
@@ -4915,6 +4917,66 @@ For someone who searches with Google. Fetched from Google with the key in use an
 **Reply 200**: The picture
 
 Text, as `image/png`.
+
+### GET /api/overhead
+
+What is over your zones now, and what is about to be
+
+For each zone: the aircraft over it or heard there now, and those on their way, each with how near, how high and how loud. Ask about one zone by its name. What has already gone over is in GET /api/passes (passes_list over MCP), and where an aircraft is flying from and to in GET /api/aircraft/{hex}/flight (aircraft_flight over MCP).
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`overhead`](mcp.md#overhead) |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `zone` | query | string | no | at most 80 characters | A zone's name, part of one, or its id, in any case. All the zones that match are answered about. Without it, every zone that is switched on. |
+| `within_m` | query | number or null | no | 0 to 16100 | Also list in now any aircraft this near the zone's edge, in meters, heard or not. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `at` | string (date-time) | yes |  |  |
+| `credits` | array of [`DataCredit`](#datacredit) | yes |  | Where these positions came from. Show this wherever you show them. |
+| `zones` | array of [`OverheadZone`](#overheadzone) | yes |  |  |
+
+### GET /api/passes
+
+What has flown over your zones
+
+Every aircraft that went over a zone or was probably heard there, newest first, whether or not you were alerted. One shows up as soon as it is past its nearest point. Ask about one zone by its name. A zone that goes where you go has only the aircraft it alerted about. What is there now is in GET /api/overhead (overhead over MCP).
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`passes_list`](mcp.md#passes_list) |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `limit` | query | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | query | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+| `zone` | query | string | no | at most 80 characters | A zone's name, part of one, or its id, in any case. Without it, every zone that is switched on. |
+| `minutes` | query | integer | no | 0 to 525600 | How far back to look, 60 without it. Nothing is kept longer than flyover.traffic_days. |
+| `within_m` | query | number or null | no | 0 to 16100 | Also list any aircraft that came this near the zone's edge, in meters, heard or not. |
+| `military` | query | boolean | no |  | Only military aircraft. |
+| `q` | query | string | no |  | Keep passes whose aircraft, type, kind or registration contains this, in any case. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
+| `passes` | array of [`PastPass`](#pastpass) | yes |  |  |
+| `total` | integer | yes |  |  |
+| `zones` | array of [`ZoneWatch`](#zonewatch) | yes |  | The zones looked at, and how well each is watched now. |
 
 ### GET /api/places/history
 
@@ -7048,6 +7110,81 @@ One of these:
 | `ok` | boolean | yes |  |  |
 | `reason` | string | no |  | Why it failed. |
 
+### OverheadComing
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `altitude_ft` | number | yes |  | Its height above sea level as it passes. |
+| `counts` | boolean | yes |  | The zone is due to alert about it, or has. |
+| `description` | string | yes |  |  |
+| `distance_m` | number | yes |  | How far to the side it will pass. |
+| `from_deg` | number | yes |  | The direction it comes from, in degrees clockwise from north. |
+| `hex` | string | yes |  |  |
+| `kind` | string | yes |  | What it probably sounds like, such as helicopter or airliner. |
+| `loudest_db` | number | yes |  | A rough estimate of how loud it will be there. |
+| `military` | boolean | yes |  |  |
+| `name` | string | yes |  | The callsign, else the registration, else the 24-bit address. |
+| `over` | boolean | yes |  | It will go over the zone itself. |
+| `pass_in_seconds` | integer | yes |  | Until it is nearest. |
+| `reason` | string | yes | one of ``, `quiet`, `too_high`, `civilian`, `times`, `turning`, `later` | Why it crosses the zone without counting, as in skips of GET /api/aircraft (aircraft_list over MCP). Empty when it counts. |
+| `registration` | string | yes |  |  |
+| `starts_in_seconds` | integer | yes |  | Until it can be heard there, or crosses the edge. |
+| `type` | string | yes |  |  |
+
+### OverheadNow
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `age_seconds` | integer | yes |  | How old its last report is. Where it is now is worked out from that. |
+| `altitude_ft` | number or null | yes |  | Above sea level, or null when it reports none. |
+| `bearing_deg` | number | yes |  | Where to look for it from the middle of the zone, in degrees clockwise from north. |
+| `counts` | boolean | yes |  | It is what the zone alerts about: loud enough to hear there, or over it, whichever the zone is for. |
+| `db` | number or null | yes |  | A rough estimate of how loud it is at the zone now. Null without an altitude. |
+| `description` | string | yes |  |  |
+| `distance_m` | number | yes |  | How far to the side of the zone it is. 0 is over it. |
+| `hex` | string | yes |  |  |
+| `kind` | string | yes |  | What it probably sounds like, such as helicopter or airliner. |
+| `military` | boolean | yes |  |  |
+| `name` | string | yes |  | The callsign, else the registration, else the 24-bit address. |
+| `over` | boolean | yes |  | It is over the zone itself. |
+| `registration` | string | yes |  |  |
+| `speed_kt` | number | yes |  |  |
+| `track_deg` | number | yes |  | Which way it is flying. |
+| `type` | string | yes |  |  |
+
+### OverheadZone
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `coming` | array of [`OverheadComing`](#overheadcoming) | yes |  | Soonest first. None of these are in now. |
+| `now` | array of [`OverheadNow`](#overheadnow) | yes |  | Nearest first. |
+| `status` | string | yes | one of `watching`, `not_watching`, `no_position`, `off` | watching: nothing listed means nothing is there. For the others aircraft may be missing. not_watching: no source has answered about it lately. no_position: it goes where you go, and where that is is not known. off: the zone is switched off. |
+| `zone_id` | string | yes |  |  |
+| `zone_name` | string | yes |  |  |
+
+### PastPass
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `alert_id` | string | yes |  | The alert the zone made about it, empty for none. See GET /api/alerts/{id}/replay (alert_replay over MCP) and GET /api/alerts/{id}/live (alert_live over MCP). |
+| `altitude_ft` | number | yes |  | Its height above sea level as it passed. |
+| `at` | string (date-time) | yes |  | When it was nearest. |
+| `counts` | boolean | yes |  | It was what the zone alerts about, by the zone's settings now: loud enough to hear there, or over it, whichever the zone is for. |
+| `db` | number | yes |  | A rough estimate of how loud it was there. |
+| `description` | string | yes |  |  |
+| `distance_m` | number | yes |  | How far to the side of the zone it passed. 0 is over it. |
+| `hex` | string | yes |  |  |
+| `kind` | string | yes |  | What it probably sounds like, such as helicopter or airliner. |
+| `military` | boolean | yes |  |  |
+| `name` | string | yes |  | The callsign, else the registration, else the 24-bit address. |
+| `over` | boolean | yes |  | It went over the zone itself. |
+| `registration` | string | yes |  |  |
+| `seconds_ago` | integer | yes |  |  |
+| `track_deg` | number or null | yes |  | Which way it was flying, or null when not known. |
+| `type` | string | yes |  |  |
+| `zone_id` | string | yes |  |  |
+| `zone_name` | string | yes |  |  |
+
 ### PastSearch
 
 | Field | Type | Required | Limits | Description |
@@ -7603,3 +7740,11 @@ One of these:
 | `outline[].lon` | number | yes |  |  |
 | `reach_m` | number | yes |  |  |
 | `zone_id` | string | yes |  |  |
+
+### ZoneWatch
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `status` | string | yes | one of `watching`, `not_watching`, `no_position`, `off` | watching: nothing listed means nothing is there. For the others aircraft may be missing. not_watching: no source has answered about it lately. no_position: it goes where you go, and where that is is not known. off: the zone is switched off. |
+| `zone_id` | string | yes |  |  |
+| `zone_name` | string | yes |  |  |

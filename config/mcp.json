@@ -3452,6 +3452,98 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "What is over your zones now, and what is about to be"
+      },
+      "description": "For each zone: the aircraft over it or heard there now, and those on their way, each with how near, how high and how loud. Ask about one zone by its name. What has already gone over is in GET /api/passes (passes_list over MCP), and where an aircraft is flying from and to in GET /api/aircraft/{hex}/flight (aircraft_flight over MCP).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "within_m": {
+            "description": "Also list in now any aircraft this near the zone's edge, in meters, heard or not.",
+            "maximum": 16100,
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "zone": {
+            "description": "A zone's name, part of one, or its id, in any case. All the zones that match are answered about. Without it, every zone that is switched on.",
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "overhead",
+      "route": "GET /api/overhead",
+      "title": "What is over your zones now, and what is about to be"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "What has flown over your zones"
+      },
+      "description": "Every aircraft that went over a zone or was probably heard there, newest first, whether or not you were alerted. One shows up as soon as it is past its nearest point. Ask about one zone by its name. A zone that goes where you go has only the aircraft it alerted about. What is there now is in GET /api/overhead (overhead over MCP).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 200,
+            "description": "Rows to return. Default 200.",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "military": {
+            "description": "Only military aircraft.",
+            "type": "boolean"
+          },
+          "minutes": {
+            "description": "How far back to look, 60 without it. Nothing is kept longer than flyover.traffic_days.",
+            "maximum": 525600,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "Rows to skip: the next value of the previous page.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "q": {
+            "description": "Keep passes whose aircraft, type, kind or registration contains this, in any case.",
+            "type": "string"
+          },
+          "within_m": {
+            "description": "Also list any aircraft that came this near the zone's edge, in meters, heard or not.",
+            "maximum": 16100,
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "zone": {
+            "description": "A zone's name, part of one, or its id, in any case. Without it, every zone that is switched on.",
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "passes_list",
+      "route": "GET /api/passes",
+      "title": "What has flown over your zones"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Your past searches"
       },
       "description": "What you searched the map for with the service you use now, and what was found. Nobody else can see them, not even through a view link.",
