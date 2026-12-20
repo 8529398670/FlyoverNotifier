@@ -275,7 +275,7 @@ const Zones = {
       name,
       Dom.el( "div" , { class: "small text-body-secondary mb-1" , text: details.join( " · " ) } ),
       !editing && this.switchRow( zone ),
-      show ? Dom.el( "div" , { class: "d-flex flex-wrap gap-2" , children: [ show , actions ] } ) : actions,
+      show ? Dom.el( "div" , { class: "zone-actions" , children: [ show , actions ] } ) : actions,
     ].filter( Boolean ) } );
   },
 

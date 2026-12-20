@@ -738,7 +738,7 @@
                   <button id="zone-bar-cancel" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="ui.cancel" hidden></button>
                 </div>
               </div>
-              <form id="zone-tools" class="d-flex flex-wrap gap-2" data-write novalidate>
+              <form id="zone-tools" class="zone-strip" data-write novalidate>
                 <div class="dropdown">
                   <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle zone-tool" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i><span data-i18n="zones.tool_where"></span> <span id="zone-tool-where" class="fw-semibold"></span></button>
                   <div class="dropdown-menu zone-menu zone-menu-wide" data-zone-menu="where"></div>
@@ -815,7 +815,7 @@
                 </div>
               </section>
             </div>
-            <div class="col-lg-4 d-flex flex-column gap-3">
+            <div class="col-lg-4 map-aside">
               <section class="card" id="zone-form-card" hidden>
                 <div class="card-body">
                   <div class="d-flex align-items-baseline justify-content-between gap-2">
@@ -1070,8 +1070,8 @@
               <section class="card d-lg-none" id="zones-card">
                 <div class="card-body">
                   <h3 class="card-title" data-i18n="zones.heading"></h3>
-                  <p id="zones-empty" class="text-body-secondary mb-0" data-i18n="zones.empty"></p>
-                  <div class="d-flex flex-wrap align-items-center gap-3 pt-3">
+                  <p id="zones-empty" class="text-body-secondary mb-3" data-i18n="zones.empty"></p>
+                  <div class="d-flex flex-wrap align-items-center gap-3">
                     <button id="zone-add" type="button" class="btn btn-primary" data-write><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><span data-i18n="zones.add_button"></span></button>
                     <a id="zones-all" href="/zones" data-i18n="zones.see_all" hidden></a>
                   </div>
