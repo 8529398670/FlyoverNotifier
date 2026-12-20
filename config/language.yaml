@@ -1015,6 +1015,16 @@ map:
   hearable_failed: "Where planes are hearable could not be loaded just now."
   follow_start: "Follow my location"
   follow_stop: "Following you: stop"
+  # Shown while following, after the map was moved elsewhere.
+  follow_center: "Back to where I am"
+  # The button with an arrow to north, while following. Its label is what a
+  # press does, and one of the lines after it says what it did.
+  north: "N"
+  turn_start: "Turn the map so the way I'm going is up"
+  turn_stop: "Keep north up"
+  turn_north: "North is up."
+  turn_heading: "The way you're going is up."
+  turn_waiting: "The way you're going will be up once you're moving."
   # Following was on, and carrying on would make the browser ask again.
   follow_paused: "Your location is paused on this device. Press Follow my location to carry on."
   full_start: "Full screen"

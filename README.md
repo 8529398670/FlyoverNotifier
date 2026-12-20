@@ -210,6 +210,11 @@ the map come first when it is zoomed in, except with Google.
   They start again at midnight UTC.
 - Up to 200 past searches are kept per person, and only they can see them.
   Google's are deleted after 30 days. **Clear past searches** deletes them all.
+- While **Follow my location** is on, the map stays on you until you move it
+  elsewhere, and a button brings it back. The **N** button switches between north
+  up and the way you are going up, and its arrow always points north. The map
+  turns only once you are moving, and the names printed on it turn with it. Your
+  choice is kept in that browser.
 - The full screen button makes the map fill the screen. Press it again, or
   Escape, to go back. An iPhone lets it fill only the page.
 

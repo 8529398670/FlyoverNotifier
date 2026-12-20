@@ -618,6 +618,19 @@ body:has(.view-active #zone-form-card:not([hidden])) .toast-container { margin-b
 .map-is-full .map-tools { top: max(0.625rem, env(safe-area-inset-top)); right: max(0.625rem, env(safe-area-inset-right)); }
 .map-tool { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--app-border); background: var(--app-surface); color: var(--app-text); box-shadow: var(--app-shadow); }
 .map-tool:is(:hover, :active) { border-color: var(--app-border); background: var(--app-nested); color: var(--app-text); }
+/* The map turned to the way the person is going (js/map_turn.js): a square as
+   wide as the frame's diagonal, with its buttons, popups and icons that are
+   not turned to a track kept upright. */
+@property --map-turn { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+.map-sight { position: relative; overflow: hidden; overflow: clip; }
+.map-sight > .map-canvas { position: absolute; inset: 0; background: var(--app-nested); }
+.map-frame.is-turned { transition: --map-turn 0.6s ease-out; }
+.map-frame.is-turned .map-canvas { inset: calc(50% - var(--map-side) / 2) auto auto calc(50% - var(--map-side) / 2); width: var(--map-side); height: var(--map-side); rotate: calc(-1 * var(--map-turn)); }
+.map-frame.is-turned .leaflet-control-container { position: absolute; z-index: 1000; top: calc(50% - var(--sight-height) / 2); left: calc(50% - var(--sight-width) / 2); width: var(--sight-width); height: var(--sight-height); rotate: var(--map-turn); pointer-events: none; }
+.map-frame.is-turned .aircraft-icon.is-fixed .aircraft-shape { rotate: var(--map-turn); }
+@media (prefers-reduced-motion: reduce) { .map-frame.is-turned { transition: none; } }
+.map-north { display: grid; justify-items: center; font-size: 0.8125rem; font-weight: 700; line-height: 1; rotate: calc(-1 * var(--map-turn)); }
+.map-north .bi { font-size: 0.75rem; line-height: 0.75; }
 .map-tool.is-on { background: var(--bs-primary); color: #ffffff; }
 /* The form in a zone's row, inside the list's own card. */
 #all-zones .card { margin-top: 0.5rem; box-shadow: none; }
@@ -662,9 +675,9 @@ body:has(.view-active #zone-form-card:not([hidden])) .toast-container { margin-b
 .flyover-map .leaflet-control-attribution { font-size: 0.7rem; }
 /* Placing a zone: what is on the map is faint, and a tap goes through it to
    the map. The zone's own dots stay under the finger. */
-.flyover-map.is-drawing { cursor: crosshair; }
-.flyover-map.is-drawing .aircraft-icon { opacity: 0.35; }
-.flyover-map.is-drawing :is(.aircraft-icon, .leaflet-overlay-pane .leaflet-interactive) { pointer-events: none !important; }
+.map-canvas.is-drawing { cursor: crosshair; }
+.map-canvas.is-drawing .aircraft-icon { opacity: 0.35; }
+.map-canvas.is-drawing :is(.aircraft-icon, .leaflet-overlay-pane .leaflet-interactive) { pointer-events: none !important; }
 .leaflet-container { font: inherit; }
 .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--app-surface); color: var(--app-text); }
 /* An aircraft's popup (popupParts in js/flyover_map.js). Its width is fixed
@@ -718,7 +731,7 @@ body:has(.view-active #zone-form-card:not([hidden])) .toast-container { margin-b
 .aircraft-icon.is-presidential { color: #0b4f9e; }
 .aircraft-icon.is-coming { color: #c62828; }
 .aircraft-icon .aircraft-shape { width: 100%; height: 100%; }
-.flyover-map.is-far .aircraft-icon .aircraft-shape { scale: 0.7; }
+.map-canvas.is-far .aircraft-icon .aircraft-shape { scale: 0.7; }
 /* The edge goes under the fill, so parts that overlap read as one shape. */
 .aircraft-icon .aircraft-body { stroke: #ffffff; stroke-width: 5; stroke-linejoin: round; paint-order: stroke; }
 .aircraft-icon .aircraft-detail { fill: #ffffff; }

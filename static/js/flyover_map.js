@@ -1,6 +1,7 @@
 // The Map screen: the map itself, the aircraft on it and the On the way list.
 // The zones beside it are zones.js, the maps people save maps.js, the place
-// search places.js, and following a phone follow.js.
+// search places.js, following a phone follow.js, and turning the map
+// map_turn.js.
 //
 // Aircraft are asked for by what the map shows, wherever it is scrolled: again
 // each time it moves, and every few seconds, only while this screen is showing
@@ -76,6 +77,7 @@ const FlyoverMap = {
     Nav.fallback = "map";
     this.map = L.map( "flyover-map" , { worldCopyJump: true , maxZoom: 18 , minZoom: 3 } ).setView( [ 39.5 , -98.35 ] , 4 );
     this.map.attributionControl.setPrefix( false );
+    MapTurn.init( this.map );
     this.hearLayer = L.layerGroup().addTo( this.map );
     this.zoneLayer = L.layerGroup().addTo( this.map );
     this.trailLayer = L.layerGroup().addTo( this.map );
@@ -325,6 +327,8 @@ const FlyoverMap = {
   // Moves the map to an area that was just asked for, or that a change made too
   // large or too small to see. A menu open over the map does not count as view.
   keepInView( bounds ) {
+    // What follows is for an upright map.
+    if ( MapTurn.on && ( this.fitHeard || this.keepHeard ) ) Follow.leave();
     const size = this.map.getSize();
     const menu = document.querySelector( "#zone-bar .dropdown-menu.show" );
     const pad = { left: 0 , right: 0 , top: 0 };
@@ -477,7 +481,14 @@ const FlyoverMap = {
     return L.circle( [ center.lat , center.lon ] , Object.assign( { radius: zone.radius_m } , style ) );
   },
 
-  showHere( point ) {
+  // While this device is followed it knows better where it is than the server,
+  // which is told less often.
+  showHere( known ) {
+    const point = Follow.last ? { lat: Follow.last.latitude , lon: Follow.last.longitude } : known;
+    if ( point && this.hereMarker ) {
+      this.hereMarker.setLatLng( [ point.lat , point.lon ] );
+      return;
+    }
     if ( this.hereMarker ) this.hereMarker.remove();
     this.hereMarker = null;
     if ( !point ) return;
@@ -546,8 +557,7 @@ const FlyoverMap = {
 
   drawStatus( payload ) {
     // One on its way to a zone is in the answer wherever it is.
-    const bounds = this.map.getBounds();
-    const count = payload.aircraft.filter( ( aircraft ) => bounds.contains( this.at( aircraft ) ) ).length;
+    const count = payload.aircraft.filter( ( aircraft ) => MapTurn.sees( this.at( aircraft ) ) ).length;
     let key = "map.status_count";
     if ( !payload.working ) key = "map.status_down";
     else if ( payload.looking ) key = count > 0 ? "map.status_more" : "map.status_looking";
@@ -702,7 +712,7 @@ const FlyoverMap = {
     const holder = document.createElement( "div" );
     holder.appendChild( AircraftIcons.svg( name ) );
     const size = Math.round( AircraftIcons.pixels * AircraftIcons.of( name ).scale );
-    return L.divIcon( { className: "aircraft-icon" , iconSize: [ size , size ] , html: holder } );
+    return L.divIcon( { className: "aircraft-icon" + ( AircraftIcons.of( name ).fixed ? " is-fixed" : "" ) , iconSize: [ size , size ] , html: holder } );
   },
 
   // The card changes every few seconds and the links never do, so the links
@@ -737,7 +747,7 @@ const FlyoverMap = {
       alert.replaceChildren( ...this.alertChoices( marker.aircraft ) );
       marker.popupHeight = 0;
       // On a map too short for all of it, it scrolls.
-      marker.getPopup().options.maxHeight = Math.max( 160 , this.map.getSize().y - 80 );
+      marker.getPopup().options.maxHeight = Math.max( 160 , Dom.get( "map-sight" ).clientHeight - 80 );
       this.fillPopup( marker );
       this.drawTrail( marker );
       this.askFlight( marker );
@@ -944,7 +954,7 @@ const FlyoverMap = {
   focus( hex ) {
     const marker = this.markers[ hex ];
     if ( !marker ) return;
-    Dom.reveal( Dom.get( "flyover-map" ) );
+    Dom.reveal( Dom.get( "map-sight" ) );
     this.map.panTo( marker.getLatLng() );
     marker.openPopup();
   },

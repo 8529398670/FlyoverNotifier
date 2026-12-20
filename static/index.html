@@ -792,12 +792,16 @@
                   </div>
                   <p id="map-google-failed" class="alert alert-warning py-2 mb-0" role="status" hidden><span data-i18n="map.google_failed"></span> <a href="/address-search" data-i18n="nav.place_providers"></a></p>
                   <div id="map-frame" class="map-frame">
-                    <div id="flyover-map" class="flyover-map" role="application" data-i18n-attr="aria-label:map.heading"></div>
+                    <div id="map-sight" class="flyover-map map-sight">
+                      <div id="flyover-map" class="map-canvas" role="application" data-i18n-attr="aria-label:map.heading"></div>
+                    </div>
                     <div class="map-tools">
                       <button id="map-full" type="button" class="btn map-tool" data-i18n-attr="aria-label:map.full_start,title:map.full_start"><i id="map-full-icon" class="bi bi-fullscreen" aria-hidden="true"></i></button>
                       <button id="map-fit" type="button" class="btn map-tool" data-i18n-attr="aria-label:map.fit_button,title:map.fit_button"><i class="bi bi-bounding-box" aria-hidden="true"></i></button>
                       <button id="follow-start" type="button" class="btn map-tool" data-write data-i18n-attr="aria-label:map.follow_start,title:map.follow_start"><i class="bi bi-crosshair" aria-hidden="true"></i></button>
                       <button id="follow-stop" type="button" class="btn map-tool is-on" data-write hidden data-i18n-attr="aria-label:map.follow_stop,title:map.follow_stop"><i class="bi bi-crosshair" aria-hidden="true"></i></button>
+                      <button id="follow-turn" type="button" class="btn map-tool" data-write hidden><span class="map-north" aria-hidden="true"><i class="bi bi-caret-up-fill"></i><span data-i18n="map.north"></span></span></button>
+                      <button id="follow-center" type="button" class="btn map-tool" data-write hidden data-i18n-attr="aria-label:map.follow_center,title:map.follow_center"><i class="bi bi-pin-map" aria-hidden="true"></i></button>
                     </div>
                   </div>
                   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
@@ -2566,6 +2570,7 @@
   <script src="/vendor/leaflet/leaflet.js"></script>
   <script src="/js/units.js"></script>
   <script src="/js/aircraft_icons.js"></script>
+  <script src="/js/map_turn.js"></script>
   <script src="/js/flyover_map.js"></script>
   <script src="/js/places.js"></script>
   <script src="/js/zones.js"></script>

@@ -5,6 +5,8 @@
 // A web page stops running when the phone locks or another app is in front, so
 // the screen is kept awake while following. The server forgets a position
 // after ten minutes (server/flyover/live.go).
+// The map stays on the person until they move it elsewhere, with north up or
+// the way they are going up (map_turn.js).
 const Follow = {
   // Sent again after this much movement, and at least this often.
   movedMeters: 100,
@@ -20,12 +22,33 @@ const Follow = {
   // one they deleted is not made again until they press Follow.
   deviceKey: "location-device",
   madeKey: "",
+  // Which way is up, kept in this browser.
+  headingUp: false,
+  headingKey: "map-heading-up",
+  // Which way they are going, in degrees from north, or null before that is
+  // known. Kept while they stand still.
+  heading: null,
+  // Where they were when it was last worked out.
+  headingFrom: null,
+  // Slower than this, in meters a second, a direction means nothing.
+  leastSpeed: 1,
+  // Whether the map stays on them, and where it was last sent for that.
+  centered: false,
+  aim: null,
+  steering: false,
+  // The map was moved elsewhere once its middle is this far from there.
+  awayPixels: 40,
+  leastZoom: 10,
 
   async init( me ) {
     if ( me.viewing || me.role === "viewer" ) return;
     this.madeKey = "location-zone-made:" + me.id;
     Dom.get( "follow-start" ).addEventListener( "click" , () => this.start( false ) );
     Dom.onPress( Dom.get( "follow-stop" ) , () => this.stop() );
+    this.headingUp = window.localStorage.getItem( this.headingKey ) === "on";
+    Dom.get( "follow-turn" ).addEventListener( "click" , () => this.turn() );
+    Dom.get( "follow-center" ).addEventListener( "click" , () => this.center() );
+    FlyoverMap.map.on( "moveend" , () => this.moved() );
     document.addEventListener( "visibilitychange" , () => {
       if ( this.on() && !document.hidden ) this.stayAwake();
     } );
@@ -100,10 +123,10 @@ const Follow = {
     return this.watch !== null;
   },
 
-  // resumed is carrying on after a reload, which leaves the map where it was.
+  // resumed is carrying on after a reload, which leaves the map where it was
+  // unless it turns with them.
   start( resumed ) {
     if ( this.on() ) return;
-    this.resumed = resumed;
     if ( !window.isSecureContext || !navigator.geolocation ) {
       App.showError( I18n.get( "map.follow_insecure" ) );
       return;
@@ -112,8 +135,13 @@ const Follow = {
     // Pressed: a zone deleted before is wanted again.
     if ( !resumed && this.made() && !this.zone() ) window.localStorage.removeItem( this.madeKey );
     this.sent = null;
+    this.centered = !resumed || this.headingUp;
     this.watch = navigator.geolocation.watchPosition( ( fix ) => {
+      const first = !this.last;
       this.last = fix.coords;
+      this.takeHeading( fix.coords );
+      FlyoverMap.showHere( null );
+      this.steer( first );
       this.send();
     } , ( error ) => this.failed( error ) , { enableHighAccuracy: true , maximumAge: 10000 , timeout: 30000 } );
     this.timer = window.setInterval( () => this.send() , this.leastMs );
@@ -134,6 +162,9 @@ const Follow = {
     window.clearInterval( this.timer );
     this.watch = null;
     this.last = null;
+    this.heading = null;
+    this.headingFrom = null;
+    this.leave();
     window.localStorage.removeItem( this.storageKey );
     if ( this.lock ) this.lock.release();
     this.lock = null;
@@ -143,6 +174,89 @@ const Follow = {
   paint() {
     Dom.show( Dom.get( "follow-start" ) , !this.on() );
     Dom.show( Dom.get( "follow-stop" ) , this.on() );
+    const turn = Dom.get( "follow-turn" );
+    const label = I18n.get( this.headingUp ? "map.turn_stop" : "map.turn_start" );
+    turn.setAttribute( "aria-label" , label );
+    turn.title = label;
+    turn.classList.toggle( "is-on" , this.headingUp );
+    Dom.show( turn , this.on() );
+    Dom.show( Dom.get( "follow-center" ) , this.on() && !this.centered );
+    // Zooming would otherwise move the map off them.
+    const zoom = this.centered ? "center" : true;
+    Object.assign( FlyoverMap.map.options , { scrollWheelZoom: zoom , touchZoom: zoom , doubleClickZoom: zoom } );
+  },
+
+  // ---- the map stays on them
+
+  // Switches between north up and the way they are going up.
+  turn() {
+    this.headingUp = !this.headingUp;
+    window.localStorage.setItem( this.headingKey , this.headingUp ? "on" : "off" );
+    Dom.toast( I18n.get( !this.headingUp ? "map.turn_north" : this.heading === null ? "map.turn_waiting" : "map.turn_heading" ) );
+    this.center();
+  },
+
+  center() {
+    this.centered = true;
+    this.steer( true );
+    this.paint();
+  },
+
+  // close is whether to zoom in from far out.
+  steer( close ) {
+    const map = FlyoverMap.map;
+    if ( !this.last || !this.centered ) return;
+    // Not under a hand that is moving or zooming the map.
+    if ( map.dragging.moving() || map._animatingZoom || ( map.touchZoom && map.touchZoom._zooming ) ) return;
+    this.steering = true;
+    if ( this.headingUp && this.heading !== null ) MapTurn.to( this.heading );
+    else MapTurn.flat();
+    this.aim = FlyoverMap.at( { lat: this.last.latitude , lon: this.last.longitude } );
+    if ( close && map.getZoom() < this.leastZoom ) map.setView( this.aim , this.leastZoom );
+    else map.panTo( this.aim );
+    this.steering = false;
+  },
+
+  // They moved the map, or something else did. It stays turned as it was.
+  moved() {
+    if ( !this.centered || !this.aim || this.steering || !FlyoverMap.fitted ) return;
+    const map = FlyoverMap.map;
+    if ( map.latLngToContainerPoint( this.aim ).distanceTo( map.getSize().divideBy( 2 ) ) <= this.awayPixels ) return;
+    this.centered = false;
+    this.paint();
+  },
+
+  // The map is wanted elsewhere, with north up.
+  leave() {
+    if ( !this.centered && !MapTurn.on ) return;
+    this.centered = false;
+    this.aim = null;
+    MapTurn.flat();
+    this.paint();
+  },
+
+  // The device's own answer, else the way from where they were. A computer
+  // gives none, and a phone none while it stands still.
+  takeHeading( coords ) {
+    const here = [ coords.latitude , coords.longitude ];
+    if ( Number.isFinite( coords.speed ) && coords.speed < this.leastSpeed ) return;
+    if ( Number.isFinite( coords.heading ) && coords.heading >= 0 ) {
+      this.heading = coords.heading;
+      this.headingFrom = here;
+      return;
+    }
+    if ( !this.headingFrom ) this.headingFrom = here;
+    if ( FlyoverMap.map.distance( this.headingFrom , here ) < Math.max( 15 , coords.accuracy ) ) return;
+    this.heading = this.bearing( this.headingFrom , here );
+    this.headingFrom = here;
+  },
+
+  bearing( from , to ) {
+    const radians = Math.PI / 180;
+    const [ a , b , across ] = [ from[ 0 ] * radians , to[ 0 ] * radians , ( to[ 1 ] - from[ 1 ] ) * radians ];
+    const east = Math.sin( across ) * Math.cos( b );
+    const north = Math.cos( a ) * Math.sin( b ) - Math.sin( a ) * Math.cos( b ) * Math.cos( across );
+    return ( Math.atan2( east , north ) / radians + 360 ) % 360;
   },
 
   // A refusal is final; anything else (no signal indoors) may pass.
@@ -188,10 +302,7 @@ const Follow = {
     }
     Zones.position = { lat: body.lat , lon: body.lon };
     Zones.rows.filter( ( zone ) => zone.device_id === body.device_id ).forEach( ( zone ) => { zone.position = Zones.position; } );
-    if ( first ) {
-      await Zones.refresh();
-      if ( !this.resumed ) FlyoverMap.map.setView( [ body.lat , body.lon ] , Math.max( FlyoverMap.map.getZoom() , 10 ) );
-      this.resumed = true;
-    } else Zones.paint();
+    if ( first ) await Zones.refresh();
+    else Zones.paint();
   },
 };
