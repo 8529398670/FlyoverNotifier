@@ -16,7 +16,9 @@ const MapTurn = {
     this.frame = Dom.get( "map-frame" );
     this.sight = Dom.get( "map-sight" );
     this.canvas = map.getContainer();
-    new ResizeObserver( () => { if ( this.on ) this.measure(); } ).observe( this.sight );
+    // Leaflet itself only listens for the window's resize, which an iPad can
+    // send before the page has grown to the full screen.
+    new ResizeObserver( () => this.resized() ).observe( this.sight );
 
     const pointOf = map.mouseEventToContainerPoint;
     map.mouseEventToContainerPoint = ( event ) => {
@@ -54,6 +56,12 @@ const MapTurn = {
     this.frame.classList.remove( "is-turned" );
     [ "--map-turn" , "--sight-width" , "--sight-height" , "--map-side" ].forEach( ( name ) => this.frame.style.removeProperty( name ) );
     this.map.invalidateSize();
+  },
+
+  resized() {
+    if ( this.on ) this.measure();
+    // Without a size, the screen is hidden.
+    else if ( this.sight.clientWidth && this.sight.clientHeight ) this.map.invalidateSize( { debounceMoveend: true } );
   },
 
   // As wide as the frame is from corner to corner, so no turn leaves a gap.

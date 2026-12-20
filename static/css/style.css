@@ -644,6 +644,10 @@ body:has(.view-active #zone-form-card:not([hidden])) .toast-container { margin-b
 .map-is-full .map-frame { position: fixed; z-index: 1040; inset: 0; }
 .map-is-full .map-frame .flyover-map { height: 100%; min-height: 0; border-radius: 0; }
 .map-is-full .map-tools { top: max(0.625rem, env(safe-area-inset-top)); right: max(0.625rem, env(safe-area-inset-right)); }
+.map-is-full .map-frame .leaflet-top { top: env(safe-area-inset-top); }
+.map-is-full .map-frame .leaflet-bottom { bottom: env(safe-area-inset-bottom); }
+.map-is-full .map-frame .leaflet-left { left: env(safe-area-inset-left); }
+.map-is-full .map-frame .leaflet-right { right: env(safe-area-inset-right); }
 .map-tool { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--app-border); background: var(--app-surface); color: var(--app-text); box-shadow: var(--app-shadow); }
 .map-tool:is(:hover, :active) { border-color: var(--app-border); background: var(--app-nested); color: var(--app-text); }
 /* The map turned to the way the person is going (js/map_turn.js): a square as

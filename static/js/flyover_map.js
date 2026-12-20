@@ -129,6 +129,9 @@ const FlyoverMap = {
   // it: an iPhone does not. It is the whole page that goes full screen, not
   // the map alone, so messages still show over it.
   full: false,
+  // How far down the page was: without the map in it, it is too short to stay
+  // there.
+  pageTop: 0,
 
   initFull() {
     Dom.get( "map-full" ).addEventListener( "click" , () => this.setFull( !this.full ) );
@@ -143,7 +146,9 @@ const FlyoverMap = {
   setFull( full ) {
     if ( full === this.full ) return;
     this.full = full;
+    if ( full ) this.pageTop = window.scrollY;
     document.documentElement.classList.toggle( "map-is-full" , full );
+    if ( !full && Dom.get( "map-panel" ).classList.contains( "view-active" ) ) window.scrollTo( { top: this.pageTop , behavior: "instant" } );
     const button = Dom.get( "map-full" );
     const label = I18n.get( full ? "map.full_stop" : "map.full_start" );
     button.setAttribute( "aria-label" , label );
