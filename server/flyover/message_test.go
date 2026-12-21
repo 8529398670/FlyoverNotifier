@@ -50,7 +50,7 @@ func TestTheTextOfAnAlert( t *testing.T ) {
 		},
 		"chosen": {
 			models.FlyoverAlert{ Name: "N51580" , Registration: "N51580" , Type: "C172" , Description: "CESSNA 172 Skyhawk" , DistanceM: 6759 , AltitudeFt: 3728 , FromDeg: 270 , PlaneAlertID: "p" , PlaneAlertName: "Big {zone}" } , flights.Takeoff{ Airport: dayton , At: now.Add( -9 * time.Minute ) , Estimated: true },
-			"Cessna 172 Skyhawk :: N51580\n4.2 mi from Home\nTo the west at 3,700 ft\nTook off about 9 minutes ago from Dayton Moraine Air Park (I73)\nFrom your plane alert \"Big {zone}\"",
+			"Cessna 172 Skyhawk :: N51580\n4.2 mi from Home\nTo the west at 3,700 ft\nTook off about 9 minutes ago from Dayton Moraine Air Park (I73)\nFrom your alert \"Big {zone}\"",
 		},
 		"nothing known": {
 			models.FlyoverAlert{ Hex: "~28c8c6" , Name: "~28C8C6" , Overhead: true } , flights.Takeoff{},
@@ -96,5 +96,24 @@ func TestTitleCase( t *testing.T ) {
 		"Four-engine propeller plane":      "Four-Engine Propeller Plane",
 	} {
 		if got := titleCase( text ); got != want { t.Errorf( "%s, not %s" , got , want ) }
+	}
+}
+
+func TestTheTextOfAnAirportAlert( t *testing.T ) {
+	words , now := realWords( t ) , time.Now()
+	from := flights.Takeoff{ Airport: &flights.Airport{ Code: "KDEN" , IATA: "DEN" , Name: "Denver International" } }
+	const first , last = "Boeing 737 :: N1\n" , "\nFlight SWA1\nFrom your alert \"DAY\""
+	for _ , each := range []struct { event string; lands_in time.Duration; overhead bool; want string }{
+		{ "landing" , 4 * time.Minute , false , "Landing at Dayton (DAY)\n4.2 mi to the west at 3,700 ft\nTook off from Denver International (DEN)" },
+		{ "landing" , time.Minute , true , "Landing at Dayton (DAY)\nOver the airport at 3,700 ft\nTook off from Denver International (DEN)" },
+		{ "takeoff" , 0 , false , "Just took off from Dayton (DAY)\n4.2 mi to the west at 3,700 ft" },
+		{ "near" , 0 , false , "4.2 mi from Dayton (DAY)\nTo the west at 3,700 ft\nTook off from Denver International (DEN)" },
+		{ "inbound" , 80 * time.Minute , false , "On its way to Dayton (DAY), landing in about 1 hour, 20 minutes\n4.2 mi to the west at 3,700 ft\nTook off from Denver International (DEN)" },
+		{ "inbound" , 0 , false , "On its way to Dayton (DAY)\n4.2 mi to the west at 3,700 ft\nTook off from Denver International (DEN)" },
+	} {
+		alert := &models.FlyoverAlert{ Name: "SWA1" , Registration: "N1" , Description: "BOEING 737" , ZoneName: "Dayton (DAY)" , DistanceM: 6759 , AltitudeFt: 3728 , FromDeg: 270 , Overhead: each.overhead , PlaneAlertID: "p" , PlaneAlertName: "DAY" , Event: each.event , PassAt: now }
+		if each.lands_in > 0 { alert.LandsAt = now.Add( each.lands_in ) }
+		title , body := Text( words , alert , from , models.UnitsUS , now )
+		if got := title + "\n" + body; got != first + each.want + last { t.Errorf( "%s:\n%s" , each.event , got ) }
 	}
 }

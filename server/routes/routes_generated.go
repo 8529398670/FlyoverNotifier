@@ -566,6 +566,12 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 404 },
 	} , handlers.aircraftFlight , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "GET" , "/api/airports" , apidoc.Op{
+		Summary: "Find an airport",
+		Description: "The airports a code, name or city could mean, the best match first, to make an alert about one. Up to 8. Helipads are left out.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 409 , 503 },
+	} , handlers.searchAirports , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "GET" , "/api/alerts" , apidoc.Op{
 		Summary: "Your past alerts",
 		Description: "Every aircraft you were alerted about, as it was predicted at that moment, newest first. Kept for flyover.history_days.",
@@ -1571,16 +1577,16 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.listPlaneAlerts , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/plane-alerts" , apidoc.Op{
 		Summary: "Create a plane alert",
-		Description: "You are alerted when an aircraft that matches comes within the distance of your zones, whether or not it can be heard there or is heading there. Once for each aircraft, and again only after it was away for 15 minutes. Those already there when you create it are not alerted about. Give at least one of callsigns, types, classes, registrations and military_only.",
+		Description: "You are alerted when an aircraft that matches comes within the distance of your zones, whether or not it can be heard there or is heading there. Once for each aircraft, and again only after it was away for 15 minutes. Those already there when you create it are not alerted about. Give at least one of callsigns, types, classes, registrations and military_only, or an airport_id with events: landings and takeoffs there, what comes near it, and airline flights on their way to it.",
 		Tag: "Flyovers",
 		Status: 201,
-		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 , 503 },
 	} , handlers.createPlaneAlert , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/plane-alerts/{plane_alert_id}" , apidoc.Op{
 		Summary: "Change a plane alert",
 		Description: "Replaces every setting, so send them all.",
 		Tag: "Flyovers",
-		Errors: []int{ 400 , 401 , 403 , 404 },
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 , 503 },
 	} , handlers.updatePlaneAlert , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/plane-alerts/{plane_alert_id}/delete" , apidoc.Op{
 		Summary: "Delete a plane alert",
@@ -2112,6 +2118,12 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Description: "With south, west, north and east: every aircraft in that box, wherever it is, and any other that is on its way to one of your zones. Without: every aircraft near enough to reach one of your switched-on zones, or within 40 nautical miles of where you last said you are, nearest first. Each has its expected path, where that crosses your zones, and the zones it is predicted to pass. Only positions from your sources are used: see GET /api/sources.",
 		ReadOnly: true,
 	} , nil ) )
+	server.Register( mcp.ForRoute( "GET /api/airports" , handlers.searchAirports , mcp.Tool{
+		Name: "airports_search",
+		Title: "Find an airport",
+		Description: "The airports a code, name or city could mean, the best match first, to make an alert about one. Up to 8. Helipads are left out.",
+		ReadOnly: true,
+	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/alerts/{id}/live" , handlers.alertLive , mcp.Tool{
 		Name: "alert_live",
 		Title: "Follow a past alert's aircraft",
@@ -2360,7 +2372,7 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	server.Register( mcp.ForRoute( "POST /api/plane-alerts" , handlers.createPlaneAlert , mcp.Tool{
 		Name: "plane_alerts_create",
 		Title: "Create a plane alert",
-		Description: "You are alerted when an aircraft that matches comes within the distance of your zones, whether or not it can be heard there or is heading there. Once for each aircraft, and again only after it was away for 15 minutes. Those already there when you create it are not alerted about. Give at least one of callsigns, types, classes, registrations and military_only.",
+		Description: "You are alerted when an aircraft that matches comes within the distance of your zones, whether or not it can be heard there or is heading there. Once for each aircraft, and again only after it was away for 15 minutes. Those already there when you create it are not alerted about. Give at least one of callsigns, types, classes, registrations and military_only, or an airport_id with events: landings and takeoffs there, what comes near it, and airline flights on their way to it.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/plane-alerts/{plane_alert_id}/delete" , handlers.deletePlaneAlert , mcp.Tool{
 		Name: "plane_alerts_delete",

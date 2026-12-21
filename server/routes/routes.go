@@ -102,6 +102,8 @@ type Handlers struct {
 	Passed   func( scope string , zone *models.Zone ) []models.Visit
 	// Routes is the airports flights go between (server/flights).
 	Routes   *flights.Routes
+	// Airports is the list of every airport there is (server/flights).
+	Airports *flights.Airports
 	// Places finds a place by its name (server/places).
 	Places   *places.Finder
 	// Tiles is Google's map, for the people who search with Google.
@@ -147,6 +149,7 @@ func New( manager *instances.Manager , settings *config.Holder , guard *security
 		Live:     flyover.NewLive(),
 		Views:    flyover.NewViews(),
 		Routes:   flights.NewRoutes(),
+		Airports: flights.NewAirports(),
 		Places:   places.NewFinder(),
 		Tiles:    places.NewTiles(),
 		Notifier: push.NewNotifier( manager , settings ),

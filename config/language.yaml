@@ -43,8 +43,8 @@ nav:
   shortcuts: "Shortcuts"
   map: "Map"
   zones: "Zones"
-  plane_alerts: "Plane alerts"
-  alerts: "Past alerts"
+  plane_alerts: "Alerts"
+  alerts: "History"
   analysis: "Analysis"
   notifications: "Notifications"
   source_keys: "Aircraft sources"
@@ -147,9 +147,9 @@ undo:
   zone_change: "zone changed"
   use_everywhere: "switched on for all zones"
   zone_delete: "zone deleted"
-  plane_alert_add: "plane alert added"
-  plane_alert_change: "plane alert changed"
-  plane_alert_delete: "plane alert deleted"
+  plane_alert_add: "alert added"
+  plane_alert_change: "alert changed"
+  plane_alert_delete: "alert deleted"
   undone: "Undone:"
   redone: "Redone:"
   nothing: ""
@@ -1149,6 +1149,14 @@ aircraft_icons:
   vehicle: "Ground vehicle"
   unknown: "Unknown"
 
+# The groups the classes above are chosen in (static/js/class_groups.js).
+aircraft_groups:
+  jets: "Airliners and jets"
+  propeller: "Propeller planes"
+  helicopters: "Helicopters"
+  military: "Military"
+  unusual: "Rare and unusual"
+
 # The place search over the map (static/js/places.js).
 places:
   label: "Find a place"
@@ -1277,7 +1285,7 @@ zones:
   quiet_label: "Quiet hours"
   quiet_from: "From"
   quiet_to: "To"
-  quiet_help: "Alerts in this time are kept under Past alerts and not sent, unless you started the zone for a while yourself."
+  quiet_help: "Alerts in this time are kept under History and not sent, unless you started the zone for a while yourself."
   save_button: "Save zone"
   # Opens the form in the zone's row, without its place. Also the form's title.
   alerts_button: "Alert settings"
@@ -1347,7 +1355,7 @@ ways:
   ipb: "iPB"
   # A link beside one that is not ready to use.
   set_up: "Set up"
-  silent: "Nothing here can reach you yet, so alerts will only be kept under Past alerts."
+  silent: "Nothing here can reach you yet, so alerts will only be kept under History."
   # In place of the names, under a zone.
   summary_none: "not sent"
   urgency_label: "Pushover and iPB urgency"
@@ -1370,12 +1378,12 @@ ways:
 
 # Chosen aircraft (static/js/plane_alerts.js).
 plane_alerts:
-  heading: "Plane alerts"
-  description: "Get told when an aircraft you choose comes near your zones, even one you could not hear."
-  empty: "No plane alerts yet. Add one here, or click any aircraft on the map."
-  add_button: "Add a plane alert"
-  new_title: "New plane alert"
-  edit_title: "Change plane alert"
+  heading: "Alerts"
+  description: "Get told when an aircraft you choose comes near your zones, even one you could not hear, or uses an airport."
+  empty: "No alerts yet. Add one here, or click any aircraft on the map."
+  add_button: "Add an alert"
+  new_title: "New alert"
+  edit_title: "Change alert"
   match_help: "Fill in at least one. An aircraft has to match everything you fill in. Separate several entries with commas: any one of them is enough. * stands for anything, ? for one character."
   callsigns_label: "Callsign"
   callsigns_placeholder: "JIA5420, RCH*"
@@ -1394,12 +1402,41 @@ plane_alerts:
   zone_any_short: "any zone"
   zone_gone: "a deleted zone"
   name_label: "Name (optional)"
-  quiet_help: "Alerts in this time are kept under Past alerts and not sent."
-  save_button: "Save plane alert"
+  quiet_help: "Alerts in this time are kept under History and not sent."
+  save_button: "Save alert"
   edit_button: "Change"
   delete_button: "Delete"
   need_plane: "Say which aircraft: fill in at least one of the fields."
   where: "within {distance} of {zone}"
+  # Where it is about: a zone, or an airport found by typing.
+  place_label: "Where"
+  place_zones: "My zones"
+  place_airport: "An airport"
+  airport_label: "Airport"
+  airport_placeholder: "DAY, KDAY or Dayton"
+  airport_list_label: "Airports found"
+  airport_none: "No airport found."
+  airport_help: "Type its code, name or city, then choose it."
+  # {name} is the airport's name, {code} its code and {city} its city.
+  airport_option: "{name} ({code}), {city}"
+  airport_chosen: "{name} ({code})"
+  events_label: "Tell me about aircraft"
+  event_landing: "Landing there"
+  event_takeoff: "Taking off from there"
+  event_near: "Coming near it"
+  event_inbound: "On their way there"
+  event_inbound_help: "Only airline flights with a published route, once they are within about 280 miles or are being watched for something else."
+  airport_match_help: "Leave these empty for every aircraft. An aircraft has to match everything you fill in. Separate several entries with commas: any one of them is enough. * stands for anything, ? for one character."
+  airport_busy: "This is for every aircraft. A busy airport can mean hundreds of alerts a day."
+  need_airport: "Choose an airport from the list."
+  need_event: "Tick at least one thing to tell you about."
+  distance_airport_help: "Measured from the airport. A larger distance covers more sky, which can make positions update less often."
+  # In the list, joined with commas. {distance} is how near.
+  short_landing: "landing"
+  short_takeoff: "taking off"
+  short_near: "within {distance}"
+  short_inbound: "on the way there"
+  every_aircraft: "every aircraft"
   reach_none: "None near enough now."
   reach_some: "{count} near enough now: {names}"
   no_place: "Not watching: it has no zone to measure from."
@@ -1412,16 +1449,16 @@ plane_alerts:
   choose_class: "Class: {value}"
   choose_military: "Any military aircraft"
 
-# Past alerts (static/js/alerts.js), and the words of an alert
+# History (static/js/alerts.js), and the words of an alert
 # (server/flyover/message.go). {aircraft} is a name and a type, such as
 # "RCH123 (C-17A Globemaster III)".
 alerts:
-  heading: "Past alerts"
+  heading: "History"
   description: "What you were warned about, as it was predicted then."
-  search_label: "Search by aircraft, type or zone"
+  search_label: "Search by aircraft, type or place"
   empty: "No alerts yet."
   table_aircraft: "Aircraft"
-  table_zone: "Zone"
+  table_zone: "Place"
   table_when: "When"
   table_distance: "Distance"
   table_altitude: "Altitude"
@@ -1434,7 +1471,10 @@ alerts:
   quiet: "Quiet hours, not sent"
   # In place of the warning time, and under the zone, for a plane alert.
   plane_warning: "Came near"
-  plane_from: "Plane alert: {alert}"
+  event_landing: "Landing"
+  event_takeoff: "Took off"
+  event_inbound: "On its way there"
+  plane_from: "Alert: {alert}"
   # The first line of an alert. {type} is put in title case.
   title: "{type} :: {registration}"
   title_military: "Military :: {type} :: {registration}"
@@ -1450,6 +1490,14 @@ alerts:
   line_plane_overhead: "Over {zone}"
   line_plane_aside: "{distance} from {zone}"
   line_plane_where: "To the {direction} at {altitude}"
+  # For an alert about an airport, which is {zone}. {left} is how long until it
+  # lands, in the words of takeoff_ below.
+  line_event_landing: "Landing at {zone}"
+  line_event_takeoff: "Just took off from {zone}"
+  line_event_inbound: "On its way to {zone}"
+  line_event_inbound_at: "On its way to {zone}, landing in about {left}"
+  line_airport_where: "{distance} to the {direction} at {altitude}"
+  line_airport_over: "Over the airport at {altitude}"
   # {ago} is the hours and the minutes, with a comma between, inside
   # takeoff_about when it is an estimate. {place} is the airport's city and
   # name, or its name alone.
@@ -1464,7 +1512,7 @@ alerts:
   line_takeoff_undated: "Took off from {place} ({code})"
   line_takeoff_undated_unknown: "Takeoff not known"
   line_flight: "Flight {callsign}"
-  line_plane_alert: "From your plane alert \"{alert}\""
+  line_plane_alert: "From your alert \"{alert}\""
   from_n: "north"
   from_ne: "northeast"
   from_e: "east"
@@ -1511,6 +1559,7 @@ replay:
   key_alert: "When you were alerted"
   key_nearest: "Nearest to the zone"
   key_zone: "The zone"
+  key_airport: "The airport"
   key_ahead: "Expected next 4 minutes"
   key_hearable: "Where it counts as hearable, at its height then"
   # Why the zone alerted. {distance} is from the zone's edge, {db} how loud it
@@ -1519,7 +1568,12 @@ replay:
   why_over: "Why it alerted: it was expected to pass over the zone at {altitude}, about {db} dB there."
   why_least: "This zone counts {least} dB and up as hearable."
   why_least_military: "This zone counts military aircraft of {least} dB and up."
-  why_plane: "Why it alerted: it matches your plane alert {alert} and was {distance} away."
+  why_plane: "Why it alerted: it matches your alert {alert} and was {distance} away."
+  # The same for an alert about an airport, {airport}.
+  why_landing: "Why it alerted: it matches your alert {alert} and was coming in to land at {airport}, {distance} away."
+  why_takeoff: "Why it alerted: it matches your alert {alert} and had just taken off from {airport}."
+  why_near: "Why it alerted: it matches your alert {alert} and was {distance} from {airport}."
+  why_inbound: "Why it alerted: it matches your alert {alert} and its published route ends at {airport}."
   why_overhead: "Why it alerted: it was expected to cross the zone."
   why_military: "Military aircraft that cross it count however quiet they are."
   why_height: "It leaves height out when judging loudness."

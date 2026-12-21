@@ -59,6 +59,12 @@ func Text( words Words , alert *models.FlyoverAlert , takeoff flights.Takeoff , 
 		where , from = "alerts.line_plane_aside" , "alerts.line_plane_where"
 		if alert.Overhead { where = "alerts.line_plane_overhead" }
 	}
+	switch alert.Event {
+	case models.EventLanding , models.EventTakeoff , models.EventInbound:
+		where , from = "alerts.line_event_" + alert.Event , "alerts.line_airport_where"
+		if alert.Overhead { from = "alerts.line_airport_over" }
+		if alert.Event == models.EventInbound && alert.LandsAt.After( now ) { where += "_at" }
+	}
 	direction := compass[ int( math.Round( geo.Normalize( alert.FromDeg ) / 45 ) ) % len( compass ) ]
 	fill := strings.NewReplacer(
 		"{when}" , whenText( words , alert.PassAt.Sub( now ) ) ,
@@ -68,8 +74,11 @@ func Text( words Words , alert *models.FlyoverAlert , takeoff flights.Takeoff , 
 		"{distance}" , distance( alert.DistanceM , units ) ,
 		"{callsign}" , alert.Name ,
 		"{alert}" , alert.PlaneAlertName ,
+		"{left}" , lengthText( words , alert.LandsAt.Sub( now ) ) ,
 	)
-	lines := []string{ fill.Replace( words( where ) ) , fill.Replace( words( from ) ) , takeoffText( words , takeoff , now ) }
+	lines := []string{ fill.Replace( words( where ) ) , fill.Replace( words( from ) ) }
+	// Where it took off is what a takeoff is about.
+	if alert.Event != models.EventTakeoff { lines = append( lines , takeoffText( words , takeoff , now ) ) }
 	// The name is the callsign, or something the title already says.
 	bare := func( text string ) string { return strings.ReplaceAll( text , "-" , "" ) }
 	if bare( alert.Name ) != bare( registration ) && strings.EqualFold( alert.Name , alert.Hex ) == false { lines = append( lines , fill.Replace( words( "alerts.line_flight" ) ) ) }

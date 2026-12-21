@@ -43,6 +43,11 @@ type FlyoverAlert struct {
 	// DistanceM and AltitudeFt are as it was at that moment, not at PassAt.
 	PlaneAlertID   string `json:"plane_alert_id,omitempty"`
 	PlaneAlertName string `json:"plane_alert_name,omitempty"`
+	// Event is which of AirportEvents it is about, empty for a plane alert that
+	// is not about an airport. ZoneName is then the airport and ZoneID empty.
+	// LandsAt is when it should land there, zero when not known.
+	Event   string    `json:"event,omitempty"`
+	LandsAt time.Time `json:"lands_at,omitzero"`
 }
 
 // SaveFlyoverAlert gives the alert its id and stores it.

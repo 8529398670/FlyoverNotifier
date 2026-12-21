@@ -1,4 +1,4 @@
-// Past alerts: every aircraft the person was warned about.
+// History: every aircraft the person was warned about.
 const Alerts = {
   // The ids of those whose aircraft is in the air now, asked for again every
   // minute while the screen is open.
@@ -39,7 +39,7 @@ const Alerts = {
   // A chosen aircraft is told about as it comes near, not ahead of a pass.
   warning( alert ) {
     if ( alert.quiet ) return Dom.badge( I18n.get( "alerts.quiet" ) , "secondary" );
-    if ( alert.plane_alert_id ) return Dom.el( "span" , { class: "text-body-secondary" , text: I18n.get( "alerts.plane_warning" ) } );
+    if ( alert.plane_alert_id ) return Dom.el( "span" , { class: "text-body-secondary" , text: I18n.get( [ "landing" , "takeoff" , "inbound" ].includes( alert.event ) ? "alerts.event_" + alert.event : "alerts.plane_warning" ) } );
     const seconds = Math.max( 0 , Math.round( ( new Date( alert.pass_at ) - new Date( alert.created_at ) ) / 1000 ) );
     const text = seconds < 90
       ? I18n.get( "alerts.warning_seconds" ).replace( "{count}" , String( seconds ) )

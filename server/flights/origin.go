@@ -35,8 +35,8 @@ type Origins struct {
 	client   *http.Client
 }
 
-func NewOrigins( feed *adsb.Feed , routes *Routes , settings *config.Holder ) ( origins *Origins ) {
-	origins = &Origins{ feed: feed , routes: routes , airports: NewAirports() , settings: settings , client: &http.Client{ Timeout: lookTimeout } }
+func NewOrigins( feed *adsb.Feed , routes *Routes , airports *Airports , settings *config.Holder ) ( origins *Origins ) {
+	origins = &Origins{ feed: feed , routes: routes , airports: airports , settings: settings , client: &http.Client{ Timeout: lookTimeout } }
 	return
 }
 

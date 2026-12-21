@@ -47,6 +47,9 @@ type Airport struct {
 	// Code is the ICAO code, IATA the three letters on a ticket, if any.
 	Code        string
 	IATA        string
+	// Ident is what the list of airports knows it by, the only one of these
+	// every airport has to itself. Empty on one that came with a route.
+	Ident       string
 	Name        string
 	City        string
 	ElevationFt float64

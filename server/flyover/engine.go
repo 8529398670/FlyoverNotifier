@@ -3,12 +3,14 @@ package flyover
 import (
 	log "log"
 	math "math"
+	slices "slices"
 	sync "sync"
 	time "time"
 
 	adsb "flyovernotifier/server/adsb"
 	config "flyovernotifier/server/config"
 	db "flyovernotifier/server/db"
+	flights "flyovernotifier/server/flights"
 	geo "flyovernotifier/server/geo"
 	instances "flyovernotifier/server/instances"
 	models "flyovernotifier/server/models"
@@ -62,6 +64,8 @@ type sightingKey struct {
 	// zone is a zone's id, or a plane alert's.
 	zone string
 	hex  string
+	// event is which of models.AirportEvents it is about, else empty.
+	event string
 }
 
 // Engine checks every zone against every aircraft, every few seconds.
@@ -74,6 +78,10 @@ type Engine struct {
 	alert    Alerter
 	// Tell nudges open pages when there are new alerts (server/changes).
 	Tell func( scope string , topic string )
+
+	// Arrivals knows what aircraft do at airports, set by main.go. Nil is fine:
+	// alerts about airports then tell only about what comes near.
+	Arrivals *flights.Arrivals
 
 	// Only look touches these, from one goroutine.
 	sightings map[ sightingKey ]*sighting
@@ -228,7 +236,11 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 	if err != nil { return }
 	located := engine.live.People( scope )
 	viewing := engine.views.Of( scope )
-	if len( zones ) == 0 && len( located ) == 0 && len( viewing ) == 0 { return }
+	alerts , err := models.ListPlaneAlerts( store , 0 )
+	if err != nil { return }
+	// An airport's needs no zone.
+	airports := slices.ContainsFunc( alerts , func( alert *models.PlaneAlert ) bool { return alert.Enabled && alert.Airport != nil } )
+	if len( zones ) == 0 && len( located ) == 0 && len( viewing ) == 0 && airports == false { return }
 	users , err := models.ListUsers( store )
 	if err != nil { return }
 	active := map[ uint64 ]bool{}
@@ -295,13 +307,13 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 				err = save_err
 				return
 			}
-			engine.sightings[ sightingKey{ zone.ID , each.Hex } ].alerted = now
+			engine.sightings[ sightingKey{ zone.ID , each.Hex , "" } ].alerted = now
 			engine.record( scope , alert , zone , each , &pass , choice , now )
 			told = true
 			if alert.Quiet == false { engine.alert( scope , alert , zone.Ways() ) }
 		}
 	}
-	found , err := engine.planeAlerts( scope , store , zones , active , choiceOf , aircraft , learning , now )
+	found , err := engine.planeAlerts( scope , store , alerts , zones , active , choiceOf , aircraft , areas , learning , now )
 	if err != nil { return }
 	told = told || found
 	// Someone with a map open is an asker, with or without areas of their own.
@@ -368,11 +380,11 @@ func ( engine *Engine ) seed( scope string , store *db.Store , now time.Time ) (
 		if ago > planeSeenBefore { break }
 		if alert.PlaneAlertID != "" {
 			// It may have been there ever since.
-			engine.sightings[ sightingKey{ alert.PlaneAlertID , alert.Hex } ] = &sighting{ counted: now , alerted: alert.CreatedAt }
+			engine.sightings[ sightingKey{ alert.PlaneAlertID , alert.Hex , alert.Event } ] = &sighting{ counted: now , alerted: alert.CreatedAt }
 			continue
 		}
 		if ago > cooldown { continue }
-		key := sightingKey{ alert.ZoneID , alert.Hex }
+		key := sightingKey{ alert.ZoneID , alert.Hex , "" }
 		if engine.sightings[ key ] == nil { engine.sightings[ key ] = &sighting{ counted: alert.CreatedAt , alerted: alert.CreatedAt } }
 	}
 	engine.seeded[ scope ] = true
@@ -382,7 +394,7 @@ func ( engine *Engine ) seed( scope string , store *db.Store , now time.Time ) (
 // due is whether this is the moment to alert about a predicted pass: it is
 // confirmed, and within the warning time.
 func ( engine *Engine ) due( zone *models.Zone , aircraft *adsb.Aircraft , pass *Pass , lead time.Duration , now time.Time ) ( result bool ) {
-	key := sightingKey{ zone.ID , aircraft.Hex }
+	key := sightingKey{ zone.ID , aircraft.Hex , "" }
 	seen := engine.sightings[ key ]
 	if seen == nil {
 		seen = &sighting{}
@@ -410,12 +422,12 @@ func wanders( kind string ) ( result bool ) {
 
 // missed starts the count of agreeing reports again.
 func ( engine *Engine ) missed( zone *models.Zone , aircraft *adsb.Aircraft ) {
-	if seen := engine.sightings[ sightingKey{ zone.ID , aircraft.Hex } ]; seen != nil { seen.reports = 0 }
+	if seen := engine.sightings[ sightingKey{ zone.ID , aircraft.Hex , "" } ]; seen != nil { seen.reports = 0 }
 }
 
 func ( engine *Engine ) forget( now time.Time ) {
 	for key , seen := range engine.sightings {
-		if now.Sub( seen.counted ) > cooldown { delete( engine.sightings , key ) }
+		if now.Sub( seen.counted ) > key.away() { delete( engine.sightings , key ) }
 	}
 }
 

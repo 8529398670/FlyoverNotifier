@@ -63,6 +63,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`admin_sync_mirror`](#admin_sync_mirror) | [`POST /api/admin/mirrors/{mirror_id}/sync`](api.md#post-apiadminmirrorsmirror_idsync) | admin keys | Bring a mirror up to date now (admin) |
 | [`aircraft_flight`](#aircraft_flight) | [`GET /api/aircraft/{hex}/flight`](api.md#get-apiaircrafthexflight) | any key | Where an aircraft is flying from and to, and where it has been |
 | [`aircraft_list`](#aircraft_list) | [`GET /api/aircraft`](api.md#get-apiaircraft) | any key | Aircraft on the map, or around you and your zones |
+| [`airports_search`](#airports_search) | [`GET /api/airports`](api.md#get-apiairports) | any key | Find an airport |
 | [`alert_live`](#alert_live) | [`GET /api/alerts/{id}/live`](api.md#get-apialertsidlive) | any key | Follow a past alert's aircraft |
 | [`alert_replay`](#alert_replay) | [`GET /api/alerts/{id}/replay`](api.md#get-apialertsidreplay) | any key | The flight behind a past alert |
 | [`alerts_flying`](#alerts_flying) | [`GET /api/alerts/flying`](api.md#get-apialertsflying) | any key | Which past alerts' aircraft are still in the air |
@@ -1080,6 +1081,22 @@ With south, west, north and east: every aircraft in that box, wherever it is, an
 | `view` | string | no | at most 32 characters | Any word, to tell apart several boxes you are watching at once: up to 3. |
 | `west` | number or null | no | -180 to 180 | More than east when the box crosses the 180th meridian. |
 
+## airports_search
+
+The airports a code, name or city could mean, the best match first, to make an alert about one. Up to 8. Helipads are left out.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/airports`](api.md#get-apiairports) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `q` | string | no | 2 to 100 characters | A code, or part of a name or city. |
+
 ## alert_live
 
 Where the aircraft of one of your alerts is now, if it is still on that flight, wherever that is. Ask every 5 seconds or so to follow it: for 20 seconds after each question it is looked for where it is, not only around your zones. Only for alerts from the last 12 hours.
@@ -1807,7 +1824,7 @@ Like a search, for a query that is not finished. Empty when the service you chos
 
 ## plane_alerts_create
 
-You are alerted when an aircraft that matches comes within the distance of your zones, whether or not it can be heard there or is heading there. Once for each aircraft, and again only after it was away for 15 minutes. Those already there when you create it are not alerted about. Give at least one of callsigns, types, classes, registrations and military_only.
+You are alerted when an aircraft that matches comes within the distance of your zones, whether or not it can be heard there or is heading there. Once for each aircraft, and again only after it was away for 15 minutes. Those already there when you create it are not alerted about. Give at least one of callsigns, types, classes, registrations and military_only, or an airport_id with events: landings and takeoffs there, what comes near it, and airline flights on their way to it.
 
 |  |  |
 |---|---|
@@ -1819,10 +1836,12 @@ You are alerted when an aircraft that matches comes within the distance of your 
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `airport_id` | string | no | at most 16 characters | To be told about an airport in place of your zones: its id, from GET /api/airports (airports_search over MCP). No field has to say which aircraft then: with none, every one counts. |
 | `callsigns` | array of string | no |  | Such as JIA5420, or JIA* for an airline. * is any characters and ? any one, in any case. Here, in types and in registrations, any one entry is enough, and every field that has any must match. |
 | `classes` | array of string | no |  | Classes of aircraft, such as helicopter or tanker: classes in GET /api/plane-alerts has them all, and icon in GET /api/aircraft is an aircraft's. |
-| `distance_m` | number | yes | 0 to 402337 | How near it has to come to the edge of the zone, in meters: 1609 to 402336 (250 miles). Large distances ask the sources about more sky. |
+| `distance_m` | number | yes | 0 to 402337 | How near it has to come to the edge of the zone, or for near to the airport, in meters: 1609 to 402336 (250 miles). Large distances ask the sources about more sky. |
 | `enabled` | boolean | yes |  |  |
+| `events` | array of string | no |  | With airport_id, what to tell about, at least one: landing (coming in to land there), takeoff (just took off from there), near (within distance_m of it), inbound (an airline flight whose published route ends there). |
 | `ipb` | boolean | yes |  | Send through iPB. |
 | `military_only` | boolean | no |  | Only military aircraft. On its own, every one of them. |
 | `name` | string | no | at most 80 characters | Left out, it is named after what it matches. |
@@ -1900,10 +1919,12 @@ Replaces every setting, so send them all.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `airport_id` | string | no | at most 16 characters | To be told about an airport in place of your zones: its id, from GET /api/airports (airports_search over MCP). No field has to say which aircraft then: with none, every one counts. |
 | `callsigns` | array of string | no |  | Such as JIA5420, or JIA* for an airline. * is any characters and ? any one, in any case. Here, in types and in registrations, any one entry is enough, and every field that has any must match. |
 | `classes` | array of string | no |  | Classes of aircraft, such as helicopter or tanker: classes in GET /api/plane-alerts has them all, and icon in GET /api/aircraft is an aircraft's. |
-| `distance_m` | number | yes | 0 to 402337 | How near it has to come to the edge of the zone, in meters: 1609 to 402336 (250 miles). Large distances ask the sources about more sky. |
+| `distance_m` | number | yes | 0 to 402337 | How near it has to come to the edge of the zone, or for near to the airport, in meters: 1609 to 402336 (250 miles). Large distances ask the sources about more sky. |
 | `enabled` | boolean | yes |  |  |
+| `events` | array of string | no |  | With airport_id, what to tell about, at least one: landing (coming in to land there), takeoff (just took off from there), near (within distance_m of it), inbound (an airline flight whose published route ends there). |
 | `ipb` | boolean | yes |  | Send through iPB. |
 | `military_only` | boolean | no |  | Only military aircraft. On its own, every one of them. |
 | `name` | string | no | at most 80 characters | Left out, it is named after what it matches. |

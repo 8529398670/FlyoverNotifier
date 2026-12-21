@@ -11,6 +11,7 @@ import (
 
 	db "flyovernotifier/server/db"
 	encryption "flyovernotifier/server/encryption"
+	geo "flyovernotifier/server/geo"
 )
 
 const (
@@ -31,8 +32,54 @@ var (
 	ErrPlaneAlertName    = errors.New( "a name is at most 80 characters" )
 	ErrPlaneAlertEmpty   = errors.New( "say which aircraft: a callsign, a type, a class, a registration, or military only" )
 	ErrPlaneAlertPattern = errors.New( "each entry is up to 16 letters, digits and dashes, with * for anything and ? for any one character, and not only those" )
+	ErrPlaneAlertEvents  = errors.New( "say what to tell about at the airport: landing, takeoff, near or inbound" )
 	ErrPlaneAlertMany    = errors.New( "each field takes up to 20 entries" )
 )
+
+// What a plane alert about an airport can tell about.
+const (
+	// EventLanding is coming in to land there, EventTakeoff having just taken
+	// off from there, EventNear within DistanceM of it, and EventInbound an
+	// airline flight whose published route ends there.
+	EventLanding = "landing"
+	EventTakeoff = "takeoff"
+	EventNear    = "near"
+	EventInbound = "inbound"
+)
+
+// AirportEvents is every one of them, in the order they are kept in.
+var AirportEvents = []string{ EventLanding , EventTakeoff , EventNear , EventInbound }
+
+// AirportRadiusM is the circle that stands for an airport: over it is over the
+// airport, and distances are from its edge.
+const AirportRadiusM = 2000
+
+// AlertAirport is an airport as it was in the list when it was chosen, so that
+// the alert does not depend on the list.
+type AlertAirport struct {
+	// ID is flights.Airport's Ident, and Code the letters on a ticket, else the
+	// ICAO or local code. ICAO is the code its routes are published with.
+	ID          string    `json:"id"`
+	Code        string    `json:"code"`
+	ICAO        string    `json:"icao"`
+	Name        string    `json:"name"`
+	City        string    `json:"city"`
+	Center      geo.Point `json:"center"`
+	ElevationFt float64   `json:"elevation_ft"`
+}
+
+// Label is its name with its code.
+func ( airport *AlertAirport ) Label() ( label string ) {
+	label = airport.Name + " (" + airport.Code + ")"
+	return
+}
+
+// Zone is a zone in the place of the airport, for what measures from one. It
+// has no id: it is nobody's and is never stored.
+func ( airport *AlertAirport ) Zone( user_id uint64 ) ( zone *Zone ) {
+	zone = &Zone{ UserID: user_id , ZoneSettings: ZoneSettings{ Name: airport.Label() , Shape: ShapeCircle , Center: airport.Center , RadiusM: AirportRadiusM , ElevationFt: airport.ElevationFt , Enabled: true } }
+	return
+}
 
 var planePattern = regexp.MustCompile( `^[A-Z0-9*?-]{1,16}$` )
 
@@ -64,6 +111,11 @@ type PlaneAlertSettings struct {
 	MilitaryOnly  bool     `json:"military_only,omitempty"`
 	// ZoneID is the zone it has to come near, empty for any that is on.
 	ZoneID    string  `json:"zone_id,omitempty"`
+	// Airport is the airport it is about in place of any zone, nil for none,
+	// and Events which of AirportEvents it tells about there. One about an
+	// airport can leave every field of the aircraft empty, for all of them.
+	Airport   *AlertAirport `json:"airport,omitempty"`
+	Events    []string      `json:"events,omitempty"`
 	DistanceM float64 `json:"distance_m"`
 	// The quiet hours are as a zone's.
 	QuietFrom string `json:"quiet_from,omitempty"`
@@ -98,6 +150,29 @@ func ( settings *PlaneAlertSettings ) Quiet( now time.Time ) ( quiet bool ) {
 	return
 }
 
+// Tells is whether it tells about that event at its airport.
+func ( settings *PlaneAlertSettings ) Tells( event string ) ( result bool ) {
+	result = settings.Airport != nil && slices.Contains( settings.Events , event )
+	return
+}
+
+// checkEvents puts the events in order, each once.
+func ( settings *PlaneAlertSettings ) checkEvents() ( err error ) {
+	if settings.Airport == nil {
+		settings.Events = nil
+		return
+	}
+	settings.ZoneID = ""
+	var events []string
+	for _ , event := range AirportEvents {
+		if slices.Contains( settings.Events , event ) { events = append( events , event ) }
+	}
+	unknown := slices.ContainsFunc( settings.Events , func( event string ) bool { return slices.Contains( AirportEvents , event ) == false } )
+	if len( events ) == 0 || unknown { err = ErrPlaneAlertEvents }
+	settings.Events = events
+	return
+}
+
 // cleanPatterns is the entries in capitals, without the empty and repeated ones.
 func cleanPatterns( entries []string ) ( cleaned []string , err error ) {
 	for _ , entry := range entries {
@@ -119,15 +194,17 @@ func ( settings *PlaneAlertSettings ) Check() ( err error ) {
 	for _ , field := range []*[]string{ &settings.Callsigns , &settings.Types , &settings.Registrations } {
 		if *field , err = cleanPatterns( *field ); err != nil { return }
 	}
+	if err = settings.checkEvents(); err != nil { return }
 	said := slices.Concat( settings.Callsigns , settings.Types , settings.Registrations , settings.Classes )
-	if len( said ) == 0 && settings.MilitaryOnly == false {
+	if len( said ) == 0 && settings.MilitaryOnly == false && settings.Airport == nil {
 		err = ErrPlaneAlertEmpty
 		return
 	}
 	settings.Name = strings.TrimSpace( settings.Name )
 	if settings.Name == "" {
 		settings.Name = strings.Join( said , ", " )
-		if settings.Name == "" { settings.Name = "military" }
+		if settings.Name == "" && settings.MilitaryOnly { settings.Name = "military" }
+		if settings.Airport != nil { settings.Name = strings.TrimSuffix( settings.Airport.Code + ": " + settings.Name , ": " ) }
 		if runes := []rune( settings.Name ); len( runes ) > PlaneAlertNameMax { settings.Name = string( runes[ :PlaneAlertNameMax ] ) }
 	}
 	if utf8.RuneCountInString( settings.Name ) > PlaneAlertNameMax {
@@ -143,7 +220,12 @@ func ( settings *PlaneAlertSettings ) Check() ( err error ) {
 // sameTarget is whether both tell about the same aircraft in the same places.
 func ( settings *PlaneAlertSettings ) sameTarget( other *PlaneAlertSettings ) ( same bool ) {
 	same = slices.Equal( settings.Callsigns , other.Callsigns ) && slices.Equal( settings.Types , other.Types ) && slices.Equal( settings.Classes , other.Classes ) && slices.Equal( settings.Registrations , other.Registrations ) &&
-		settings.MilitaryOnly == other.MilitaryOnly && settings.ZoneID == other.ZoneID && settings.DistanceM == other.DistanceM && settings.Enabled == other.Enabled
+		settings.MilitaryOnly == other.MilitaryOnly && settings.ZoneID == other.ZoneID && settings.airportID() == other.airportID() && slices.Equal( settings.Events , other.Events ) && settings.DistanceM == other.DistanceM && settings.Enabled == other.Enabled
+	return
+}
+
+func ( settings *PlaneAlertSettings ) airportID() ( id string ) {
+	if settings.Airport != nil { id = settings.Airport.ID }
 	return
 }
 

@@ -379,6 +379,8 @@ type alertRow struct {
 	Quiet        bool      `json:"quiet" jsonschema_description:"It fell in the zone's quiet hours, so it was not sent."`
 	PlaneAlertID   string  `json:"plane_alert_id" jsonschema_description:"The plane alert it came from (GET /api/plane-alerts, plane_alerts_list over MCP), empty when a zone sent it. The zone is then the one it was nearest to, and distance_m and altitude_ft are as they were when you were alerted."`
 	PlaneAlertName string  `json:"plane_alert_name"`
+	Event        string    `json:"event" jsonschema_description:"For an alert about an airport, which zone_name then is: landing, takeoff, near or inbound. Else empty."`
+	LandsAt      time.Time `json:"lands_at,omitzero" jsonschema_description:"When it should land at that airport, estimated then. Absent when not known."`
 	Recorded     bool      `json:"recorded" jsonschema_description:"Its flight was recorded: see GET /api/alerts/{id}/replay."`
 }
 
@@ -411,7 +413,7 @@ func ( handlers *Handlers ) listAlerts( c fiber.Ctx , in *listAlertsRequest ) ( 
 			Registration: alert.Registration , Type: alert.Type , Description: alert.Description , Icon: flyover.AlertIcon( alert ) , Military: alert.Military,
 			CreatedAt: alert.CreatedAt , PassAt: alert.PassAt , DistanceM: alert.DistanceM , AltitudeFt: alert.AltitudeFt,
 			FromDeg: alert.FromDeg , LoudestDb: alert.LoudestDb , Overhead: alert.Overhead , Quiet: alert.Quiet , Recorded: alert.Recorded,
-			PlaneAlertID: alert.PlaneAlertID , PlaneAlertName: alert.PlaneAlertName,
+			PlaneAlertID: alert.PlaneAlertID , PlaneAlertName: alert.PlaneAlertName , Event: alert.Event , LandsAt: alert.LandsAt,
 		} )
 	}
 	reply = &alertsReply{}

@@ -95,7 +95,7 @@ const Zones = {
     // The newest of the person's devices, unless this one knows where it is.
     this.position = Follow.sent || payload.position;
     this.elevationLookup = payload.elevation_lookup;
-    ZoneFilter.classes = payload.classes;
+    ClassGroups.groups = payload.class_groups;
     Places.take( payload );
     ZoneBar.sync();
     this.paint();

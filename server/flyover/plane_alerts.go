@@ -95,9 +95,15 @@ type PlanePlace struct {
 }
 
 // PlacesFor is the zones a plane alert is about: the one it names, also when
-// that is switched off, or every one that is on. where says where a zone that
+// that is switched off, or every one that is on. For one about an airport it is
+// a zone in the airport's place. where says where a zone that
 // follows someone is.
 func PlacesFor( alert *models.PlaneAlert , zones []*models.Zone , where func( zone *models.Zone ) ( Spot , bool ) ) ( places []PlanePlace ) {
+	if alert.Airport != nil {
+		zone := alert.Airport.Zone( alert.UserID )
+		if wanted , ok := WantedFor( zone , Spot{} , false ); ok { places = append( places , PlanePlace{ zone , wanted } ) }
+		return
+	}
 	for _ , zone := range zones {
 		if zone.UserID != alert.UserID { continue }
 		if ( alert.ZoneID == "" && zone.Enabled == false ) || ( alert.ZoneID != "" && alert.ZoneID != zone.ID ) { continue }
@@ -145,33 +151,48 @@ func comesIn( aircraft *adsb.Aircraft , point geo.Point ) ( in time.Duration ) {
 
 // planeAlerts checks one instance's plane alerts, and adds where each person's
 // have to be looked for to watching. Those areas are wide, so like the ones
-// only learned from they wait for the zones' turns.
-func ( engine *Engine ) planeAlerts( scope string , store *db.Store , zones []*models.Zone , active map[ uint64 ]bool , choiceOf func( uint64 ) ( adsb.Choice , error ) , aircraft func( adsb.Choice ) []adsb.Aircraft , watching map[ uint64 ][]adsb.Area , now time.Time ) ( told bool , err error ) {
-	alerts , err := models.ListPlaneAlerts( store , 0 )
-	if err != nil { return }
+// only learned from they wait for the zones' turns. A landing or a takeoff does
+// not wait, so the small areas around airports go in prompt, with the zones'.
+func ( engine *Engine ) planeAlerts( scope string , store *db.Store , alerts []*models.PlaneAlert , zones []*models.Zone , active map[ uint64 ]bool , choiceOf func( uint64 ) ( adsb.Choice , error ) , aircraft func( adsb.Choice ) []adsb.Aircraft , prompt map[ uint64 ][]adsb.Area , watching map[ uint64 ][]adsb.Area , now time.Time ) ( told bool , err error ) {
 	if engine.started.IsZero() { engine.started = now }
 	where := func( zone *models.Zone ) ( spot Spot , known bool ) { spot , known = engine.live.For( scope , zone ); return }
 	for _ , chosen := range alerts {
 		if chosen.Enabled == false || active[ chosen.UserID ] == false { continue }
 		places := PlacesFor( chosen , zones , where )
 		if len( places ) == 0 { continue }
-		for index := range places { watching[ chosen.UserID ] = append( watching[ chosen.UserID ] , places[ index ].Area( chosen.DistanceM ) ) }
+		if chosen.Airport != nil {
+			soon , later := airportAreas( chosen , &places[ 0 ] )
+			prompt[ chosen.UserID ] , watching[ chosen.UserID ] = append( prompt[ chosen.UserID ] , soon... ) , append( watching[ chosen.UserID ] , later... )
+		} else {
+			for index := range places { watching[ chosen.UserID ] = append( watching[ chosen.UserID ] , places[ index ].Area( chosen.DistanceM ) ) }
+		}
 		choice , choice_err := choiceOf( chosen.UserID )
 		if choice_err != nil {
 			err = choice_err
+			return
+		}
+		tell := func( place *PlanePlace , each *adsb.Aircraft , away_m float64 , event string , lands_at time.Time ) ( tell_err error ) {
+			alert , pass := newPlaneAlert( chosen , place , each , away_m , now )
+			alert.Event , alert.LandsAt = event , lands_at.UTC()
+			if tell_err = models.SaveFlyoverAlert( store , alert ); tell_err != nil { return }
+			engine.record( scope , alert , place.Zone , each , pass , choice , now )
+			told = true
+			if alert.Quiet == false { engine.alert( scope , alert , chosen.Ways() ) }
 			return
 		}
 		seen := aircraft( choice )
 		for index := range seen {
 			each := &seen[ index ]
 			if Chosen( &chosen.PlaneAlertSettings , each ) == false { continue }
+			if chosen.Airport != nil {
+				for _ , happened := range engine.atAirport( chosen , &places[ 0 ] , each , choice , now ) {
+					if err = tell( &places[ 0 ] , each , happened.away_m , happened.event , happened.lands_at ); err != nil { return }
+				}
+				continue
+			}
 			place , away_m := NearestPlace( places , each , chosen.DistanceM )
-			if place == nil || engine.arrived( chosen , each , now ) == false { continue }
-			alert , pass := newPlaneAlert( chosen , place , each , away_m , now )
-			if err = models.SaveFlyoverAlert( store , alert ); err != nil { return }
-			engine.record( scope , alert , place.Zone , each , pass , choice , now )
-			told = true
-			if alert.Quiet == false { engine.alert( scope , alert , chosen.Ways() ) }
+			if place == nil || engine.arrived( chosen , each , "" , now ) == false { continue }
+			if err = tell( place , each , away_m , "" , time.Time{} ); err != nil { return }
 		}
 	}
 	return
@@ -180,15 +201,22 @@ func ( engine *Engine ) planeAlerts( scope string , store *db.Store , zones []*m
 // arrived is whether an aircraft that is there now was not before. One that is
 // there when the plane alert is made is only noted, and so is one there when the
 // server starts: which were noted before that is not saved.
-func ( engine *Engine ) arrived( chosen *models.PlaneAlert , aircraft *adsb.Aircraft , now time.Time ) ( result bool ) {
-	key := sightingKey{ chosen.ID , aircraft.Hex }
+func ( engine *Engine ) arrived( chosen *models.PlaneAlert , aircraft *adsb.Aircraft , event string , now time.Time ) ( result bool ) {
+	key := sightingKey{ chosen.ID , aircraft.Hex , event }
 	seen := engine.sightings[ key ]
-	if seen == nil || now.Sub( seen.counted ) > cooldown {
+	if seen == nil || now.Sub( seen.counted ) > key.away() {
 		seen = &sighting{ alerted: now }
 		engine.sightings[ key ] = seen
-		result = now.Sub( chosen.ChangedAt ) > models.PlaneAlertSettle && now.Sub( engine.started ) > models.PlaneAlertSettle
+		result = engine.settled( chosen , now )
 	}
 	seen.counted = now
+	return
+}
+
+// settled is whether it was made and the server started long enough ago to tell
+// what comes from what was there.
+func ( engine *Engine ) settled( chosen *models.PlaneAlert , now time.Time ) ( result bool ) {
+	result = now.Sub( chosen.ChangedAt ) > models.PlaneAlertSettle && now.Sub( engine.started ) > models.PlaneAlertSettle
 	return
 }
 

@@ -535,6 +535,39 @@
         ],
         "type": "object"
       },
+      "AlertAirport": {
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "code": {
+            "description": "The three letters on a ticket, else the ICAO or local code.",
+            "type": "string"
+          },
+          "id": {
+            "description": "What an alert is made with: airport_id in POST /api/plane-alerts (plane_alerts_create over MCP).",
+            "type": "string"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lon": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "city",
+          "code",
+          "id",
+          "lat",
+          "lon",
+          "name"
+        ],
+        "type": "object"
+      },
       "BulkReply": {
         "properties": {
           "done": {
@@ -714,6 +747,10 @@
           "distance_m": {
             "type": "number"
           },
+          "event": {
+            "description": "For an alert about an airport, which zone_name then is: landing, takeoff, near or inbound. Else empty.",
+            "type": "string"
+          },
           "from_deg": {
             "description": "The direction it came from, in degrees clockwise from north.",
             "type": "number"
@@ -726,6 +763,11 @@
             "type": "string"
           },
           "id": {
+            "type": "string"
+          },
+          "lands_at": {
+            "description": "When it should land at that airport, estimated then. Absent when not known.",
+            "format": "date-time",
             "type": "string"
           },
           "loudest_db": {
@@ -779,6 +821,7 @@
           "created_at",
           "description",
           "distance_m",
+          "event",
           "from_deg",
           "hex",
           "icon",
@@ -2621,6 +2664,17 @@
       },
       "PlaneAlert": {
         "properties": {
+          "airport": {
+            "description": "The airport it is about in place of any zone, else null.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AlertAirport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "callsigns": {
             "items": {
               "type": "string"
@@ -2642,6 +2696,13 @@
           },
           "enabled": {
             "type": "boolean"
+          },
+          "events": {
+            "description": "What it tells about at the airport: landing, takeoff, near and inbound.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "id": {
             "type": "string"
@@ -2715,11 +2776,13 @@
           }
         },
         "required": [
+          "airport",
           "callsigns",
           "classes",
           "created_at",
           "distance_m",
           "enabled",
+          "events",
           "id",
           "in_reach",
           "ipb",
@@ -11709,6 +11772,74 @@
           }
         ],
         "summary": "Where an aircraft is flying from and to, and where it has been",
+        "tags": [
+          "Flyovers"
+        ]
+      }
+    },
+    "/api/airports": {
+      "get": {
+        "description": "The airports a code, name or city could mean, the best match first, to make an alert about one. Up to 8. Helipads are left out.",
+        "operationId": "get_api_airports",
+        "parameters": [
+          {
+            "description": "A code, or part of a name or city.",
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "maxLength": 100,
+              "minLength": 2,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "airports": {
+                      "items": {
+                        "$ref": "#/components/schemas/AlertAirport"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "airports"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Find an airport",
         "tags": [
           "Flyovers"
         ]
@@ -22847,6 +22978,28 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "class_groups": {
+                      "description": "The same classes, in groups to choose from.",
+                      "items": {
+                        "properties": {
+                          "classes": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "classes",
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
                     "classes": {
                       "description": "Every class an alert can be for.",
                       "items": {
@@ -22876,6 +23029,7 @@
                     }
                   },
                   "required": [
+                    "class_groups",
                     "classes",
                     "max",
                     "next",
@@ -22915,7 +23069,7 @@
         ]
       },
       "post": {
-        "description": "You are alerted when an aircraft that matches comes within the distance of your zones, whether or not it can be heard there or is heading there. Once for each aircraft, and again only after it was away for 15 minutes. Those already there when you create it are not alerted about. Give at least one of callsigns, types, classes, registrations and military_only.",
+        "description": "You are alerted when an aircraft that matches comes within the distance of your zones, whether or not it can be heard there or is heading there. Once for each aircraft, and again only after it was away for 15 minutes. Those already there when you create it are not alerted about. Give at least one of callsigns, types, classes, registrations and military_only, or an airport_id with events: landings and takeoffs there, what comes near it, and airline flights on their way to it.",
         "operationId": "post_api_plane_alerts",
         "requestBody": {
           "content": {
@@ -22923,6 +23077,11 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "airport_id": {
+                    "description": "To be told about an airport in place of your zones: its id, from GET /api/airports (airports_search over MCP). No field has to say which aircraft then: with none, every one counts.",
+                    "maxLength": 16,
+                    "type": "string"
+                  },
                   "callsigns": {
                     "description": "Such as JIA5420, or JIA* for an airline. * is any characters and ? any one, in any case. Here, in types and in registrations, any one entry is enough, and every field that has any must match.",
                     "items": {
@@ -22944,13 +23103,21 @@
                     "type": "string"
                   },
                   "distance_m": {
-                    "description": "How near it has to come to the edge of the zone, in meters: 1609 to 402336 (250 miles). Large distances ask the sources about more sky.",
+                    "description": "How near it has to come to the edge of the zone, or for near to the airport, in meters: 1609 to 402336 (250 miles). Large distances ask the sources about more sky.",
                     "maximum": 402337,
                     "minimum": 0,
                     "type": "number"
                   },
                   "enabled": {
                     "type": "boolean"
+                  },
+                  "events": {
+                    "description": "With airport_id, what to tell about, at least one: landing (coming in to land there), takeoff (just took off from there), near (within distance_m of it), inbound (an airline flight whose published route ends there).",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 4,
+                    "type": "array"
                   },
                   "ipb": {
                     "description": "Send through iPB.",
@@ -23102,6 +23269,11 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "airport_id": {
+                    "description": "To be told about an airport in place of your zones: its id, from GET /api/airports (airports_search over MCP). No field has to say which aircraft then: with none, every one counts.",
+                    "maxLength": 16,
+                    "type": "string"
+                  },
                   "callsigns": {
                     "description": "Such as JIA5420, or JIA* for an airline. * is any characters and ? any one, in any case. Here, in types and in registrations, any one entry is enough, and every field that has any must match.",
                     "items": {
@@ -23123,13 +23295,21 @@
                     "type": "string"
                   },
                   "distance_m": {
-                    "description": "How near it has to come to the edge of the zone, in meters: 1609 to 402336 (250 miles). Large distances ask the sources about more sky.",
+                    "description": "How near it has to come to the edge of the zone, or for near to the airport, in meters: 1609 to 402336 (250 miles). Large distances ask the sources about more sky.",
                     "maximum": 402337,
                     "minimum": 0,
                     "type": "number"
                   },
                   "enabled": {
                     "type": "boolean"
+                  },
+                  "events": {
+                    "description": "With airport_id, what to tell about, at least one: landing (coming in to land there), takeoff (just took off from there), near (within distance_m of it), inbound (an airline flight whose published route ends there).",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 4,
+                    "type": "array"
                   },
                   "ipb": {
                     "description": "Send through iPB.",
@@ -23235,6 +23415,9 @@
           },
           "404": {
             "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
           },
           "429": {
             "$ref": "#/components/responses/E429"
@@ -24281,6 +24464,28 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "class_groups": {
+                      "description": "The same classes, in groups to choose from.",
+                      "items": {
+                        "properties": {
+                          "classes": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "classes",
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
                     "classes": {
                       "description": "Every class of aircraft a zone's filter can be for.",
                       "items": {
@@ -24336,6 +24541,7 @@
                     }
                   },
                   "required": [
+                    "class_groups",
                     "classes",
                     "elevation_lookup",
                     "max",

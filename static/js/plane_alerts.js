@@ -1,5 +1,6 @@
-// Plane alerts: the aircraft the person chose to hear about, by callsign,
-// type, class or registration, when one comes near their zones. The screen
+// Alerts: the aircraft the person chose to hear about, by callsign, type,
+// class or registration, when one comes near their zones or uses an airport
+// they chose (airport_picker.js). The screen
 // lists them, with the form over the list. An aircraft's popup on the map
 // opens the same form filled in (FlyoverMap.alertChoices).
 const PlaneAlerts = {
@@ -21,6 +22,8 @@ const PlaneAlerts = {
     Dom.get( "plane-cancel" ).addEventListener( "click" , () => this.close() );
     Dom.onSubmit( Dom.get( "plane-form" ) , ( event ) => this.onSave( event ) );
     Dom.get( "plane-quiet" ).addEventListener( "change" , () => this.paintQuiet() );
+    AirportPicker.init( () => this.paintPlace() );
+    [ "input" , "change" ].forEach( ( kind ) => Dom.get( "plane-form" ).addEventListener( kind , () => this.paintPlace() ) );
     Changes.watch( "plane_alerts" , { screen: "plane-alerts" , refresh: () => this.refresh() } );
     // How many are in reach changes by itself.
     window.setInterval( () => {
@@ -36,6 +39,7 @@ const PlaneAlerts = {
     const payload = await Api.request( "/api/plane-alerts" );
     this.rows = payload.plane_alerts;
     this.classes = payload.classes;
+    ClassGroups.groups = payload.class_groups;
     this.paint();
   },
 
@@ -57,7 +61,15 @@ const PlaneAlerts = {
     const parts = this.lists.map( ( field ) => alert[ field ].join( ", " ) );
     parts.push( alert.classes.map( ( each ) => AircraftIcons.label( each ) ).join( ", " ) );
     if ( alert.military_only ) parts.push( I18n.get( "plane_alerts.military_short" ) );
-    return parts.filter( Boolean ).join( " · " );
+    return parts.filter( Boolean ).join( " · " ) || I18n.get( "plane_alerts.every_aircraft" );
+  },
+
+  // Where it is about, and for an airport what it tells about there.
+  where( alert ) {
+    const distance = Units.round( Units.metersToFar( alert.distance_m ) , 1 ) + " " + Units.far();
+    if ( !alert.airport ) return I18n.get( "plane_alerts.where" ).replace( "{distance}" , distance ).replace( "{zone}" , () => this.zoneName( alert.zone_id ) );
+    const events = alert.events.map( ( event ) => I18n.get( "plane_alerts.short_" + event ).replace( "{distance}" , distance ) );
+    return AirportPicker.say( "airport_chosen" , alert.airport ) + ": " + events.join( ", " );
   },
 
   inReach( alert ) {
@@ -71,7 +83,7 @@ const PlaneAlerts = {
   row( alert ) {
     const name = Dom.el( "div" , { class: "d-flex flex-wrap align-items-center gap-2" , children: [ Dom.el( "span" , { class: "fw-semibold text-break" , text: alert.name } ) ] } );
     if ( !alert.enabled ) name.appendChild( Dom.badge( I18n.get( "zones.badge_off" ) , "secondary" ) );
-    const where = I18n.get( "plane_alerts.where" ).replace( "{distance}" , Units.round( Units.metersToFar( alert.distance_m ) , 1 ) + " " + Units.far() ).replace( "{zone}" , () => this.zoneName( alert.zone_id ) );
+    const where = this.where( alert );
     const matches = this.matches( alert );
     const button = ( key , look , click ) => Dom.el( "button" , { class: "btn btn-sm " + look , text: I18n.get( key ) , attrs: { type: "button" } , on: { click } } );
     const actions = Dom.rowActions( alert.name , [
@@ -91,8 +103,8 @@ const PlaneAlerts = {
 
   // What the API takes, from a row or a draft.
   settingsOf( alert ) {
-    const settings = {};
-    [ "name" , "callsigns" , "types" , "classes" , "registrations" , "military_only" , "zone_id" , "distance_m" ,
+    const settings = { airport_id: alert.airport ? alert.airport.id : "" };
+    [ "name" , "callsigns" , "types" , "classes" , "registrations" , "military_only" , "zone_id" , "events" , "distance_m" ,
       "quiet_from" , "quiet_to" , "time_zone" , "enabled" , "push" , "pushover" , "ipb" , "urgency" , "sound" ].forEach( ( field ) => { settings[ field ] = alert[ field ]; } );
     return settings;
   },
@@ -133,7 +145,7 @@ const PlaneAlerts = {
   fresh() {
     return {
       id: "" , name: "" , callsigns: [] , types: [] , classes: [] , registrations: [] , military_only: false,
-      zone_id: "" , distance_m: Units.farToMeters( Units.metric ? 40 : 25 ),
+      zone_id: "" , airport: null , events: [] , distance_m: Units.farToMeters( Units.metric ? 40 : 25 ),
       quiet_from: "" , quiet_to: "" , time_zone: "" , enabled: true , ...Ways.defaults(),
     };
   },
@@ -151,6 +163,10 @@ const PlaneAlerts = {
     this.paintClasses( draft.classes );
     Dom.get( "plane-military" ).checked = draft.military_only;
     this.paintZones( draft.zone_id );
+    Dom.get( draft.airport ? "plane-place-airport" : "plane-place-zones" ).checked = true;
+    AirportPicker.set( draft.airport );
+    const events = draft.airport ? draft.events : [ "landing" , "takeoff" ];
+    this.eventBoxes().forEach( ( input ) => { input.checked = events.includes( input.value ); } );
     Dom.text( Dom.get( "plane-distance-label" ) , I18n.get( "plane_alerts.distance_label" ).replace( "{unit}" , Units.far() ) );
     const distance = Dom.get( "plane-distance" );
     distance.max = Units.metric ? 402 : 250;
@@ -160,11 +176,12 @@ const PlaneAlerts = {
     Dom.get( "plane-quiet-from" ).value = draft.quiet_from || "22:00";
     Dom.get( "plane-quiet-to" ).value = draft.quiet_to || "07:00";
     this.paintQuiet();
+    this.paintPlace();
     this.ways.fill( draft );
     Dom.show( Dom.get( "plane-form-card" ) , true );
     this.paint();
     Dom.reveal( Dom.get( "plane-form-card" ) , "start" );
-    Dom.get( "plane-callsigns" ).focus( { preventScroll: true } );
+    Dom.get( draft.airport ? "plane-airport" : "plane-callsigns" ).focus( { preventScroll: true } );
   },
 
   close() {
@@ -177,14 +194,37 @@ const PlaneAlerts = {
     Dom.show( Dom.get( "plane-quiet-times" ) , Dom.get( "plane-quiet" ).checked );
   },
 
+  eventBoxes() {
+    return Dom.all( "input" , Dom.get( "plane-events" ) );
+  },
+
+  atAirport() {
+    return Dom.get( "plane-place-airport" ).checked;
+  },
+
+  anyPlane() {
+    return !Dom.get( "plane-military" ).checked && ClassGroups.read( Dom.get( "plane-classes" ) ).length === 0 && this.lists.every( ( field ) => this.entries( field ).length === 0 );
+  },
+
+  entries( field ) {
+    return Dom.get( "plane-" + field ).value.split( /[,;\s]+/ ).filter( Boolean );
+  },
+
+  // Shows what goes with zones or with an airport.
+  paintPlace() {
+    const airport = this.atAirport();
+    const near = Dom.get( "plane-event-near" ).checked;
+    Dom.show( Dom.get( "plane-airport-fields" ) , airport );
+    Dom.show( Dom.get( "plane-distance-fields" ) , !airport || near );
+    Dom.show( Dom.get( "plane-zone-field" ) , !airport );
+    Dom.show( Dom.get( "plane-busy" ) , airport && this.anyPlane() );
+    Dom.text( Dom.get( "plane-match-help" ) , I18n.get( airport ? "plane_alerts.airport_match_help" : "plane_alerts.match_help" ) );
+    Dom.text( Dom.get( "plane-distance-help" ) , I18n.get( airport ? "plane_alerts.distance_airport_help" : "plane_alerts.distance_help" ) );
+  },
+
   paintClasses( chosen ) {
     Dom.get( "plane-classes-fold" ).open = chosen.length > 0;
-    Dom.get( "plane-classes" ).replaceChildren( ...this.classes.map( ( each ) => {
-      const id = "plane-class-" + each;
-      const input = Dom.el( "input" , { class: "form-check-input" , attrs: { id , type: "checkbox" , value: each } } );
-      input.checked = chosen.includes( each );
-      return Dom.el( "div" , { class: "form-check mb-0" , children: [ input , Dom.el( "label" , { class: "form-check-label" , text: AircraftIcons.label( each ) , attrs: { for: id } } ) ] } );
-    } ) );
+    ClassGroups.fill( Dom.get( "plane-classes" ) , "plane" , chosen );
   },
 
   paintZones( chosen ) {
@@ -199,29 +239,39 @@ const PlaneAlerts = {
 
   read() {
     const quiet = Dom.get( "plane-quiet" ).checked;
+    const airport = this.atAirport();
+    // One that is not shown is left as it was, and cannot hold up a save.
+    const shown = !airport || Dom.get( "plane-event-near" ).checked;
     const settings = {
       name: Dom.get( "plane-name" ).value.trim(),
-      classes: Dom.all( "input:checked" , Dom.get( "plane-classes" ) ).map( ( input ) => input.value ),
+      classes: ClassGroups.read( Dom.get( "plane-classes" ) ),
       military_only: Dom.get( "plane-military" ).checked,
-      zone_id: Dom.get( "plane-zone" ).value,
+      zone_id: airport ? "" : Dom.get( "plane-zone" ).value,
+      airport_id: airport && AirportPicker.chosen ? AirportPicker.chosen.id : "",
+      events: airport ? this.eventBoxes().filter( ( input ) => input.checked ).map( ( input ) => input.value ) : [],
       // Rounding must not take the largest over the limit.
-      distance_m: Math.min( Units.farToMeters( Number( Dom.get( "plane-distance" ).value ) ) , 402336 ),
+      distance_m: shown ? Math.min( Units.farToMeters( Number( Dom.get( "plane-distance" ).value ) ) , 402336 ) : this.draft.distance_m,
       quiet_from: quiet ? Dom.get( "plane-quiet-from" ).value : "",
       quiet_to: quiet ? Dom.get( "plane-quiet-to" ).value : "",
       time_zone: quiet ? Intl.DateTimeFormat().resolvedOptions().timeZone : "",
       enabled: this.draft.enabled,
       ...this.ways.read(),
     };
-    this.lists.forEach( ( field ) => { settings[ field ] = Dom.get( "plane-" + field ).value.split( /[,;\s]+/ ).filter( Boolean ); } );
+    this.lists.forEach( ( field ) => { settings[ field ] = this.entries( field ); } );
     return settings;
   },
 
   async onSave( event ) {
     event.preventDefault();
-    if ( !event.target.reportValidity() ) return;
+    const airport = this.atAirport();
+    if ( ( !airport || Dom.get( "plane-event-near" ).checked ) && !event.target.reportValidity() ) return;
     const settings = this.read();
-    if ( !settings.military_only && settings.classes.length === 0 && this.lists.every( ( field ) => settings[ field ].length === 0 ) ) {
-      App.showError( I18n.get( "plane_alerts.need_plane" ) );
+    let missing = "";
+    if ( !airport && this.anyPlane() ) missing = "need_plane";
+    if ( airport && settings.events.length === 0 ) missing = "need_event";
+    if ( airport && !settings.airport_id ) missing = "need_airport";
+    if ( missing ) {
+      App.showError( I18n.get( "plane_alerts." + missing ) );
       return;
     }
     const id = this.draft.id;
@@ -245,7 +295,10 @@ const PlaneAlerts = {
 
   // What the server names one that was given no name.
   autoName( alert ) {
-    return [].concat( alert.callsigns , alert.types , alert.registrations , alert.classes ).join( ", " ) || "military";
+    const plane = [].concat( alert.callsigns , alert.types , alert.registrations , alert.classes ).join( ", " ) || ( alert.military_only ? "military" : "" );
+    const name = alert.airport ? [ alert.airport.code , plane ].filter( Boolean ).join( ": " ) : plane;
+    // Cut like the server cuts it.
+    return Array.from( name ).slice( 0 , 80 ).join( "" );
   },
 
   // ---- from an aircraft on the map

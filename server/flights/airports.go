@@ -10,6 +10,7 @@ import (
 	strconv "strconv"
 	strings "strings"
 	sync "sync"
+	atomic "sync/atomic"
 	time "time"
 
 	geo "flyovernotifier/server/geo"
@@ -54,6 +55,10 @@ type place struct {
 // never in what it asks for. It is held in memory.
 type Airports struct {
 	client *http.Client
+	// reading is held for as long as the list is being read, lock only to look
+	// at what is held.
+	reading sync.Mutex
+	renewing atomic.Bool
 	lock   sync.Mutex
 	places []place
 	until  time.Time
@@ -68,26 +73,53 @@ func NewAirports() ( airports *Airports ) {
 // another, so it is read once.
 func ( airports *Airports ) Load( address string ) ( places []place ) {
 	if address == "" { return }
+	airports.reading.Lock()
+	defer airports.reading.Unlock()
+	places , current := airports.held()
+	if current { return }
+	fresh , err := airports.read( address )
 	airports.lock.Lock()
 	defer airports.lock.Unlock()
-	if time.Now().After( airports.until ) {
-		fresh , err := airports.read( address )
-		if err == nil {
-			airports.places , airports.until = fresh , time.Now().Add( listKept )
-		} else {
-			// What was read before is still better than nothing.
-			airports.until = time.Now().Add( fileMissed )
-		}
+	if err == nil {
+		airports.places , airports.until = fresh , time.Now().Add( listKept )
+	} else {
+		// What was read before is still better than nothing.
+		airports.until = time.Now().Add( fileMissed )
 	}
 	places = airports.places
+	return
+}
+
+func ( airports *Airports ) held() ( places []place , current bool ) {
+	airports.lock.Lock()
+	defer airports.lock.Unlock()
+	places , current = airports.places , time.Now().After( airports.until ) == false
+	return
+}
+
+// Held is the list as it is now, for whoever cannot wait: none before it was
+// first read. An old one is read again meanwhile.
+func ( airports *Airports ) Held( address string ) ( places []place ) {
+	if address == "" { return }
+	places , current := airports.held()
+	if current == false && airports.renewing.CompareAndSwap( false , true ) {
+		go func() {
+			defer airports.renewing.Store( false )
+			airports.Load( address )
+		}()
+	}
 	return
 }
 
 // Nearest is the airport something at that point and height above the sea had
 // just taken off from, or nil when it was not near enough to one.
 func ( airports *Airports ) Nearest( address string , point geo.Point , altitude_ft float64 , helicopter bool ) ( nearest *Airport ) {
+	nearest = nearestOf( airports.Load( address ) , point , altitude_ft , helicopter )
+	return
+}
+
+func nearestOf( places []place , point geo.Point , altitude_ft float64 , helicopter bool ) ( nearest *Airport ) {
 	best := math.Inf( 1 )
-	places := airports.Load( address )
 	for index := range places {
 		each := &places[ index ]
 		// Cheap, and leaves out nearly all of them.
@@ -164,6 +196,7 @@ func parsePlaces( body io.Reader ) ( places []place , err error ) {
 		for _ , name := range []string{ "icao_code" , "local_code" , "gps_code" , "ident" } {
 			if each.Code == "" { each.Code = cell( name ) }
 		}
+		each.Ident = cell( "ident" )
 		if privateCode.MatchString( each.Code ) { each.closer -= privateM }
 		places = append( places , each )
 	}

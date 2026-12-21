@@ -2,8 +2,6 @@
 // zone's form, or in the toolbar's Aircraft menu on a wide screen. Any one
 // entry is enough, and with none the zone is for every aircraft.
 const ZoneFilter = {
-  // Every class there is, from GET /api/zones.
-  classes: [],
   // The fields that take several entries, as typed with commas.
   lists: [ "types" , "callsigns" , "registrations" ],
 
@@ -35,19 +33,14 @@ const ZoneFilter = {
     Dom.get( "zone-filter-military" ).checked = filter.military;
     this.lists.forEach( ( field ) => { Dom.get( "zone-filter-" + field ).value = filter[ field ].join( ", " ); } );
     Dom.get( "zone-filter-classes-fold" ).open = filter.classes.length > 0;
-    Dom.get( "zone-filter-classes" ).replaceChildren( ...this.classes.map( ( each ) => {
-      const id = "zone-filter-class-" + each;
-      const input = Dom.el( "input" , { class: "form-check-input" , attrs: { id , type: "checkbox" , value: each } } );
-      input.checked = filter.classes.includes( each );
-      return Dom.el( "div" , { class: "form-check mb-0" , children: [ input , Dom.el( "label" , { class: "form-check-label" , text: AircraftIcons.label( each ) , attrs: { for: id } } ) ] } );
-    } ) );
+    ClassGroups.fill( Dom.get( "zone-filter-classes" ) , "zone-filter" , filter.classes );
   },
 
   // What the controls say, with the entries as the server keeps them.
   read() {
     const filter = this.of( {
       military: Dom.get( "zone-filter-military" ).checked,
-      classes: Dom.all( "input:checked" , Dom.get( "zone-filter-classes" ) ).map( ( input ) => input.value ),
+      classes: ClassGroups.read( Dom.get( "zone-filter-classes" ) ),
     } );
     this.lists.forEach( ( field ) => {
       filter[ field ] = Array.from( new Set( Dom.get( "zone-filter-" + field ).value.toUpperCase().split( /[,;\s]+/ ).filter( Boolean ) ) );

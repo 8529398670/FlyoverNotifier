@@ -909,7 +909,7 @@
                         </div>
                         <details id="zone-filter-classes-fold">
                           <summary data-i18n="plane_alerts.classes_label"></summary>
-                          <div id="zone-filter-classes" class="plane-classes pt-2"></div>
+                          <div id="zone-filter-classes" class="class-groups pt-2"></div>
                         </details>
                         <div class="row g-3">
                           <div class="col-12 col-md-4">
@@ -1157,7 +1157,53 @@
             <div class="card-body">
               <h3 id="plane-form-title" class="card-title"></h3>
               <form id="plane-form" class="d-flex flex-column gap-3" novalidate>
-                <p class="form-text mt-0 mb-0" data-i18n="plane_alerts.match_help"></p>
+                <fieldset>
+                  <legend class="form-label fs-6" data-i18n="plane_alerts.place_label"></legend>
+                  <div class="d-flex flex-wrap gap-3">
+                    <div class="form-check mb-0">
+                      <input id="plane-place-zones" class="form-check-input" type="radio" name="plane-place" value="zones" />
+                      <label for="plane-place-zones" class="form-check-label" data-i18n="plane_alerts.place_zones"></label>
+                    </div>
+                    <div class="form-check mb-0">
+                      <input id="plane-place-airport" class="form-check-input" type="radio" name="plane-place" value="airport" />
+                      <label for="plane-place-airport" class="form-check-label" data-i18n="plane_alerts.place_airport"></label>
+                    </div>
+                  </div>
+                </fieldset>
+                <div id="plane-airport-fields" class="d-flex flex-column gap-3" hidden>
+                  <div>
+                    <label for="plane-airport" class="form-label" data-i18n="plane_alerts.airport_label"></label>
+                    <div class="position-relative">
+                      <input id="plane-airport" class="form-control" type="text" maxlength="100" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="plane-airport-list" aria-describedby="plane-airport-help" data-i18n-attr="placeholder:plane_alerts.airport_placeholder" />
+                      <div id="plane-airport-found" class="places-found" hidden>
+                        <p id="plane-airport-status" class="small text-body-secondary mb-0" role="status"></p>
+                        <ul id="plane-airport-list" class="list-unstyled mb-0" role="listbox" data-i18n-attr="aria-label:plane_alerts.airport_list_label"></ul>
+                      </div>
+                    </div>
+                    <div id="plane-airport-help" class="form-text" data-i18n="plane_alerts.airport_help"></div>
+                  </div>
+                  <fieldset id="plane-events">
+                    <legend class="form-label fs-6" data-i18n="plane_alerts.events_label"></legend>
+                    <div class="form-check mb-0">
+                      <input id="plane-event-landing" class="form-check-input" type="checkbox" value="landing" />
+                      <label for="plane-event-landing" class="form-check-label" data-i18n="plane_alerts.event_landing"></label>
+                    </div>
+                    <div class="form-check mb-0">
+                      <input id="plane-event-takeoff" class="form-check-input" type="checkbox" value="takeoff" />
+                      <label for="plane-event-takeoff" class="form-check-label" data-i18n="plane_alerts.event_takeoff"></label>
+                    </div>
+                    <div class="form-check mb-0">
+                      <input id="plane-event-near" class="form-check-input" type="checkbox" value="near" />
+                      <label for="plane-event-near" class="form-check-label" data-i18n="plane_alerts.event_near"></label>
+                    </div>
+                    <div class="form-check mb-0">
+                      <input id="plane-event-inbound" class="form-check-input" type="checkbox" value="inbound" aria-describedby="plane-inbound-help" />
+                      <label for="plane-event-inbound" class="form-check-label" data-i18n="plane_alerts.event_inbound"></label>
+                      <div id="plane-inbound-help" class="form-text mt-0" data-i18n="plane_alerts.event_inbound_help"></div>
+                    </div>
+                  </fieldset>
+                </div>
+                <p id="plane-match-help" class="form-text mt-0 mb-0"></p>
                 <div class="row g-3">
                 <div class="col-12 col-md-4">
                   <label for="plane-callsigns" class="form-label" data-i18n="plane_alerts.callsigns_label"></label>
@@ -1174,22 +1220,23 @@
                 </div>
                 <details id="plane-classes-fold">
                   <summary data-i18n="plane_alerts.classes_label"></summary>
-                  <div id="plane-classes" class="plane-classes pt-2"></div>
+                  <div id="plane-classes" class="class-groups pt-2"></div>
                 </details>
                 <div class="form-check form-switch mb-0">
                   <input id="plane-military" class="form-check-input" type="checkbox" role="switch" />
                   <label for="plane-military" class="form-check-label" data-i18n="plane_alerts.military_label"></label>
                 </div>
-                <div class="row g-3">
+                <p id="plane-busy" class="alert alert-warning py-2 mb-0" role="status" data-i18n="plane_alerts.airport_busy" hidden></p>
+                <div id="plane-distance-fields" class="row g-3">
                   <div class="col-12 col-md-6">
                     <label for="plane-distance" class="form-label" id="plane-distance-label"></label>
                     <input id="plane-distance" class="form-control" type="number" min="1" max="250" step="any" required aria-describedby="plane-distance-help" />
                   </div>
-                  <div class="col-12 col-md-6">
+                  <div id="plane-zone-field" class="col-12 col-md-6">
                     <label for="plane-zone" class="form-label" data-i18n="plane_alerts.zone_label"></label>
                     <select id="plane-zone" class="form-select"></select>
                   </div>
-                  <div id="plane-distance-help" class="col-12 form-text mt-1" data-i18n="plane_alerts.distance_help"></div>
+                  <div id="plane-distance-help" class="col-12 form-text mt-1"></div>
                 </div>
                 <div>
                   <label for="plane-name" class="form-label" data-i18n="plane_alerts.name_label"></label>
@@ -1272,7 +1319,7 @@
           </section>
         </section>
 
-        <!-- Past alerts: js/alerts.js. -->
+        <!-- History: js/alerts.js. -->
         <section class="view view-wide" data-view="alerts" data-path="/alerts" id="alerts-panel" data-no-track hidden>
           <h2 class="view-title" data-i18n="alerts.heading"></h2>
           <p class="view-description" data-i18n="alerts.description"></p>
@@ -2608,6 +2655,7 @@
   <script src="/js/flyover_map.js"></script>
   <script src="/js/places.js"></script>
   <script src="/js/zones.js"></script>
+  <script src="/js/class_groups.js"></script>
   <script src="/js/zone_filter.js"></script>
   <script src="/js/zone_bar.js"></script>
   <script src="/js/follow.js"></script>
@@ -2615,6 +2663,7 @@
   <script src="/js/alerts.js"></script>
   <script src="/js/analysis.js"></script>
   <script src="/js/ways.js"></script>
+  <script src="/js/airport_picker.js"></script>
   <script src="/js/plane_alerts.js"></script>
   <script src="/js/alert_times.js"></script>
   <script src="/js/notifications.js"></script>

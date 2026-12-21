@@ -74,3 +74,15 @@ func TestALegacyIsABusinessJet( t *testing.T ) {
 	if kind := KindOf( &adsb.Aircraft{ Type: "E35L" } ); kind != KindBusiness { t.Fatal( kind ) }
 	if kind := KindOf( &adsb.Aircraft{ Type: "E3TF" , Military: true } ); kind != KindMilHeavy { t.Fatal( kind ) }
 }
+
+func TestEveryClassIsInOneGroup( t *testing.T ) {
+	count := map[ string ]int{}
+	for _ , group := range ClassGroups {
+		for _ , class := range group.Classes { count[ class ]++ }
+	}
+	for _ , class := range Classes() {
+		if count[ class ] != 1 { t.Errorf( "%s is in %d groups" , class , count[ class ] ) }
+		delete( count , class )
+	}
+	if len( count ) != 0 { t.Errorf( "not classes: %v" , count ) }
+}

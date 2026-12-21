@@ -287,7 +287,7 @@ is out of range, the alert's replay opens instead.
 
 ### Alerts for chosen aircraft
 
-**Plane alerts** tells you when an aircraft you choose comes near your zones,
+**Alerts** tells you when an aircraft you choose comes near your zones,
 whether or not you could hear it or it is heading there. Choose by any of these:
 
 | Field | Examples |
@@ -311,12 +311,36 @@ form filled in with its callsign, airline, registration, type or class.
 - Each has its own ways to notify you, urgency, sound, quiet hours and switch. A
   zone's alert times and quiet hours do not apply to it.
 - Large distances cover more sky, which can make positions update less often.
-- The alerts are listed under **Past alerts** with the others, with **Replay**
+- The alerts are listed under **History** with the others, with **Replay**
   and **Live**.
+
+### Alerts for an airport
+
+Under **Where**, choose **An airport** and type its code, name or city. Then
+tick what to be told about:
+
+| Tick | You are told |
+| --- | --- |
+| Landing there | When an aircraft within 10 nautical miles is low, coming down and lined up with it |
+| Taking off from there | When one that was first heard at the airport has climbed 700 feet |
+| Coming near it | Within the distance you set |
+| On their way there | When an airline flight's published route ends there, once it is within about 280 miles or is being watched for something else |
+
+The same fields choose the aircraft. Leave them all empty for every one: at a
+busy airport that can be hundreds of alerts a day.
+
+- Each alerts once for each aircraft. One that practices landings, staying near
+  the airport, is told about once.
+- Landings and takeoffs are only seen where a receiver hears aircraft close to
+  the ground, so small airports miss some.
+- An aircraft that comes in low and then does not land still counts as landing.
+- A route that was changed, or is not published, is not known to
+  **On their way there**.
+- Helipads cannot be chosen.
 
 ### Replaying an alert
 
-**Replay**, beside each alert under **Past alerts**, plays the flight on a map:
+**Replay**, beside each alert under **History**, plays the flight on a map:
 the path predicted when you were alerted (dashed red), where it really flew
 (teal), and how near it came, and when.
 
@@ -437,8 +461,11 @@ airline's list of routes and the airports on it, from the
 (`flyover.routes_url`, empty to switch it off). An alert that is sent asks the
 same about its aircraft, to say where it took off, and when those do not know
 also asks [adsbdb](https://www.adsbdb.com) for the route of its callsign
-(`flyover.routes_backup_url`). The airports it could have left from are in the
-[OurAirports](https://ourairports.com/data/) list, read whole once a week
+(`flyover.routes_backup_url`). An alert for
+what is **On their way there** asks GitHub for the same lists, for the airlines
+it sees. The airports it could have left from, and those you can choose for an
+alert, are in the [OurAirports](https://ourairports.com/data/) list, read whole
+once a week
 (`flyover.airports_url`). Empty switches either off. The map's
 tiles are loaded by the browser from OpenStreetMap. Google's are fetched by this
 server, so Google sees which part of the map is asked for but not by whom.

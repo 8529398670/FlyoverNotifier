@@ -2432,6 +2432,31 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Find an airport"
+      },
+      "description": "The airports a code, name or city could mean, the best match first, to make an alert about one. Up to 8. Helipads are left out.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "q": {
+            "description": "A code, or part of a name or city.",
+            "maxLength": 100,
+            "minLength": 2,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "airports_search",
+      "route": "GET /api/airports",
+      "title": "Find an airport"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Follow a past alert's aircraft"
       },
       "description": "Where the aircraft of one of your alerts is now, if it is still on that flight, wherever that is. Ask every 5 seconds or so to follow it: for 20 seconds after each question it is looked for where it is, not only around your zones. Only for alerts from the last 12 hours.",
@@ -3882,10 +3907,15 @@
         "readOnlyHint": false,
         "title": "Create a plane alert"
       },
-      "description": "You are alerted when an aircraft that matches comes within the distance of your zones, whether or not it can be heard there or is heading there. Once for each aircraft, and again only after it was away for 15 minutes. Those already there when you create it are not alerted about. Give at least one of callsigns, types, classes, registrations and military_only.",
+      "description": "You are alerted when an aircraft that matches comes within the distance of your zones, whether or not it can be heard there or is heading there. Once for each aircraft, and again only after it was away for 15 minutes. Those already there when you create it are not alerted about. Give at least one of callsigns, types, classes, registrations and military_only, or an airport_id with events: landings and takeoffs there, what comes near it, and airline flights on their way to it.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "airport_id": {
+            "description": "To be told about an airport in place of your zones: its id, from GET /api/airports (airports_search over MCP). No field has to say which aircraft then: with none, every one counts.",
+            "maxLength": 16,
+            "type": "string"
+          },
           "callsigns": {
             "description": "Such as JIA5420, or JIA* for an airline. * is any characters and ? any one, in any case. Here, in types and in registrations, any one entry is enough, and every field that has any must match.",
             "items": {
@@ -3903,13 +3933,21 @@
             "type": "array"
           },
           "distance_m": {
-            "description": "How near it has to come to the edge of the zone, in meters: 1609 to 402336 (250 miles). Large distances ask the sources about more sky.",
+            "description": "How near it has to come to the edge of the zone, or for near to the airport, in meters: 1609 to 402336 (250 miles). Large distances ask the sources about more sky.",
             "maximum": 402337,
             "minimum": 0,
             "type": "number"
           },
           "enabled": {
             "type": "boolean"
+          },
+          "events": {
+            "description": "With airport_id, what to tell about, at least one: landing (coming in to land there), takeoff (just took off from there), near (within distance_m of it), inbound (an airline flight whose published route ends there).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "type": "array"
           },
           "ipb": {
             "description": "Send through iPB.",
@@ -4088,6 +4126,11 @@
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "airport_id": {
+            "description": "To be told about an airport in place of your zones: its id, from GET /api/airports (airports_search over MCP). No field has to say which aircraft then: with none, every one counts.",
+            "maxLength": 16,
+            "type": "string"
+          },
           "callsigns": {
             "description": "Such as JIA5420, or JIA* for an airline. * is any characters and ? any one, in any case. Here, in types and in registrations, any one entry is enough, and every field that has any must match.",
             "items": {
@@ -4105,13 +4148,21 @@
             "type": "array"
           },
           "distance_m": {
-            "description": "How near it has to come to the edge of the zone, in meters: 1609 to 402336 (250 miles). Large distances ask the sources about more sky.",
+            "description": "How near it has to come to the edge of the zone, or for near to the airport, in meters: 1609 to 402336 (250 miles). Large distances ask the sources about more sky.",
             "maximum": 402337,
             "minimum": 0,
             "type": "number"
           },
           "enabled": {
             "type": "boolean"
+          },
+          "events": {
+            "description": "With airport_id, what to tell about, at least one: landing (coming in to land there), takeoff (just took off from there), near (within distance_m of it), inbound (an airline flight whose published route ends there).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "type": "array"
           },
           "ipb": {
             "description": "Send through iPB.",

@@ -394,7 +394,7 @@ const FlyoverMap = {
         this.poll();
         return;
       }
-      // It has gone: its flight is under Past alerts.
+      // It has gone: its flight is under History.
       const past = await Api.request( "/api/alerts" );
       const alert = past.alerts.find( ( each ) => each.id === link.get( "alert" ) );
       if ( alert ) {

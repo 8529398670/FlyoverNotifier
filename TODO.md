@@ -31,4 +31,4 @@ All are in `server/adsb/sources.go`.
 ## Tune by ear
 
 The loudness levels in `server/flyover/hearing.go` are starting estimates.
-Compare Past alerts with what was really heard, and adjust the table.
+Compare History with what was really heard, and adjust the table.

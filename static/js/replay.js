@@ -1,4 +1,4 @@
-// The flight behind a past alert, in a dialog over the Past alerts screen: the
+// The flight behind a past alert, in a dialog over the History screen: the
 // path predicted when the alert was sent, the one really flown, and the
 // aircraft moved along it. An alert from before flights were recorded has only
 // an approximate line (GET /api/alerts/{id}/replay).
@@ -225,7 +225,7 @@ const Replay = {
     }
     if ( reply.zone ) {
       bounds.extend( this.drawZone( reply.zone ).getBounds() );
-      key.push( [ "replay.key_zone" , this.colors.zone , "" ] );
+      key.push( [ this.alert.event ? "replay.key_airport" : "replay.key_zone" , this.colors.zone , "" ] );
     }
     if ( predicted.length > 1 ) {
       this.line( predicted , { color: this.colors.predicted , dashArray: "8 6" } );
@@ -298,7 +298,7 @@ const Replay = {
   // Why the zone alerted: what was expected, and what it counts.
   why( reply ) {
     const rule = reply.rule;
-    if ( this.alert.plane_alert_id ) return this.fill( "replay.why_plane" , { alert: this.alert.plane_alert_name , distance: Units.distance( this.alert.distance_m ) } );
+    if ( this.alert.plane_alert_id ) return this.fill( this.alert.event ? "replay.why_" + this.alert.event : "replay.why_plane" , { airport: this.alert.zone_name , alert: this.alert.plane_alert_name , distance: Units.distance( this.alert.distance_m ) } );
     if ( !rule ) return "";
     const values = { distance: Units.distance( this.alert.distance_m ) , altitude: Units.height( this.alert.altitude_ft ) , db: this.alert.loudest_db.toFixed( 0 ) , least: rule.heard_above_db.toFixed( 0 ) };
     const overhead = rule.mode === "overhead";

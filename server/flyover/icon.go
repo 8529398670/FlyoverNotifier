@@ -53,6 +53,22 @@ var Icons = []string{
 	IconVehicle, IconUnknown,
 }
 
+// ClassGroup is some of the classes under one heading, named under
+// aircraft_groups in language.yaml.
+type ClassGroup struct {
+	Name    string   `json:"name"`
+	Classes []string `json:"classes"`
+}
+
+// ClassGroups has every one of Classes once, in the order they are offered.
+var ClassGroups = []ClassGroup{
+	{ "jets" , []string{ IconAirliner , IconHeavy , IconFourJet , IconRegionalJet , IconBusinessJet } },
+	{ "propeller" , []string{ IconTurboprop , IconFourProp , IconTwinProp , IconSingleProp , IconBiplane } },
+	{ "helicopters" , []string{ IconHelicopter , IconMilitaryHelicopter , IconTandemHelicopter , IconTiltrotor } },
+	{ "military" , []string{ IconFighter , IconBomber , IconStealthBomber , IconMilitaryTransport , IconTanker , IconRadarPlane , IconSpyPlane , IconDrone } },
+	{ "unusual" , []string{ IconAirForceOne , IconUltralight , IconGlider , IconBalloon , IconAirship , IconRocket } },
+}
+
 // The two VC-25As report the type of any other 747-200, so they are told by
 // their addresses and registrations. The callsign is for whichever aircraft
 // has the president aboard.
