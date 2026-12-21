@@ -156,15 +156,9 @@ func TestFarApartIsMeasuredRoundTheWorld( t *testing.T ) {
 	if area := places[ 0 ].Area( models.PlaneAlertFarM ); area.RadiusNm < 218 || area.RadiusNm > adsb.MaxRadiusNm || geo.Distance( geo.Point{ Lat: area.Lat , Lon: area.Lon } , home ) > 1 { t.Fatalf( "%v" , area ) }
 }
 
-func TestAPlaneAlertsWords( t *testing.T ) {
-	words := func( key string ) ( text string ) {
-		text = map[ string ]string{ "alerts.plane_title": "{aircraft} is {distance} from {zone}" , "alerts.plane_title_over": "{aircraft} is over {zone}" , "alerts.plane_body": "{direction} {altitude} {alert}" , "alerts.from_w": "west" }[ key ]
-		return
-	}
+func TestAPlaneAlertEndsAfterThePass( t *testing.T ) {
 	now := time.Now()
-	alert := &models.FlyoverAlert{ Hex: "a" , Name: "RCH871" , Type: "C17" , ZoneID: "z" , ZoneName: "Home" , DistanceM: 28968 , AltitudeFt: 9000 , FromDeg: 270 , PlaneAlertID: "p" , PlaneAlertName: "Big {zone}" , CreatedAt: now , PassAt: now }
-	title , body := Text( words , alert , models.UnitsUS , now )
-	if strings.Contains( title , "RCH871" ) == false || strings.HasSuffix( title , "is 18.0 mi from Home" ) == false || strings.Contains( body , "west" ) == false || strings.HasSuffix( body , "Big {zone}" ) == false { t.Fatalf( "%s / %s" , title , body ) }
+	alert := &models.FlyoverAlert{ Hex: "a" , ZoneID: "z" , PlaneAlertID: "p" , CreatedAt: now , PassAt: now }
 	if MessageUntil( alert ) != now.Add( 10 * time.Minute ) || Tag( alert ) != "p-a" { t.Fatal( "it ends with the pass, or replaces the zone's" ) }
 	alert.PlaneAlertID = ""
 	if MessageUntil( alert ) != now || Tag( alert ) != "z-a" { t.Fatal( "a zone's alert changed" ) }

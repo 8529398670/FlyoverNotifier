@@ -1422,17 +1422,36 @@ alerts:
   # In place of the warning time, and under the zone, for a plane alert.
   plane_warning: "Came near"
   plane_from: "Plane alert: {alert}"
-  title: "{aircraft} {when}"
-  military_prefix: "Military:"
-  in_now: "now"
-  in_seconds: "in {count} seconds"
-  in_minutes: "in about {count} min"
-  body_overhead: "Passing over {zone} from the {direction} at {altitude}."
-  body_aside: "Passing {distance} from {zone}, coming from the {direction} at {altitude}."
-  # About an aircraft someone chose (a plane alert). {alert} is its name.
-  plane_title: "{aircraft} is {distance} from {zone}"
-  plane_title_over: "{aircraft} is over {zone}"
-  plane_body: "To the {direction} at {altitude}. From your plane alert {alert}."
+  # The first line of an alert. {type} is put in title case.
+  title: "{type} :: {registration}"
+  title_military: "Military :: {type} :: {registration}"
+  type_unknown: "Unknown aircraft"
+  # The lines under it. {when} is one of the three below.
+  in_now: "Now"
+  in_seconds: "In about {count} seconds"
+  in_minutes: "In about {count} min"
+  line_overhead: "{when}, passing over {zone}"
+  line_aside: "{when}, {distance} from {zone}"
+  line_from: "From the {direction} at {altitude}"
+  # In place of those for an aircraft someone chose (a plane alert).
+  line_plane_overhead: "Over {zone}"
+  line_plane_aside: "{distance} from {zone}"
+  line_plane_where: "To the {direction} at {altitude}"
+  # {ago} is the hours and the minutes, with a comma between, inside
+  # takeoff_about when it is an estimate. {place} is the airport's city and
+  # name, or its name alone.
+  takeoff_hour: "1 hour"
+  takeoff_hours: "{count} hours"
+  takeoff_minute: "1 minute"
+  takeoff_minutes: "{count} minutes"
+  takeoff_about: "about {ago}"
+  line_takeoff: "Took off {ago} ago from {place} ({code})"
+  # The airport is not known, the time is not known, and neither is.
+  line_takeoff_unknown: "Took off {ago} ago, airport not known"
+  line_takeoff_undated: "Took off from {place} ({code})"
+  line_takeoff_undated_unknown: "Takeoff not known"
+  line_flight: "Flight {callsign}"
+  line_plane_alert: "From your plane alert \"{alert}\""
   from_n: "north"
   from_ne: "northeast"
   from_e: "east"

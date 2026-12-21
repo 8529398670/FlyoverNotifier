@@ -32,6 +32,7 @@ import (
 
 	fiber "github.com/gofiber/fiber/v3"
 
+	adsb "flyovernotifier/server/adsb"
 	assets "flyovernotifier/server/assets"
 	bootstrap "flyovernotifier/server/bootstrap"
 	changes "flyovernotifier/server/changes"
@@ -41,6 +42,7 @@ import (
 	instances "flyovernotifier/server/instances"
 	livereload "flyovernotifier/server/livereload"
 	errorpage "flyovernotifier/server/errorpage"
+	flights "flyovernotifier/server/flights"
 	flyover "flyovernotifier/server/flyover"
 	healthcheck "flyovernotifier/server/healthcheck"
 	jobs "flyovernotifier/server/jobs"
@@ -308,7 +310,9 @@ func run() ( err error ) {
 	handlers.Webhooks = dispatcher
 	// The aircraft feed and the engine that checks every zone against it
 	// (server/adsb, server/flyover). An alert is written and sent from here.
-	engine := flyover.NewEngine( manager , settings , handlers.Feed , handlers.Live , handlers.Views , sendAlert( manager , handlers.Notifier , lang ) )
+	origins := flights.NewOrigins( handlers.Feed , handlers.Routes , settings )
+	go origins.Warm()
+	engine := flyover.NewEngine( manager , settings , handlers.Feed , handlers.Live , handlers.Views , sendAlert( manager , handlers.Notifier , lang , origins ) )
 	engine.Tell = notifier.Tell
 	handlers.Passed = engine.Passed
 	registry.Register( "flyover-history" , 6 * time.Hour , jobs.PerScope( manager , func( store *db.Store ) jobs.Func {
@@ -452,24 +456,29 @@ func proxyHeader( cfg *config.Config ) ( result string ) {
 }
 
 // sendAlert words an alert for the person it is for, and sends it the ways
-// their zone or plane alert says.
-func sendAlert( manager *instances.Manager , notifier *push.Notifier , lang *language.Language ) ( send flyover.Alerter ) {
+// their zone or plane alert says. Where and when it took off is looked up here,
+// so only for an alert that is sent.
+func sendAlert( manager *instances.Manager , notifier *push.Notifier , lang *language.Language , origins *flights.Origins ) ( send flyover.Alerter ) {
 	send = func( scope string , alert *models.FlyoverAlert , ways models.AlertWays ) {
 		if ways.Push == false && ways.Pushover == false && ways.IPB == false { return }
-		units := models.UnitsUS
+		units , choice := models.UnitsUS , adsb.Choice{}
 		if store , release , err := manager.Acquire( scope ); err == nil {
-			if prefs , prefs_err := models.GetFlyoverPrefs( store , alert.UserID ); prefs_err == nil { units = prefs.Units }
+			if prefs , prefs_err := models.GetFlyoverPrefs( store , alert.UserID ); prefs_err == nil { units , choice = prefs.Units , flyover.ChoiceOf( prefs ) }
 			release()
 		}
-		title , body := flyover.Text( lang.Get , alert , units , time.Now() )
-		notifier.Send( scope , alert.UserID , push.Message{
-			Title: title,
-			Body:  body,
-			Path:  flyover.Link( alert ),
-			Tag:   flyover.Tag( alert ),
-			Until: flyover.MessageUntil( alert ),
-			Urgency: ways.Urgency,
-			Sound: ways.Sound,
+		notifier.SendWhenReady( scope , alert.UserID , func() ( message push.Message ) {
+			takeoff := origins.Find( alert.Hex , choice , flyover.AlertIsHelicopter( alert ) )
+			title , body := flyover.Text( lang.Get , alert , takeoff , units , time.Now() )
+			message = push.Message{
+				Title: title,
+				Body:  body,
+				Path:  flyover.Link( alert ),
+				Tag:   flyover.Tag( alert ),
+				Until: flyover.MessageUntil( alert ),
+				Urgency: ways.Urgency,
+				Sound: ways.Sound,
+			}
+			return
 		} , push.Ways{ Push: ways.Push , Pushover: ways.Pushover , IPB: ways.IPB } )
 	}
 	return

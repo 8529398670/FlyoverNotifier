@@ -415,7 +415,12 @@ Opening an aircraft asks
 OpenSky for its track by its address, and GitHub for its
 airline's list of routes and the airports on it, from the
 [Virtual Radar Server standing data](https://github.com/vradarserver/standing-data)
-(`flyover.routes_url`, empty to switch it off). The map's
+(`flyover.routes_url`, empty to switch it off). An alert that is sent asks the
+same about its aircraft, to say where it took off, and when those do not know
+also asks [adsbdb](https://www.adsbdb.com) for the route of its callsign
+(`flyover.routes_backup_url`). The airports it could have left from are in the
+[OurAirports](https://ourairports.com/data/) list, read whole once a week
+(`flyover.airports_url`). Empty switches either off. The map's
 tiles are loaded by the browser from OpenStreetMap. Google's are fetched by this
 server, so Google sees which part of the map is asked for but not by whom.
 

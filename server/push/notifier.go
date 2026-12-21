@@ -93,9 +93,16 @@ func NewNotifier( manager *instances.Manager , settings *config.Holder ) ( notif
 
 // Send delivers in the background. Failures are logged without the message.
 func ( notifier *Notifier ) Send( scope string , user_id uint64 , message Message , ways Ways ) {
+	notifier.SendWhenReady( scope , user_id , func() Message { return message } , ways )
+}
+
+// SendWhenReady is Send for a message that takes a while to write: write is
+// called in the background too.
+func ( notifier *Notifier ) SendWhenReady( scope string , user_id uint64 , write func() Message , ways Ways ) {
 	notifier.sending.Add( 1 )
 	go func() {
 		defer notifier.sending.Done()
+		message := write()
 		notifier.slots <- struct{}{}
 		defer func() { <-notifier.slots }()
 		store , release , err := notifier.manager.Acquire( scope )

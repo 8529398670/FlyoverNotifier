@@ -355,9 +355,16 @@ flyover:
   google_geocode_url: "https://maps.googleapis.com/maps/api/geocode/json" # [live]
   google_tiles_url: "https://tile.googleapis.com"            # [live]
   # Where the airports an airline flight goes between are looked up, when
-  # someone opens an aircraft on the map: a copy of
+  # someone opens an aircraft on the map or is alerted to one: a copy of
   # https://github.com/vradarserver/standing-data. Empty switches it off.
   routes_url: "https://raw.githubusercontent.com/vradarserver/standing-data/main" # [live]
+  # Asked for the route when the one above does not know it, for an alert only:
+  # a service that answers like https://www.adsbdb.com. Empty switches it off.
+  routes_backup_url: "https://api.adsbdb.com/v0"             # [live]
+  # The list of airports that says which one an alert's aircraft took off from,
+  # in the form of https://ourairports.com/data. About 12 MB, read once a week.
+  # Empty switches it off, and alerts then go by the published routes alone.
+  airports_url: "https://davidmegginson.github.io/ourairports-data/airports.csv" # [live]
   # Where Pushover takes alerts, for whoever has set it up. Empty switches it
   # off for everyone.
   pushover_url: "https://api.pushover.net"                   # [live]
