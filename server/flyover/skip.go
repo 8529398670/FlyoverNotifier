@@ -15,6 +15,8 @@ const (
 	SkipTooHigh = "too_high"
 	// SkipCivilian: the zone is for military aircraft only.
 	SkipCivilian = "civilian"
+	// SkipFilter: the zone's filter leaves it out.
+	SkipFilter = "filter"
 	// SkipTimes: the zone does not alert when it gets there.
 	SkipTimes = "times"
 	// SkipTurning: it is turning, and may not come after all.
@@ -42,10 +44,7 @@ func WhySkipped( aircraft *adsb.Aircraft , zone *models.Zone , wanted Wanted , w
 	over , found := Predict( aircraft , crossing , now )
 	if found == false { return }
 	skip = Skip{ LoudestDb: over.LoudestDb , AltitudeFt: over.AltitudeFt }
-	if zone.Mode == models.ModeMilitary && aircraft.Military == false {
-		skip.Reason = SkipCivilian
-		return
-	}
+	if skip.Reason = Unwanted( zone , aircraft ); skip.Reason != "" { return }
 	// Straight on, with all the time there is, it may count after all.
 	counting := wanted
 	counting.Lead , counting.Steady = within , false

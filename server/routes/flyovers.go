@@ -34,7 +34,7 @@ func ( passRow ) APIName() ( name string ) { name = "FlyoverPass"; return }
 type skipRow struct {
 	ZoneID        string  `json:"zone_id"`
 	ZoneName      string  `json:"zone_name"`
-	Reason        string  `json:"reason" jsonschema:"enum=quiet,enum=too_high,enum=civilian,enum=times,enum=turning,enum=later" jsonschema_description:"quiet: estimated too quiet to count. too_high: above the zone's height limit. civilian: the zone is for military aircraft only. times: the zone does not alert at that time. turning: it is turning and may not come. later: it is further off than the warning time. The last two can still become a pass."`
+	Reason        string  `json:"reason" jsonschema:"enum=quiet,enum=too_high,enum=civilian,enum=filter,enum=times,enum=turning,enum=later" jsonschema_description:"quiet: estimated too quiet to count. too_high: above the zone's height limit. civilian: the zone is for military aircraft only. filter: the zone's filter leaves this aircraft out. times: the zone does not alert at that time. turning: it is turning and may not come. later: it is further off than the warning time. The last two can still become a pass."`
 	LoudestDb     float64 `json:"loudest_db" jsonschema_description:"A rough estimate of how loud it is at most while over the zone."`
 	HeardAboveDb  float64 `json:"heard_above_db" jsonschema_description:"The least the zone counts as hearable."`
 	AltitudeFt    float64 `json:"altitude_ft"`
@@ -207,7 +207,7 @@ func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *listAircraftRequest 
 				} )
 			}
 			pass , found := flyover.Predict( &aircraft , place.wanted , now )
-			if place.zone.Mode == models.ModeMilitary && aircraft.Military == false { found = false }
+			if flyover.Unwanted( place.zone , &aircraft ) != "" { found = false }
 			if found && place.zone.AlertsAt( now.Add( pass.StartsIn ) ) == false { found = false }
 			if found == false {
 				if crosses == false { continue }

@@ -2,6 +2,7 @@ package flyover
 
 import (
 	math "math"
+	slices "slices"
 	strings "strings"
 	time "time"
 
@@ -54,7 +55,21 @@ func matchesAny( text string , patterns []string ) ( result bool ) {
 	return
 }
 
-// Classes is every class a plane alert can be for.
+// matchesRegistration is whether an aircraft's registration or its address is
+// like any of the patterns, with or without the dashes.
+func matchesRegistration( aircraft *adsb.Aircraft , patterns []string ) ( result bool ) {
+	bare := []string{}
+	for _ , pattern := range patterns { bare = append( bare , strings.ReplaceAll( pattern , "-" , "" ) ) }
+	result = matchesAny( strings.ReplaceAll( aircraft.Registration , "-" , "" ) , bare ) || matchesAny( aircraft.Hex , bare )
+	return
+}
+
+func matchesClass( aircraft *adsb.Aircraft , classes []string ) ( result bool ) {
+	result = len( classes ) > 0 && slices.Contains( classes , IconOf( aircraft ) )
+	return
+}
+
+// Classes is every class a plane alert or a zone's filter can be for.
 func Classes() ( classes []string ) {
 	for _ , icon := range Icons {
 		if icon != IconVehicle && icon != IconUnknown { classes = append( classes , icon ) }
@@ -67,18 +82,8 @@ func Chosen( settings *models.PlaneAlertSettings , aircraft *adsb.Aircraft ) ( r
 	if aircraft.OnGround || ( settings.MilitaryOnly && aircraft.Military == false ) { return }
 	if len( settings.Callsigns ) > 0 && matchesAny( aircraft.Flight , settings.Callsigns ) == false { return }
 	if len( settings.Types ) > 0 && matchesAny( aircraft.Type , settings.Types ) == false { return }
-	if len( settings.Registrations ) > 0 {
-		bare := []string{}
-		for _ , pattern := range settings.Registrations { bare = append( bare , strings.ReplaceAll( pattern , "-" , "" ) ) }
-		if matchesAny( strings.ReplaceAll( aircraft.Registration , "-" , "" ) , bare ) == false && matchesAny( aircraft.Hex , bare ) == false { return }
-	}
-	if len( settings.Classes ) > 0 {
-		icon , found := IconOf( aircraft ) , false
-		for _ , class := range settings.Classes {
-			if class == icon { found = true }
-		}
-		if found == false { return }
-	}
+	if len( settings.Registrations ) > 0 && matchesRegistration( aircraft , settings.Registrations ) == false { return }
+	if len( settings.Classes ) > 0 && matchesClass( aircraft , settings.Classes ) == false { return }
 	result = true
 	return
 }

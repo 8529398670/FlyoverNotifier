@@ -1691,7 +1691,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.zonesHearablePreview , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/zones/{zone_id}" , apidoc.Op{
 		Summary: "Change a zone",
-		Description: "Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only and the two numbers that go with it, military_overhead, ignore_height, pushover, urgency, sound, alert_when and device_id stay as they were.",
+		Description: "Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only and the two numbers that go with it, military_overhead, ignore_height, filter, pushover, urgency, sound, alert_when and device_id stay as they were.",
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 403 , 404 },
 	} , handlers.updateZone , handlers.Guard.RequireLogin )
@@ -2497,7 +2497,7 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	server.Register( mcp.ForRoute( "POST /api/zones/{zone_id}" , handlers.updateZone , mcp.Tool{
 		Name: "zones_update",
 		Title: "Change a zone",
-		Description: "Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only and the two numbers that go with it, military_overhead, ignore_height, pushover, urgency, sound, alert_when and device_id stay as they were.",
+		Description: "Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only and the two numbers that go with it, military_overhead, ignore_height, filter, pushover, urgency, sound, alert_when and device_id stay as they were.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/zones/{zone_id}/watch" , handlers.watchZone , mcp.Tool{
 		Name: "zones_watch",

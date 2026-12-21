@@ -748,6 +748,10 @@
                   <div class="dropdown-menu zone-menu zone-menu-wide" data-zone-menu="hearing"></div>
                 </div>
                 <div class="dropdown">
+                  <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle zone-tool" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"><i class="bi bi-airplane me-1" aria-hidden="true"></i><span data-i18n="zones.tool_aircraft"></span> <span id="zone-tool-aircraft" class="fw-semibold"></span></button>
+                  <div class="dropdown-menu zone-menu zone-menu-wide" data-zone-menu="aircraft"></div>
+                </div>
+                <div class="dropdown">
                   <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle zone-tool" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"><i class="bi bi-stopwatch me-1" aria-hidden="true"></i><span data-i18n="zones.tool_lead"></span> <span id="zone-tool-lead" class="fw-semibold"></span></button>
                   <div class="dropdown-menu zone-menu" data-zone-menu="lead"></div>
                 </div>
@@ -893,6 +897,36 @@
                           </div>
                           <div id="zone-ignore-height-help" class="form-text" data-i18n="zones.ignore_height_help"></div>
                         </div>
+                      </div>
+                      <div data-zone-group="aircraft" class="d-flex flex-column gap-3">
+                        <div>
+                          <p class="fw-semibold mb-1" data-i18n="zones.filter_label"></p>
+                          <div class="form-text mt-0" data-i18n="zones.filter_help"></div>
+                        </div>
+                        <div class="form-check form-switch mb-0">
+                          <input id="zone-filter-military" class="form-check-input" type="checkbox" role="switch" />
+                          <label for="zone-filter-military" class="form-check-label" data-i18n="zones.filter_military_label"></label>
+                        </div>
+                        <details id="zone-filter-classes-fold">
+                          <summary data-i18n="plane_alerts.classes_label"></summary>
+                          <div id="zone-filter-classes" class="plane-classes pt-2"></div>
+                        </details>
+                        <div class="row g-3">
+                          <div class="col-12 col-md-4">
+                            <label for="zone-filter-types" class="form-label" data-i18n="plane_alerts.types_label"></label>
+                            <input id="zone-filter-types" class="form-control" type="text" maxlength="340" pattern="[,;\s]*([*?\-]*[A-Za-z0-9][A-Za-z0-9*?\-]*([,;\s]+|$))*" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="zone-filter-entries-help" data-i18n-attr="placeholder:plane_alerts.types_placeholder,title:zones.filter_entry_title" />
+                          </div>
+                          <div class="col-12 col-md-4">
+                            <label for="zone-filter-callsigns" class="form-label" data-i18n="plane_alerts.callsigns_label"></label>
+                            <input id="zone-filter-callsigns" class="form-control" type="text" maxlength="340" pattern="[,;\s]*([*?\-]*[A-Za-z0-9][A-Za-z0-9*?\-]*([,;\s]+|$))*" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="zone-filter-entries-help" data-i18n-attr="placeholder:plane_alerts.callsigns_placeholder,title:zones.filter_entry_title" />
+                          </div>
+                          <div class="col-12 col-md-4">
+                            <label for="zone-filter-registrations" class="form-label" data-i18n="plane_alerts.registrations_label"></label>
+                            <input id="zone-filter-registrations" class="form-control" type="text" maxlength="340" pattern="[,;\s]*([*?\-]*[A-Za-z0-9][A-Za-z0-9*?\-]*([,;\s]+|$))*" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="zone-filter-entries-help" data-i18n-attr="placeholder:plane_alerts.registrations_placeholder,title:zones.filter_entry_title" />
+                          </div>
+                          <div id="zone-filter-entries-help" class="col-12 form-text mt-1" data-i18n="zones.filter_entries_help"></div>
+                        </div>
+                        <p id="zone-filter-mode" class="alert alert-warning py-2 mb-0" role="status" data-i18n="zones.filter_mode_military" hidden></p>
                       </div>
                       <div data-zone-group="lead" class="d-flex flex-column gap-3">
                         <div>
@@ -2574,6 +2608,7 @@
   <script src="/js/flyover_map.js"></script>
   <script src="/js/places.js"></script>
   <script src="/js/zones.js"></script>
+  <script src="/js/zone_filter.js"></script>
   <script src="/js/zone_bar.js"></script>
   <script src="/js/follow.js"></script>
   <script src="/js/replay.js"></script>

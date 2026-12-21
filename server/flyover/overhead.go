@@ -40,7 +40,7 @@ func ( near *Near ) judge( aircraft *adsb.Aircraft , zone *models.Zone , wanted 
 		if wanted.Overhead == false && wanted.level( kind , near.DistanceM , above ) >= wanted.HeardAboveDb { near.Counts = true }
 		if wanted.MaxAltitudeFt > 0 && near.AltitudeFt > wanted.MaxAltitudeFt { near.Counts = false }
 	}
-	if zone.Mode == models.ModeMilitary && aircraft.Military == false { near.Counts = false }
+	if Unwanted( zone , aircraft ) != "" { near.Counts = false }
 }
 
 // NearNow is where an aircraft is now, moved on from its last report when that
@@ -78,7 +78,7 @@ func VisitAircraft( visit *models.Visit ) ( aircraft *adsb.Aircraft ) {
 // else any that crosses it within that long, with the reason (Skip...) it does
 // not count. Reason is empty for one that does.
 func Coming( aircraft *adsb.Aircraft , zone *models.Zone , wanted Wanted , within time.Duration , now time.Time ) ( pass Pass , reason string , found bool ) {
-	if zone.Mode != models.ModeMilitary || aircraft.Military {
+	if Unwanted( zone , aircraft ) == "" {
 		if pass , found = Predict( aircraft , wanted , now ); found {
 			if zone.AlertsAt( now.Add( pass.StartsIn ) ) == false { reason = SkipTimes }
 			return

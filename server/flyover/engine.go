@@ -281,7 +281,7 @@ func ( engine *Engine ) lookAt( scope string , store *db.Store , aircraft func( 
 		early.Lead += confirmEarly
 		for index := range seen {
 			each := &seen[ index ]
-			if zone.Mode == models.ModeMilitary && each.Military == false { continue }
+			if Unwanted( zone , each ) != "" { continue }
 			pass , found := Predict( each , early , now )
 			if found == false {
 				engine.missed( zone , each )

@@ -285,7 +285,7 @@ const FlyoverMap = {
     }
     const open = this.openAircraft();
     const known = open && !open.on_ground && open.altitude_ft !== null;
-    const question = known ? { kind: open.kind , altitude_ft: Math.round( open.altitude_ft / 100 ) * 100 , civilian: !open.military } : this.usual;
+    const question = known ? { kind: open.kind , altitude_ft: Math.round( open.altitude_ft / 100 ) * 100 , civilian: !open.military , hex: open.hex } : this.usual;
     const key = JSON.stringify( [ question , known ? open.hex : "" , draft ] );
     if ( !again && key === this.heard ) {
       this.keepHeard = false;

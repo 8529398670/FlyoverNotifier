@@ -1070,6 +1070,7 @@ map:
   skip_quiet: "Too quiet: about {db} dB at {altitude}, and this zone needs {least} dB."
   skip_too_high: "Too high: {altitude}, and this zone ignores aircraft above {limit}."
   skip_civilian: "Not military, and this zone is only for military aircraft."
+  skip_filter: "Not one of the aircraft this zone is for."
   skip_times: "This zone does not alert at that time."
   skip_turning: "Not yet: it is turning, and may not come this way."
   skip_later: "Not yet: this zone warns {minutes} min ahead."
@@ -1217,11 +1218,20 @@ zones:
   heard_faint: "Faint. A higher number leaves quieter aircraft out."
   heard_any: "Anything that might be made out. A higher number leaves quieter aircraft out."
   hearable_off: "The map is not showing where planes are hearable. Switch it on here to see changes."
+  # Which aircraft it is for. The other fields are named as in plane_alerts.
+  filter_label: "Only these aircraft"
+  filter_help: "Alerts about an aircraft that matches any one of these. Leave them all empty for every aircraft."
+  filter_military_label: "Military aircraft"
+  filter_military_short: "Military"
+  filter_entries_help: "Separate several entries with commas. * stands for anything, ? for one character."
+  filter_entry_title: "Letters, digits and dashes, with * and ?. An entry cannot be only * and ?."
+  filter_mode_military: "This zone tells you about military aircraft only, so others that match are left out. To get those too, choose another option under Tell me about."
   lead_label: "Warn me"
   lead_help: "How long before it passes, when it can be seen coming that early. Long warnings are less certain."
   # The toolbar over the map on a wide screen: each is followed by its value.
   tool_where: "Place"
   tool_hearing: "Hearing"
+  tool_aircraft: "Aircraft"
   tool_lead: "Warn"
   tool_notify: "Notify"
   tool_when: "When"
@@ -1234,6 +1244,7 @@ zones:
   value_minutes: "{count} min"
   value_off: "Off"
   value_none: "None"
+  value_all: "All"
   value_below: "Below {altitude}"
   pick_label: "Zone:"
   badge_on: "On"
@@ -1324,6 +1335,8 @@ zones:
   summary_overhead: "Overhead"
   summary_military: "Military"
   summary: "{mode}, {count} min warning"
+  # {aircraft} is what its filter lets through.
+  summary_filter: "only {aircraft}"
 
 # The ways an alert can be sent, in a zone's form
 # (static/js/ways.js), and as names wherever one is mentioned.

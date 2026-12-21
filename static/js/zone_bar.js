@@ -391,6 +391,7 @@ const ZoneBar = {
     const values = {
       where: draft.shape === "polygon" ? I18n.get( "zones.value_shape" ) : Units.round( Units.metersToFar( draft.radius_m ) , 2 ) + " " + Units.far(),
       hearing: mode === "overhead" ? I18n.get( "zones.value_overhead" ) : mode === "military" ? text( "value_military" , "{value}" , db ) : db,
+      aircraft: ZoneFilter.summary( ZoneFilter.read() ) || I18n.get( "zones.value_all" ),
       lead: text( "value_minutes" , "{count}" , number( "zone-lead-minutes" ) ),
       notify: Ways.summary( Ways.read() ),
       when: I18n.get( "zones.when_" + when ),

@@ -74,6 +74,25 @@ leaves out whatever is above it.
 | Always include military aircraft that cross the zone | On for every zone until you switch it off. One whose path crosses the zone counts however high or quiet it is. Over the API: `military_overhead` |
 | Ignore height when judging loudness | Off at first. Loudness goes only by how far to the side an aircraft passes, so everything that crosses the zone counts, and much that passes near it. Over the API: `ignore_height` |
 
+**Only these aircraft** (**Aircraft** in the bar) narrows a zone to the aircraft
+you choose. One that matches any one entry of any field is enough, so
+**Military aircraft** with the class **Helicopter** alerts about both. Leave every
+field empty for all aircraft, which is how a zone starts.
+
+| Field | Over the API, in `filter` |
+|---|---|
+| Military aircraft | `military` |
+| Class of aircraft | `classes`, such as `helicopter`. `GET /api/zones` lists them all |
+| Aircraft type | `types`, such as `C17` or `B74*` |
+| Callsign | `callsigns`, such as `JIA*` for an airline |
+| Registration or address | `registrations`, such as `N*PD` |
+
+The rest of the zone's settings still apply: an aircraft that matches also has to
+be heard there, or cross it. For military aircraft and others, choose **Anything I
+could hear** or **Only directly overhead**, because **Only military** leaves out
+the others. A change over the API that leaves out `filter` keeps it, and an empty
+one (`{}`) removes it.
+
 **Wait for turning aircraft to straighten out** is on for every zone until you
 switch it off. An aircraft in a turn points at many places
 it never goes to, so it only counts when it would pass whether the turn ended now
@@ -174,7 +193,7 @@ and the line below it says so.
   have one of its menus open.
 - An aircraft that crosses a zone without being due an alert says why in its
   details and on its dots: too quiet, with the estimate and what the zone needs,
-  too high, not military, outside the alert times, still turning, or not yet
+  too high, not military, not one of the zone's aircraft, outside the alert times, still turning, or not yet
   within the warning time. While the page stays open, its details keep saying so
   for 15 minutes after it has passed.
 - A dot marks each place a line crosses a zone's edge: filled going in, hollow

@@ -63,7 +63,7 @@ func newPlaneRow( aircraft *adsb.Aircraft ) ( row planeRow ) {
 type overheadNowRow struct {
 	planeRow
 	Over       bool     `json:"over" jsonschema_description:"It is over the zone itself."`
-	Counts     bool     `json:"counts" jsonschema_description:"It is what the zone alerts about: loud enough to hear there, or over it, whichever the zone is for."`
+	Counts     bool     `json:"counts" jsonschema_description:"It is what the zone alerts about: loud enough to hear there, or over it, whichever the zone is for, and one its filter lets through."`
 	DistanceM  float64  `json:"distance_m" jsonschema_description:"How far to the side of the zone it is. 0 is over it."`
 	BearingDeg float64  `json:"bearing_deg" jsonschema_description:"Where to look for it from the middle of the zone, in degrees clockwise from north."`
 	AltitudeFt *float64 `json:"altitude_ft" jsonschema_description:"Above sea level, or null when it reports none."`
@@ -78,7 +78,7 @@ func ( overheadNowRow ) APIName() ( name string ) { name = "OverheadNow"; return
 type overheadComingRow struct {
 	planeRow
 	Counts          bool    `json:"counts" jsonschema_description:"The zone is due to alert about it, or has."`
-	Reason          string  `json:"reason" jsonschema:"enum=,enum=quiet,enum=too_high,enum=civilian,enum=times,enum=turning,enum=later" jsonschema_description:"Why it crosses the zone without counting, as in skips of GET /api/aircraft (aircraft_list over MCP). Empty when it counts."`
+	Reason          string  `json:"reason" jsonschema:"enum=,enum=quiet,enum=too_high,enum=civilian,enum=filter,enum=times,enum=turning,enum=later" jsonschema_description:"Why it crosses the zone without counting, as in skips of GET /api/aircraft (aircraft_list over MCP). Empty when it counts."`
 	StartsInSeconds int     `json:"starts_in_seconds" jsonschema_description:"Until it can be heard there, or crosses the edge."`
 	PassInSeconds   int     `json:"pass_in_seconds" jsonschema_description:"Until it is nearest."`
 	Over            bool    `json:"over" jsonschema_description:"It will go over the zone itself."`

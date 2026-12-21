@@ -2181,6 +2181,12 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 | `device_name` | string | no | at most 80 characters | What to call that device. Only read with device_id. |
 | `elevation_ft` | number | no | -1500 to 30000 | The ground's height above sea level, in feet. POST /api/elevation looks it up. |
 | `enabled` | boolean | yes |  | Changing it is for good: it ends a switch from POST /api/zones/{zone_id}/switch (zones_switch over MCP). |
+| `filter` | object or null | no |  | Alert only about aircraft that match any one entry of any field here, such as military true with classes helicopter for both. It narrows what mode counts: a hearing zone still has to hear them, so use hearing or overhead, not military, to add others to military ones. Every aircraft when a new one leaves it out, or when it is empty ({}); left out of a change, it stays as it was, and one that is sent replaces all of it. |
+| `filter.callsigns` | array of string | no |  | Such as JIA5420, or JIA* for an airline. |
+| `filter.classes` | array of string | no |  | Classes of aircraft, such as helicopter or tanker: classes in GET /api/zones (zones_list over MCP) has them all, and icon in GET /api/aircraft is an aircraft's. military_helicopter and tandem_helicopter are classes of their own. |
+| `filter.military` | boolean | no |  | Every military aircraft. |
+| `filter.registrations` | array of string | no |  | Registrations, such as N123AB or N*PD, or aircraft addresses (hex). |
+| `filter.types` | array of string | no |  | ICAO aircraft types, such as C17, B74* or CRJ?. * is any characters and ? any one, in any case, here and in the two below. |
 | `heard_above_db` | number or null | no | 20 to 90 | For hearing and military: the least estimated level at the zone's edge that counts, in dB. Lower counts more aircraft; 48 is normal. Left out, sensitivity decides. With neither, a new zone gets 48 and a change leaves it as it was. |
 | `ignore_height` | boolean or null | no |  | For hearing and military: judge how loud an aircraft is only by how far to the side it passes, as if it flew low. Everything that crosses the zone then counts, and much that passes near it. max_altitude_ft still applies. false when a new one leaves it out; left out of a change, it stays as it was. |
 | `ipb` | boolean | yes |  | Send through iPB. |
@@ -2243,6 +2249,7 @@ The outline around each of your zones inside which that kind of aircraft, at tha
 |---|---|---|---|---|
 | `altitude_ft` | number | no | -1500 to 100000 | Its height above sea level. |
 | `civilian` | boolean | no |  | True for an aircraft that is not military: zones that only count military ones are then left out. |
+| `hex` | string | no | at most 16 characters | The aircraft's hex, for a real one: zones whose filter leaves it out are then left out. |
 | `kind` | string | no | one of `fighter`, `military_heavy`, `heavy`, `airliner`, `regional`, `business_jet`, `turboprop`, `helicopter`, `piston`, `quiet` | What the aircraft sounds like: kind in GET /api/aircraft (aircraft_list over MCP). |
 | `typical` | boolean | no |  | True for an example and not a real aircraft: a zone with a lower height limit is then measured at that limit, not left out. |
 
@@ -2267,7 +2274,14 @@ Like GET /api/zones/hearable, for settings that are still being chosen. Nothing 
 | `civilian` | boolean | no |  | True for an aircraft that is not military: zones that only count military ones are then left out. |
 | `device_id` | string | no | at most 64 characters | For follow: the device it goes around, empty for whichever said last where it is. |
 | `elevation_ft` | number | no | -1500 to 30000 |  |
+| `filter` | object | no |  | As for POST /api/zones. |
+| `filter.callsigns` | array of string | no |  | Such as JIA5420, or JIA* for an airline. |
+| `filter.classes` | array of string | no |  | Classes of aircraft, such as helicopter or tanker: classes in GET /api/zones (zones_list over MCP) has them all, and icon in GET /api/aircraft is an aircraft's. military_helicopter and tandem_helicopter are classes of their own. |
+| `filter.military` | boolean | no |  | Every military aircraft. |
+| `filter.registrations` | array of string | no |  | Registrations, such as N123AB or N*PD, or aircraft addresses (hex). |
+| `filter.types` | array of string | no |  | ICAO aircraft types, such as C17, B74* or CRJ?. * is any characters and ? any one, in any case, here and in the two below. |
 | `heard_above_db` | number or null | no | 20 to 90 | As for POST /api/zones. |
+| `hex` | string | no | at most 16 characters | The aircraft's hex, for a real one: zones whose filter leaves it out are then left out. |
 | `ignore_height` | boolean | no |  | As for POST /api/zones. |
 | `kind` | string | no | one of `fighter`, `military_heavy`, `heavy`, `airliner`, `regional`, `business_jet`, `turboprop`, `helicopter`, `piston`, `quiet` | What the aircraft sounds like: kind in GET /api/aircraft (aircraft_list over MCP). |
 | `max_altitude_ft` | number | no | 0 to 100000 | Above sea level. 0 is no limit. |
@@ -2333,7 +2347,7 @@ After that long it goes back by itself to what it would have been: a zone that i
 
 ## zones_update
 
-Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only and the two numbers that go with it, military_overhead, ignore_height, pushover, urgency, sound, alert_when and device_id stay as they were.
+Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only and the two numbers that go with it, military_overhead, ignore_height, filter, pushover, urgency, sound, alert_when and device_id stay as they were.
 
 |  |  |
 |---|---|
@@ -2353,6 +2367,12 @@ Replaces every setting of the zone, so send them all. Left out, the hearing leve
 | `device_name` | string | no | at most 80 characters | What to call that device. Only read with device_id. |
 | `elevation_ft` | number | no | -1500 to 30000 | The ground's height above sea level, in feet. POST /api/elevation looks it up. |
 | `enabled` | boolean | yes |  | Changing it is for good: it ends a switch from POST /api/zones/{zone_id}/switch (zones_switch over MCP). |
+| `filter` | object or null | no |  | Alert only about aircraft that match any one entry of any field here, such as military true with classes helicopter for both. It narrows what mode counts: a hearing zone still has to hear them, so use hearing or overhead, not military, to add others to military ones. Every aircraft when a new one leaves it out, or when it is empty ({}); left out of a change, it stays as it was, and one that is sent replaces all of it. |
+| `filter.callsigns` | array of string | no |  | Such as JIA5420, or JIA* for an airline. |
+| `filter.classes` | array of string | no |  | Classes of aircraft, such as helicopter or tanker: classes in GET /api/zones (zones_list over MCP) has them all, and icon in GET /api/aircraft is an aircraft's. military_helicopter and tandem_helicopter are classes of their own. |
+| `filter.military` | boolean | no |  | Every military aircraft. |
+| `filter.registrations` | array of string | no |  | Registrations, such as N123AB or N*PD, or aircraft addresses (hex). |
+| `filter.types` | array of string | no |  | ICAO aircraft types, such as C17, B74* or CRJ?. * is any characters and ? any one, in any case, here and in the two below. |
 | `heard_above_db` | number or null | no | 20 to 90 | For hearing and military: the least estimated level at the zone's edge that counts, in dB. Lower counts more aircraft; 48 is normal. Left out, sensitivity decides. With neither, a new zone gets 48 and a change leaves it as it was. |
 | `ignore_height` | boolean or null | no |  | For hearing and military: judge how loud an aircraft is only by how far to the side it passes, as if it flew low. Everything that crosses the zone then counts, and much that passes near it. max_altitude_ft still applies. false when a new one leaves it out; left out of a change, it stays as it was. |
 | `ipb` | boolean | yes |  | Send through iPB. |

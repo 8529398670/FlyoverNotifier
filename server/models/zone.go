@@ -86,6 +86,8 @@ type ZoneSettings struct {
 	// IgnoreHeight judges how loud an aircraft is by how far to the side it
 	// passes alone, as if it flew at the ground.
 	IgnoreHeight bool `json:"ignore_height,omitempty"`
+	// Filter is which aircraft it alerts about, empty for all of them.
+	Filter ZoneFilter `json:"filter,omitzero"`
 	// QuietFrom and QuietTo are HH:MM in TimeZone, both empty for none. An
 	// alert in between is kept in the history and not sent.
 	QuietFrom string `json:"quiet_from"`
@@ -166,6 +168,7 @@ func ( settings *ZoneSettings ) Check() ( err error ) {
 	if settings.Shape != ShapePolygon {
 		settings.RadiusM = math.Min( math.Max( settings.RadiusM , ZoneRadiusMinM ) , ZoneRadiusMaxM )
 	}
+	if err = settings.Filter.Check(); err != nil { return }
 	if err = CheckSound( settings.Sound ); err != nil { return }
 	if err = settings.checkWhen(); err != nil { return }
 	err = checkQuiet( settings.QuietFrom , settings.QuietTo , settings.TimeZone )
@@ -376,6 +379,7 @@ func UpdateZone( store *db.Store , user_id uint64 , zone_id string , settings Zo
 		if keep.SteadyAnyway { settings.SteadyAnywaySeconds = found.SteadyAnywaySeconds }
 		if keep.MilitaryOverhead { settings.MilitaryByEar = found.MilitaryByEar }
 		if keep.IgnoreHeight { settings.IgnoreHeight = found.IgnoreHeight }
+		if keep.Filter { settings.Filter = found.Filter }
 		if keep.When {
 			settings.AlertWhen , settings.Windows , settings.WatchMinutes = found.AlertWhen , found.Windows , found.WatchMinutes
 			// The windows are in this time zone.

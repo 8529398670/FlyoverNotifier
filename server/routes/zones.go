@@ -3,11 +3,13 @@ package routes
 import (
 	errors "errors"
 	math "math"
+	slices "slices"
 	strings "strings"
 	time "time"
 
 	fiber "github.com/gofiber/fiber/v3"
 
+	adsb "flyovernotifier/server/adsb"
 	db "flyovernotifier/server/db"
 	flyover "flyovernotifier/server/flyover"
 	geo "flyovernotifier/server/geo"
@@ -44,6 +46,7 @@ type zoneFields struct {
 	SteadyAnywaySeconds *int  `json:"steady_anyway_seconds,omitempty" jsonschema:"minimum=0,maximum=300" jsonschema_description:"For steady_only: count an aircraft that is still turning once it looks to be this many seconds away or less. 0, which a new one that leaves it out gets, is never; left out of a change, it stays as it was." error:"alerting anyway must be 0-300 seconds before"`
 	MilitaryOverhead *bool    `json:"military_overhead,omitempty" jsonschema_description:"For hearing and military: a military aircraft whose path crosses the zone counts however high or quiet it is. max_altitude_ft still applies. true when a new one leaves it out; left out of a change, it stays as it was."`
 	IgnoreHeight  *bool       `json:"ignore_height,omitempty" jsonschema_description:"For hearing and military: judge how loud an aircraft is only by how far to the side it passes, as if it flew low. Everything that crosses the zone then counts, and much that passes near it. max_altitude_ft still applies. false when a new one leaves it out; left out of a change, it stays as it was."`
+	Filter        *zoneFilterFields `json:"filter,omitempty" jsonschema_description:"Alert only about aircraft that match any one entry of any field here, such as military true with classes helicopter for both. It narrows what mode counts: a hearing zone still has to hear them, so use hearing or overhead, not military, to add others to military ones. Every aircraft when a new one leaves it out, or when it is empty ({}); left out of a change, it stays as it was, and one that is sent replaces all of it."`
 	QuietFrom     string      `json:"quiet_from,omitempty" jsonschema_description:"HH:MM. Alerts from here to quiet_to are kept in the history and not sent."`
 	QuietTo       string      `json:"quiet_to,omitempty" jsonschema_description:"HH:MM, which may be the next morning."`
 	TimeZone      string      `json:"time_zone,omitempty" jsonschema_description:"The time zone of the quiet hours and windows, such as America/New_York."`
@@ -58,6 +61,32 @@ type zoneFields struct {
 	Sound         *string     `json:"sound,omitempty" jsonschema:"maxLength=64" jsonschema_description:"What Pushover plays: an id from GET /api/notifications/pushover/sounds (notifications_pushover_sounds over MCP), or empty for your usual one. A quiet alert plays nothing. Left out of a change, it stays as it was."`
 	DeviceID      *string     `json:"device_id,omitempty" jsonschema:"maxLength=64" jsonschema_description:"For follow: go around this one device, by the device_id it sends to POST /api/location. Empty goes around whichever device said last where it is. Left out of a change, it stays as it was."`
 	DeviceName    string      `json:"device_name,omitempty" jsonschema:"maxLength=80" jsonschema_description:"What to call that device. Only read with device_id."`
+}
+
+// zoneFilterFields is a zone's filter as a request gives it.
+type zoneFilterFields struct {
+	Military      bool     `json:"military,omitempty" jsonschema_description:"Every military aircraft."`
+	Classes       []string `json:"classes,omitempty" jsonschema:"maxItems=30" jsonschema_description:"Classes of aircraft, such as helicopter or tanker: classes in GET /api/zones (zones_list over MCP) has them all, and icon in GET /api/aircraft is an aircraft's. military_helicopter and tandem_helicopter are classes of their own."`
+	Types         []string `json:"types,omitempty" jsonschema:"maxItems=20" jsonschema_description:"ICAO aircraft types, such as C17, B74* or CRJ?. * is any characters and ? any one, in any case, here and in the two below."`
+	Callsigns     []string `json:"callsigns,omitempty" jsonschema:"maxItems=20" jsonschema_description:"Such as JIA5420, or JIA* for an airline."`
+	Registrations []string `json:"registrations,omitempty" jsonschema:"maxItems=20" jsonschema_description:"Registrations, such as N123AB or N*PD, or aircraft addresses (hex)."`
+}
+
+// filter is the filter asked for. The classes come out in the order of
+// flyover.Classes, each once.
+func ( fields *zoneFilterFields ) filter() ( filter models.ZoneFilter , refused *refusal ) {
+	filter = models.ZoneFilter{ Military: fields.Military , Types: fields.Types , Callsigns: fields.Callsigns , Registrations: fields.Registrations }
+	known := flyover.Classes()
+	for _ , class := range fields.Classes {
+		if slices.Contains( known , class ) == false {
+			refused = refuse( fiber.StatusBadRequest , "there is no such class of aircraft" )
+			return
+		}
+	}
+	for _ , class := range known {
+		if slices.Contains( fields.Classes , class ) { filter.Classes = append( filter.Classes , class ) }
+	}
+	return
 }
 
 // device is the device asked for, nil when the request does not say.
@@ -88,6 +117,9 @@ func ( fields *zoneFields ) settings() ( settings models.ZoneSettings , refused 
 	if fields.SteadyAnywaySeconds != nil { settings.SteadyAnywaySeconds = *fields.SteadyAnywaySeconds }
 	if fields.MilitaryOverhead != nil { settings.MilitaryByEar = *fields.MilitaryOverhead == false }
 	if fields.IgnoreHeight != nil { settings.IgnoreHeight = *fields.IgnoreHeight }
+	if fields.Filter != nil {
+		if settings.Filter , refused = fields.Filter.filter(); refused != nil { return }
+	}
 	if fields.Pushover != nil { settings.Pushover = *fields.Pushover }
 	if fields.Urgency != nil { settings.Urgency = *fields.Urgency }
 	if fields.Sound != nil { settings.Sound = *fields.Sound }
@@ -102,6 +134,16 @@ func ( fields *zoneFields ) settings() ( settings models.ZoneSettings , refused 
 	if check_err := settings.Check(); check_err != nil { refused = refuse( fiber.StatusBadRequest , check_err.Error() ) }
 	return
 }
+
+type zoneFilterRow struct {
+	Military      bool     `json:"military"`
+	Classes       []string `json:"classes"`
+	Types         []string `json:"types"`
+	Callsigns     []string `json:"callsigns"`
+	Registrations []string `json:"registrations"`
+}
+
+func ( zoneFilterRow ) APIName() ( name string ) { name = "ZoneFilter"; return }
 
 type zoneRow struct {
 	ID            string      `json:"id"`
@@ -121,6 +163,7 @@ type zoneRow struct {
 	SteadyAnywaySeconds int   `json:"steady_anyway_seconds" jsonschema_description:"For steady_only: an aircraft this many seconds away or less counts while still turning. 0 is never."`
 	MilitaryOverhead bool     `json:"military_overhead" jsonschema_description:"Whether a military aircraft that crosses the zone counts however high or quiet it is."`
 	IgnoreHeight  bool        `json:"ignore_height" jsonschema_description:"Whether an aircraft's height is left out when judging how loud it is."`
+	Filter        zoneFilterRow `json:"filter" jsonschema_description:"Which aircraft it alerts about: those that match any one entry of any field. All of them when every field is empty."`
 	QuietFrom     string      `json:"quiet_from"`
 	QuietTo       string      `json:"quiet_to"`
 	TimeZone      string      `json:"time_zone"`
@@ -154,6 +197,7 @@ func ( handlers *Handlers ) zoneRow( c fiber.Ctx , zone *models.Zone ) ( row zon
 		MaxAltitudeFt: zone.MaxAltitudeFt , ElevationFt: zone.ElevationFt , SteadyOnly: zone.SteadyOnly(),
 		SteadyTurnSeconds: zone.SteadyTurnOr() , SteadyAnywaySeconds: zone.SteadyAnywaySeconds,
 		MilitaryOverhead: zone.MilitaryOverhead() , IgnoreHeight: zone.IgnoreHeight,
+		Filter: zoneFilterRow{ Military: zone.Filter.Military , Classes: listed( zone.Filter.Classes ) , Types: listed( zone.Filter.Types ) , Callsigns: listed( zone.Filter.Callsigns ) , Registrations: listed( zone.Filter.Registrations ) },
 		QuietFrom: zone.QuietFrom , QuietTo: zone.QuietTo , TimeZone: zone.TimeZone,
 		Enabled: zone.Enabled , Push: zone.Push , IPB: zone.IPB , Pushover: zone.Pushover , Urgency: models.UrgencyOr( zone.Urgency ) , Sound: zone.Sound , CreatedAt: zone.CreatedAt,
 		DeviceID: zone.DeviceID , DeviceName: zone.DeviceName,
@@ -189,6 +233,7 @@ type zonesReply struct {
 	// PlaceProvider decides the base map too.
 	PlaceProvider   string `json:"place_provider" jsonschema_description:"The service that finds places for you, empty when searching is off. With google, what it finds may only be shown on Google's map."`
 	PlaceSuggest    bool `json:"place_suggest" jsonschema_description:"Whether that service suggests places while you type."`
+	Classes         []string `json:"classes" jsonschema_description:"Every class of aircraft a zone's filter can be for."`
 	Max             int  `json:"max" jsonschema_description:"The most zones one person may have."`
 	Paged
 }
@@ -214,7 +259,7 @@ func ( handlers *Handlers ) listZones( c fiber.Ctx , in *Page ) ( reply *zonesRe
 	spot , located := handlers.mySpot( c )
 	rows := []zoneRow{}
 	for _ , zone := range zones { rows = append( rows , handlers.zoneRow( c , zone ) ) }
-	reply = &zonesReply{ ElevationLookup: handlers.cfg().Flyover.ElevationURL != "" , PlaceSearch: provider != nil , Max: models.MaxZonesPerUser }
+	reply = &zonesReply{ ElevationLookup: handlers.cfg().Flyover.ElevationURL != "" , PlaceSearch: provider != nil , Classes: flyover.Classes() , Max: models.MaxZonesPerUser }
 	if provider != nil { reply.PlaceProvider , reply.PlaceSuggest = provider.Name , provider.Suggests( handlers.cfg().Flyover ) }
 	reply.Zones , reply.Paged = cutPage( rows , *in )
 	if located { reply.Position = &livePosition{ Point: spot.Point , At: spot.At } }
@@ -225,7 +270,28 @@ type hearableRequest struct {
 	Kind       string  `json:"kind" query:"kind" jsonschema:"enum=fighter,enum=military_heavy,enum=heavy,enum=airliner,enum=regional,enum=business_jet,enum=turboprop,enum=helicopter,enum=piston,enum=quiet" jsonschema_description:"What the aircraft sounds like: kind in GET /api/aircraft (aircraft_list over MCP)."`
 	AltitudeFt float64 `json:"altitude_ft" query:"altitude_ft" jsonschema:"minimum=-1500,maximum=100000" jsonschema_description:"Its height above sea level." error:"the altitude must be -1500 to 100000 feet"`
 	Civilian   bool    `json:"civilian,omitempty" query:"civilian" jsonschema_description:"True for an aircraft that is not military: zones that only count military ones are then left out."`
+	Hex        string  `json:"hex,omitempty" query:"hex" jsonschema:"maxLength=16" jsonschema_description:"The aircraft's hex, for a real one: zones whose filter leaves it out are then left out."`
 	Typical    bool    `json:"typical,omitempty" query:"typical" jsonschema_description:"True for an example and not a real aircraft: a zone with a lower height limit is then measured at that limit, not left out."`
+}
+
+// subject is the aircraft a request is about, nil when it names none that is in
+// sight.
+func ( handlers *Handlers ) subject( c fiber.Ctx , in *hearableRequest ) ( aircraft *adsb.Aircraft , err error ) {
+	if in.Hex == "" { return }
+	prefs , err := models.GetFlyoverPrefs( handlers.store( c ) , security.UserFrom( c ).ID )
+	if err != nil { return }
+	for _ , each := range handlers.Feed.Aircraft( flyover.ChoiceOf( prefs ) ) {
+		if strings.EqualFold( each.Hex , in.Hex ) { aircraft = &each }
+	}
+	return
+}
+
+// skips is whether a zone is not for the aircraft of a request, wherever
+// it flies.
+func ( in *hearableRequest ) skips( zone *models.Zone , aircraft *adsb.Aircraft ) ( result bool ) {
+	result = in.Civilian && ( zone.Mode == models.ModeMilitary || zone.Filter.OnlyMilitary() )
+	if aircraft != nil && flyover.Unwanted( zone , aircraft ) != "" { result = true }
+	return
 }
 
 type zoneHearableRow struct {
@@ -247,9 +313,11 @@ type zonesHearableReply struct {
 func ( handlers *Handlers ) zonesHearable( c fiber.Ctx , in *hearableRequest ) ( reply *zonesHearableReply , err error ) {
 	zones , err := models.ListZones( handlers.store( c ) , security.UserFrom( c ).ID )
 	if err != nil { return }
+	aircraft , err := handlers.subject( c , in )
+	if err != nil { return }
 	reply = &zonesHearableReply{ Areas: []zoneHearableRow{} }
 	for _ , zone := range zones {
-		if zone.Enabled == false || ( in.Civilian && zone.Mode == models.ModeMilitary ) { continue }
+		if zone.Enabled == false || in.skips( zone , aircraft ) { continue }
 		spot , known := handlers.Live.For( security.ScopeFrom( c ) , zone )
 		wanted , ok := flyover.WantedFor( zone , spot , known )
 		if ok == false { continue }
@@ -286,6 +354,7 @@ type hearablePreviewRequest struct {
 	MaxAltitudeFt float64     `json:"max_altitude_ft,omitempty" jsonschema:"minimum=0,maximum=100000" jsonschema_description:"Above sea level. 0 is no limit." error:"the highest altitude must be 0 to 100000 feet"`
 	ElevationFt   float64     `json:"elevation_ft,omitempty" jsonschema:"minimum=-1500,maximum=30000" error:"the ground height must be -1500 to 30000 feet"`
 	IgnoreHeight  bool        `json:"ignore_height,omitempty" jsonschema_description:"As for POST /api/zones."`
+	Filter        zoneFilterFields `json:"filter,omitzero" jsonschema_description:"As for POST /api/zones."`
 }
 
 type hearablePreviewReply struct {
@@ -303,13 +372,24 @@ func ( handlers *Handlers ) zonesHearablePreview( c fiber.Ctx , in *hearablePrev
 		Mode: in.Mode , LeadMinutes: 1 , MaxAltitudeFt: in.MaxAltitudeFt , ElevationFt: in.ElevationFt , IgnoreHeight: in.IgnoreHeight,
 	}
 	settings.Sensitivity , settings.HeardAboveDb = heardFields( in.Sensitivity , in.HeardAboveDb )
+	filter , refused := in.Filter.filter()
+	if refused != nil {
+		err = refused
+		return
+	}
+	settings.Filter = filter
 	if check_err := settings.Check(); check_err != nil {
 		err = refuse( fiber.StatusBadRequest , check_err.Error() )
 		return
 	}
 	zone := &models.Zone{ UserID: security.UserFrom( c ).ID , ZoneSettings: settings , DeviceID: in.DeviceID }
 	reply = &hearablePreviewReply{}
-	if in.Civilian && zone.Mode == models.ModeMilitary { return }
+	aircraft , err := handlers.subject( c , &in.hearableRequest )
+	if err != nil {
+		reply = nil
+		return
+	}
+	if in.skips( zone , aircraft ) { return }
 	spot , known := handlers.Live.For( security.ScopeFrom( c ) , zone )
 	wanted , ok := flyover.WantedFor( zone , spot , known )
 	if ok == false { return }
@@ -369,7 +449,7 @@ type updateZoneRequest struct {
 
 // @route("POST /api/zones/{zone_id}", summary="Change a zone",
 //     tag="Flyovers", errors=(404,),
-//     description="Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only and the two numbers that go with it, military_overhead, ignore_height, pushover, urgency, sound, alert_when and device_id stay as they were.",
+//     description="Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only and the two numbers that go with it, military_overhead, ignore_height, filter, pushover, urgency, sound, alert_when and device_id stay as they were.",
 //     mcp="zones_update",
 // )
 func ( handlers *Handlers ) updateZone( c fiber.Ctx , in *updateZoneRequest ) ( reply *zoneRow , err error ) {
@@ -378,7 +458,7 @@ func ( handlers *Handlers ) updateZone( c fiber.Ctx , in *updateZoneRequest ) ( 
 		err = refused
 		return
 	}
-	zone , update_err := models.UpdateZone( handlers.store( c ) , security.UserFrom( c ).ID , in.ZoneID , settings , in.device() , models.Keep{ Pushover: in.Pushover == nil , Urgency: in.Urgency == nil , Sound: in.Sound == nil , When: in.AlertWhen == nil , Steady: in.SteadyOnly == nil , SteadyTurn: in.SteadyTurnSeconds == nil , SteadyAnyway: in.SteadyAnywaySeconds == nil , MilitaryOverhead: in.MilitaryOverhead == nil , IgnoreHeight: in.IgnoreHeight == nil , Heard: in.Sensitivity == nil && in.HeardAboveDb == nil } )
+	zone , update_err := models.UpdateZone( handlers.store( c ) , security.UserFrom( c ).ID , in.ZoneID , settings , in.device() , models.Keep{ Pushover: in.Pushover == nil , Urgency: in.Urgency == nil , Sound: in.Sound == nil , When: in.AlertWhen == nil , Steady: in.SteadyOnly == nil , SteadyTurn: in.SteadyTurnSeconds == nil , SteadyAnyway: in.SteadyAnywaySeconds == nil , MilitaryOverhead: in.MilitaryOverhead == nil , IgnoreHeight: in.IgnoreHeight == nil , Filter: in.Filter == nil , Heard: in.Sensitivity == nil && in.HeardAboveDb == nil } )
 	if update_err != nil {
 		err = zoneRefusal( update_err )
 		return

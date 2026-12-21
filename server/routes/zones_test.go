@@ -1,6 +1,7 @@
 package routes
 
 import (
+	fmt "fmt"
 	http "net/http"
 	testing "testing"
 
@@ -229,4 +230,43 @@ func TestTheExceptionsToHearing( t *testing.T ) {
 	expect( fiber.Map{ "military_overhead": false , "ignore_height": true } , false , true )
 	expect( nil , false , true )
 	expect( fiber.Map{ "military_overhead": true , "ignore_height": false } , true , false )
+}
+
+func TestAZonesFilter( t *testing.T ) {
+	fixture := newAuthFixture( t )
+	alice := fixture.signIn( t , fixture.alice.ID )
+	id := make201( t , alice , "/api/zones" , zoneBody( "Home" , nil ) )
+	// The filter as the zone answers it, in one line.
+	expect := func( changes fiber.Map , want string ) {
+		t.Helper()
+		status , row := send( t , alice , "/api/zones/" + id , zoneBody( "Home" , changes ) )
+		if got := fmt.Sprint( row[ "filter" ] ); status != 200 || got != want { t.Fatalf( "%d %s, not %s" , status , got , want ) }
+		if got := fmt.Sprint( rowsOf( t , alice , "/api/zones" , "zones" )[ "Home" ][ "filter" ] ); got != want { t.Fatalf( "listed as %s" , got ) }
+	}
+	const none = "map[callsigns:[] classes:[] military:false registrations:[] types:[]]"
+	const both = "map[callsigns:[] classes:[helicopter tanker] military:true registrations:[N*PD] types:[]]"
+	expect( nil , none )
+	expect( fiber.Map{ "filter": fiber.Map{ "military": true , "classes": []string{ "tanker" , "helicopter" , "tanker" } , "registrations": []string{ " n*pd " , "N*PD" } } } , both )
+	// A change that says nothing about it keeps it, and an empty one removes it.
+	expect( nil , both )
+	expect( fiber.Map{ "filter": fiber.Map{ "types": []string{ "C17" } } } , "map[callsigns:[] classes:[] military:false registrations:[] types:[C17]]" )
+	expect( fiber.Map{ "filter": fiber.Map{} } , none )
+	many := []string{}
+	for index := range 21 { many = append( many , fmt.Sprintf( "C%d" , index ) ) }
+	for name , wrong := range map[ string ]fiber.Map{ "no such class": { "classes": []string{ "broom" } } , "only a wildcard": { "callsigns": []string{ "*" } } , "not a pattern": { "types": []string{ "C17!" } } , "too many": { "types": many } } {
+		if status , reply := send( t , alice , "/api/zones/" + id , zoneBody( "Home" , fiber.Map{ "filter": wrong } ) ); status != 400 { t.Errorf( "%s: %d %v" , name , status , reply ) }
+	}
+	expect( nil , none )
+
+	// Where a civilian aircraft is heard leaves out a zone for military ones.
+	areas := func( filter fiber.Map ) ( count int ) {
+		t.Helper()
+		if status , reply := send( t , alice , "/api/zones/" + id , zoneBody( "Home" , fiber.Map{ "filter": filter } ) ); status != 200 { t.Fatalf( "%d %v" , status , reply ) }
+		_ , reply := alice.do( t , http.MethodGet , "/api/zones/hearable?kind=airliner&altitude_ft=5000&civilian=true" , nil )
+		count = len( reply[ "areas" ].([]any) )
+		return
+	}
+	if count := areas( fiber.Map{} ); count != 1 { t.Errorf( "no filter: %d" , count ) }
+	if count := areas( fiber.Map{ "military": true } ); count != 0 { t.Errorf( "military: %d" , count ) }
+	if count := areas( fiber.Map{ "military": true , "classes": []string{ "airliner" } } ); count != 1 { t.Errorf( "military or airliners: %d" , count ) }
 }

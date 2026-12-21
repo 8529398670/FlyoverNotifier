@@ -44,6 +44,7 @@ const Zones = {
     Dom.get( "zone-next" ).addEventListener( "click" , () => this.next() );
     Dom.get( "zone-name" ).addEventListener( "input" , () => { this.nameTyped = true; } );
     Ways.init();
+    ZoneFilter.init();
     ZoneBar.init();
     FlyoverMap.map.on( "click" , ( event ) => this.onMapClick( event.latlng ) );
     Dom.onSubmit( Dom.get( "zone-form" ) , ( event ) => this.onSave( event ) );
@@ -94,6 +95,7 @@ const Zones = {
     // The newest of the person's devices, unless this one knows where it is.
     this.position = Follow.sent || payload.position;
     this.elevationLookup = payload.elevation_lookup;
+    ZoneFilter.classes = payload.classes;
     Places.take( payload );
     ZoneBar.sync();
     this.paint();
@@ -244,6 +246,8 @@ const Zones = {
     if ( zone.device_id && zone.device_id === Follow.device() ) name.appendChild( Dom.badge( I18n.get( "sessions.this_device" ) , "primary" ) );
     const details = [ I18n.get( "zones.summary" ).replace( "{mode}" , I18n.get( "zones.summary_" + zone.mode ) ).replace( "{count}" , String( zone.lead_minutes ) ) ];
     if ( zone.device_name && zone.device_name !== zone.name ) details.push( zone.device_name );
+    const only = ZoneFilter.summary( zone.filter );
+    if ( only ) details.push( I18n.get( "zones.summary_filter" ).replace( "{aircraft}" , () => only ) );
     if ( zone.alert_when === "times" ) details.push( AlertTimes.summary( zone.windows ) );
     details.push( Ways.summary( zone ) );
     const button = ( key , look , click ) => Dom.el( "button" , { class: "btn btn-sm " + look , text: I18n.get( key ) , attrs: { type: "button" } , on: { click } } );
@@ -285,6 +289,7 @@ const Zones = {
     [ "name" , "shape" , "radius_m" , "mode" , "heard_above_db" , "lead_minutes" , "max_altitude_ft" , "elevation_ft" , "steady_only" , "steady_turn_seconds" , "steady_anyway_seconds" , "military_overhead" , "ignore_height" ,
       "quiet_from" , "quiet_to" , "time_zone" , "enabled" , "push" , "pushover" , "ipb" , "urgency" , "sound" ,
       "alert_when" , "windows" , "watch_minutes" ].forEach( ( field ) => { settings[ field ] = zone[ field ]; } );
+    settings.filter = ZoneFilter.of( zone.filter );
     if ( zone.shape === "circle" ) settings.center = zone.center;
     if ( zone.shape === "polygon" ) settings.points = zone.points;
     return settings;
@@ -355,7 +360,7 @@ const Zones = {
     return {
       id: "" , name: "" , shape: "circle",
       center: null , radius_m: Units.farToMeters( Units.metric ? 1 : 0.5 ) , points: [],
-      mode: "hearing" , heard_above_db: 48 , lead_minutes: 3 , max_altitude_ft: 0 , elevation_ft: 0 , steady_only: true , steady_turn_seconds: 90 , steady_anyway_seconds: 0 , military_overhead: true , ignore_height: false,
+      mode: "hearing" , heard_above_db: 48 , lead_minutes: 3 , max_altitude_ft: 0 , elevation_ft: 0 , steady_only: true , steady_turn_seconds: 90 , steady_anyway_seconds: 0 , military_overhead: true , ignore_height: false , filter: ZoneFilter.of(),
       quiet_from: "" , quiet_to: "" , time_zone: "" , enabled: true , ...Ways.defaults(),
       alert_when: "any" , windows: [] , watch_minutes: 60 , watch_until: null,
     };
@@ -440,6 +445,7 @@ const Zones = {
     Dom.get( "zone-steady" ).checked = draft.steady_only;
     Dom.get( "zone-military-overhead" ).checked = draft.military_overhead;
     Dom.get( "zone-ignore-height" ).checked = draft.ignore_height;
+    ZoneFilter.fill( draft.filter );
     [ "turn" , "anyway" ].forEach( ( name ) => [ "" , "-seconds" ].forEach( ( end ) => { Dom.get( "zone-steady-" + name + end ).value = draft[ "steady_" + name + "_seconds" ]; } ) );
     Dom.get( "zone-quiet" ).checked = draft.quiet_from !== "";
     Dom.get( "zone-quiet-from" ).value = draft.quiet_from || "22:00";
@@ -712,6 +718,7 @@ const Zones = {
     Dom.get( "zone-heard" ).setAttribute( "aria-valuetext" , I18n.get( "zones.value_db" ).replace( "{count}" , String( db ) ) );
     Dom.show( Dom.get( "zone-quiet-times" ) , Dom.get( "zone-quiet" ).checked );
     Dom.all( "[data-zone-steady]" ).forEach( ( field ) => Dom.show( field , Dom.get( "zone-steady" ).checked ) );
+    ZoneFilter.paint( this.mode() );
     ZoneBar.paintValues();
   },
 
@@ -807,6 +814,7 @@ const Zones = {
       max_altitude_ft: within( Units.nearToFeet( Number( Dom.get( "zone-ceiling" ).value ) ) , 0 , 100000 ),
       elevation_ft: within( Units.nearToFeet( Number( Dom.get( "zone-elevation" ).value ) ) , -1500 , 30000 ),
     };
+    if ( ZoneFilter.valid() ) asked.filter = ZoneFilter.read();
     if ( draft.shape === "circle" ) asked.center = draft.center;
     if ( draft.shape === "polygon" ) asked.points = draft.points;
     if ( draft.shape === "follow" && draft.device_id ) asked.device_id = draft.device_id;
@@ -899,6 +907,7 @@ const Zones = {
       steady_only: Dom.get( "zone-steady" ).checked,
       military_overhead: Dom.get( "zone-military-overhead" ).checked,
       ignore_height: Dom.get( "zone-ignore-height" ).checked,
+      filter: ZoneFilter.read(),
       ...this.readSteady(),
       ...Ways.read(),
       quiet_from: quiet ? Dom.get( "zone-quiet-from" ).value : "",

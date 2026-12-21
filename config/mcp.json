@@ -4832,6 +4832,55 @@
             "description": "Changing it is for good: it ends a switch from POST /api/zones/{zone_id}/switch (zones_switch over MCP).",
             "type": "boolean"
           },
+          "filter": {
+            "description": "Alert only about aircraft that match any one entry of any field here, such as military true with classes helicopter for both. It narrows what mode counts: a hearing zone still has to hear them, so use hearing or overhead, not military, to add others to military ones. Every aircraft when a new one leaves it out, or when it is empty ({}); left out of a change, it stays as it was, and one that is sent replaces all of it.",
+            "oneOf": [
+              {
+                "properties": {
+                  "callsigns": {
+                    "description": "Such as JIA5420, or JIA* for an airline.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "classes": {
+                    "description": "Classes of aircraft, such as helicopter or tanker: classes in GET /api/zones (zones_list over MCP) has them all, and icon in GET /api/aircraft is an aircraft's. military_helicopter and tandem_helicopter are classes of their own.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 30,
+                    "type": "array"
+                  },
+                  "military": {
+                    "description": "Every military aircraft.",
+                    "type": "boolean"
+                  },
+                  "registrations": {
+                    "description": "Registrations, such as N123AB or N*PD, or aircraft addresses (hex).",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "types": {
+                    "description": "ICAO aircraft types, such as C17, B74* or CRJ?. * is any characters and ? any one, in any case, here and in the two below.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "heard_above_db": {
             "description": "For hearing and military: the least estimated level at the zone's edge that counts, in dB. Lower counts more aircraft; 48 is normal. Left out, sensitivity decides. With neither, a new zone gets 48 and a change leaves it as it was.",
             "maximum": 90,
@@ -5098,6 +5147,11 @@
             "description": "True for an aircraft that is not military: zones that only count military ones are then left out.",
             "type": "boolean"
           },
+          "hex": {
+            "description": "The aircraft's hex, for a real one: zones whose filter leaves it out are then left out.",
+            "maxLength": 16,
+            "type": "string"
+          },
           "kind": {
             "description": "What the aircraft sounds like: kind in GET /api/aircraft (aircraft_list over MCP).",
             "enum": [
@@ -5173,6 +5227,48 @@
             "minimum": -1500,
             "type": "number"
           },
+          "filter": {
+            "description": "As for POST /api/zones.",
+            "properties": {
+              "callsigns": {
+                "description": "Such as JIA5420, or JIA* for an airline.",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              "classes": {
+                "description": "Classes of aircraft, such as helicopter or tanker: classes in GET /api/zones (zones_list over MCP) has them all, and icon in GET /api/aircraft is an aircraft's. military_helicopter and tandem_helicopter are classes of their own.",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 30,
+                "type": "array"
+              },
+              "military": {
+                "description": "Every military aircraft.",
+                "type": "boolean"
+              },
+              "registrations": {
+                "description": "Registrations, such as N123AB or N*PD, or aircraft addresses (hex).",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              "types": {
+                "description": "ICAO aircraft types, such as C17, B74* or CRJ?. * is any characters and ? any one, in any case, here and in the two below.",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
           "heard_above_db": {
             "description": "As for POST /api/zones.",
             "maximum": 90,
@@ -5181,6 +5277,11 @@
               "number",
               "null"
             ]
+          },
+          "hex": {
+            "description": "The aircraft's hex, for a real one: zones whose filter leaves it out are then left out.",
+            "maxLength": 16,
+            "type": "string"
           },
           "ignore_height": {
             "description": "As for POST /api/zones.",
@@ -5376,7 +5477,7 @@
         "readOnlyHint": false,
         "title": "Change a zone"
       },
-      "description": "Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only and the two numbers that go with it, military_overhead, ignore_height, pushover, urgency, sound, alert_when and device_id stay as they were.",
+      "description": "Replaces every setting of the zone, so send them all. Left out, the hearing level, steady_only and the two numbers that go with it, military_overhead, ignore_height, filter, pushover, urgency, sound, alert_when and device_id stay as they were.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -5437,6 +5538,55 @@
           "enabled": {
             "description": "Changing it is for good: it ends a switch from POST /api/zones/{zone_id}/switch (zones_switch over MCP).",
             "type": "boolean"
+          },
+          "filter": {
+            "description": "Alert only about aircraft that match any one entry of any field here, such as military true with classes helicopter for both. It narrows what mode counts: a hearing zone still has to hear them, so use hearing or overhead, not military, to add others to military ones. Every aircraft when a new one leaves it out, or when it is empty ({}); left out of a change, it stays as it was, and one that is sent replaces all of it.",
+            "oneOf": [
+              {
+                "properties": {
+                  "callsigns": {
+                    "description": "Such as JIA5420, or JIA* for an airline.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "classes": {
+                    "description": "Classes of aircraft, such as helicopter or tanker: classes in GET /api/zones (zones_list over MCP) has them all, and icon in GET /api/aircraft is an aircraft's. military_helicopter and tandem_helicopter are classes of their own.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 30,
+                    "type": "array"
+                  },
+                  "military": {
+                    "description": "Every military aircraft.",
+                    "type": "boolean"
+                  },
+                  "registrations": {
+                    "description": "Registrations, such as N123AB or N*PD, or aircraft addresses (hex).",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "types": {
+                    "description": "ICAO aircraft types, such as C17, B74* or CRJ?. * is any characters and ? any one, in any case, here and in the two below.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "heard_above_db": {
             "description": "For hearing and military: the least estimated level at the zone's edge that counts, in dB. Lower counts more aircraft; 48 is normal. Left out, sensitivity decides. With neither, a new zone gets 48 and a change leaves it as it was.",

@@ -37,6 +37,8 @@ type Keep struct {
 	// MilitaryOverhead and IgnoreHeight are what else can count as hearable.
 	MilitaryOverhead bool
 	IgnoreHeight     bool
+	// Filter is which aircraft it alerts about.
+	Filter bool
 	// Heard is how loud counts as hearable.
 	Heard    bool
 }
