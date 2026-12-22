@@ -218,6 +218,10 @@ func ( handlers *Handlers ) Register( app *fiber.App ) {
 	app.Get( "/join/*" , handlers.ShowJoinPage )
 	// Where a saved map was, when there were any: bookmarks still name them.
 	app.Get( "/maps/*" , func( c fiber.Ctx ) error { return c.Redirect().To( "/map" ) } )
+	// Pages that are now the one at /alerts.
+	for _ , old := range []string{ "/zones" , "/plane-alerts" } {
+		app.Get( old , func( c fiber.Ctx ) error { return c.Redirect().To( "/alerts" ) } )
+	}
 	// The readable API and MCP references, for an app with no app.repo to
 	// link to (api_docs_md.go).
 	app.Get( "/docs/*" , handlers.ShowDocsPage )

@@ -1,7 +1,7 @@
-// Alerts: the aircraft the person chose to hear about, by callsign, type,
+// Plane alerts: the aircraft the person chose to hear about, by callsign, type,
 // class or registration, when one comes near their zones or uses an airport
-// they chose (airport_picker.js). The screen
-// lists them, with the form over the list. An aircraft's popup on the map
+// they chose (airport_picker.js). The Alerts
+// screen lists them, with the form over the lists. An aircraft's popup on the map
 // opens the same form filled in (FlyoverMap.alertChoices).
 const PlaneAlerts = {
   rows: [],
@@ -17,20 +17,19 @@ const PlaneAlerts = {
   async init() {
     this.ways = Ways.forForm( "plane" );
     this.ways.init();
-    Dom.show( Dom.get( "plane-alerts-panel" ) , true );
     Dom.get( "plane-add" ).addEventListener( "click" , () => this.open( this.fresh() ) );
     Dom.get( "plane-cancel" ).addEventListener( "click" , () => this.close() );
     Dom.onSubmit( Dom.get( "plane-form" ) , ( event ) => this.onSave( event ) );
     Dom.get( "plane-quiet" ).addEventListener( "change" , () => this.paintQuiet() );
     AirportPicker.init( () => this.paintPlace() );
     [ "input" , "change" ].forEach( ( kind ) => Dom.get( "plane-form" ).addEventListener( kind , () => this.paintPlace() ) );
-    Changes.watch( "plane_alerts" , { screen: "plane-alerts" , refresh: () => this.refresh() } );
+    Changes.watch( "plane_alerts" , { screen: "alerts" , refresh: () => this.refresh() } );
     // How many are in reach changes by itself.
     window.setInterval( () => {
-      if ( Nav.current() === "plane-alerts" && !document.hidden ) this.refresh().catch( () => {} );
+      if ( Nav.current() === "alerts" && Nav.tab === "active" && !document.hidden ) this.refresh().catch( () => {} );
     } , this.countMs );
     window.addEventListener( "nav" , ( event ) => {
-      if ( event.detail.screen === "plane-alerts" ) this.refresh().catch( () => {} );
+      if ( event.detail.screen === "alerts" && Nav.tab === "active" ) this.refresh().catch( () => {} );
     } );
     await this.refresh();
   },
@@ -45,9 +44,9 @@ const PlaneAlerts = {
 
   paint() {
     Dom.show( Dom.get( "plane-alerts-empty" ) , this.rows.length === 0 );
-    Dom.show( Dom.get( "plane-alerts-card" ) , this.rows.length > 0 );
     Dom.show( Dom.get( "plane-add" ) , !this.draft );
     Dom.swap( Dom.get( "plane-alerts-list" ) , ...this.rows.map( ( alert ) => this.row( alert ) ) );
+    AlertsPage.filter();
   },
 
   zoneName( id ) {
@@ -152,7 +151,7 @@ const PlaneAlerts = {
 
   // Opens the form for a new one that already says which aircraft.
   start( filled ) {
-    Nav.show( "plane-alerts" );
+    Nav.show( "alerts" );
     this.open( Object.assign( this.fresh() , filled ) );
   },
 

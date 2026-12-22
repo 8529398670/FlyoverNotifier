@@ -415,7 +415,7 @@ const FlyoverMap = {
       const past = await Api.request( "/api/alerts" );
       const alert = past.alerts.find( ( each ) => each.id === link.get( "alert" ) );
       if ( alert ) {
-        Nav.show( "alerts" );
+        Nav.go( "/alerts/history" );
         Replay.open( alert );
       } else Dom.toast( I18n.get( "map.aircraft_gone" ) );
     } catch ( error ) { App.showError( error.message ); }

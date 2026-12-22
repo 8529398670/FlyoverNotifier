@@ -32,22 +32,13 @@ const Nav = {
     "api-keys": "api-keys-panel",
   },
 
-  // Paths that open another screen's for now: see move.
-  moves: {},
-
-  // Sends one path to another, and takes its link out of the sidebar. null
-  // puts it back.
-  move( path , to ) {
-    if ( to ) this.moves[ path ] = to;
-    else delete this.moves[ path ];
-    this.paintLinks();
-    if ( this.shown !== undefined && this.clean( window.location.pathname ) === path && to ) this.render();
-  },
+  // The tab showing on a screen that has them, else "".
+  tab: "",
 
   paintLinks() {
     Dom.all( "[data-nav]" ).forEach( ( link ) => {
       const name = link.getAttribute( "data-nav" );
-      Dom.show( link , this.available( name ) && !this.moves[ this.pathOf( name ) ] );
+      Dom.show( link , this.available( name ) );
     } );
   },
 
@@ -120,8 +111,7 @@ const Nav = {
   // The screen (and card, if the path names one) a path opens, when this user
   // has that screen and the card is showing. null for anything else.
   find( path ) {
-    const wanted = this.moves[ path ] || path;
-    const node = Dom.all( "[data-path]" ).find( ( each ) => each.getAttribute( "data-path" ) === wanted );
+    const node = Dom.all( "[data-path]" ).find( ( each ) => each.getAttribute( "data-path" ) === path );
     const view = node && node.closest( ".view" );
     if ( !view || !this.available( view.getAttribute( "data-view" ) ) ) return null;
     if ( node !== view && node.hidden ) return null;
@@ -151,7 +141,7 @@ const Nav = {
     const found = this.find( this.clean( window.location.pathname ) );
     const name = found ? found.name : this.fallback;
     // The address bar says where they are, also after "/" or an unknown path.
-    if ( !found || this.moves[ this.clean( window.location.pathname ) ] ) window.history.replaceState( null , "" , this.pathOf( name ) );
+    if ( !found ) window.history.replaceState( null , "" , this.pathOf( name ) );
     Track.nav( name );
     Dom.all( ".view" ).forEach( function ( view ) {
       view.classList.toggle( "view-active" , view.getAttribute( "data-view" ) === name );
@@ -162,13 +152,31 @@ const Nav = {
       if ( active ) link.setAttribute( "aria-current" , "page" );
       else link.removeAttribute( "aria-current" );
     } );
-    if ( found && found.card ) Dom.reveal( found.card , "start" );
+    this.paintTabs( name , found && found.card );
+    if ( found && found.card && !found.card.hasAttribute( "data-tab" ) ) Dom.reveal( found.card , "start" );
     else {
       Dom.movedOnPurpose();
       window.scrollTo( 0 , 0 );
     }
     this.announce( name );
     window.dispatchEvent( new CustomEvent( "nav" , { detail: { screen: name } } ) );
+  },
+
+  // A screen's [data-tab] parts take turns: the one the path names, else the
+  // first. They are shown by class, since a hidden card has no path (find).
+  paintTabs( name , card ) {
+    const view = document.querySelector( '.view[data-view="' + name + '"]' );
+    const tabs = view ? Dom.all( "[data-tab]" , view ) : [];
+    const shown = tabs.includes( card ) ? card : tabs[ 0 ];
+    this.tab = shown ? shown.getAttribute( "data-tab" ) : "";
+    tabs.forEach( ( tab ) => tab.classList.toggle( "tab-active" , tab === shown ) );
+    if ( !view ) return;
+    Dom.all( "[data-tab-link]" , view ).forEach( ( link ) => {
+      const active = link.getAttribute( "data-tab-link" ) === this.tab;
+      link.classList.toggle( "active" , active );
+      if ( active ) link.setAttribute( "aria-current" , "page" );
+      else link.removeAttribute( "aria-current" );
+    } );
   },
 
   // Changing screen reloads nothing, so nothing tells a screen reader or the

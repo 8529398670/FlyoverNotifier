@@ -542,6 +542,8 @@ html { scrollbar-gutter: stable; overflow-anchor: auto; }
 
 /* One signed-in screen at a time; nav.js marks the one the hash names. */
 .view:not(.view-active) { display: none; }
+.view-tab { display: flex; flex-direction: column; gap: 1rem; }
+.view-tab:not(.tab-active) { display: none; }
 
 /* A screen is its heading and its cards, one card per job, so each thing on
    it has its own edge. See "Desktop layout" in references/frontend.md.
@@ -669,7 +671,7 @@ body:has(.view-active #zone-form-card:not([hidden])) .toast-container { margin-b
 .map-tool.is-on { background: var(--bs-primary); color: #ffffff; }
 /* The form in a zone's row, inside the list's own card. */
 #all-zones .card { margin-top: 0.5rem; box-shadow: none; }
-#all-zones > li + li { padding-top: 1rem; border-top: 1px solid var(--app-border); }
+.alert-rows > li + li { padding-top: 1rem; border-top: 1px solid var(--app-border); }
 /* On a phone every row of buttons and boxes fills the width. */
 .zone-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.5rem; }
 .zone-switch > * { flex: 1 1 100%; }

@@ -34,17 +34,20 @@ over https.
 
 ## Zones
 
-On a computer everything is on the **Map** screen, in the bar above the map: which
-zone, whether it is on, and a menu for each group of settings. What you change is
-drawn on the map at once and saves itself a moment later, with **Undo** beside
-it. A saved zone moves only after **Place**, **Move on map**, so a click on the
-map never moves one by accident.
+The **Alerts** page lists every zone and plane alert you have, on any screen
+size, with a filter for each kind and for a word in the name. **Alert settings**
+on a zone opens its settings in the list, and **Show on map** goes to it.
+**History** is the page's other tab.
 
-On a phone, or in a window narrower than 992 pixels, there are two screens. The
-**Zones** screen lists every zone you have, and **Show on map** goes to one. The
-Map screen shows the aircraft, with all your zones drawn on it. **Alert
-settings** on a zone opens its settings in the list, and **Change** shows them
-beside the map, with where it is.
+On a computer the **Map** screen has the same settings in the bar above the map:
+which zone, whether it is on, and a menu for each group. What you change is drawn
+on the map at once and saves itself a moment later, with **Undo** beside it. A
+saved zone moves only after **Place**, **Move on map**, so a click on the map
+never moves one by accident.
+
+On a phone, or in a window narrower than 992 pixels, the Map screen shows the
+aircraft with all your zones drawn on it, and **Change** on a zone shows its
+settings beside the map, with where it is.
 
 **Add a zone** starts a new one, which is kept once you press **Save zone**. On a
 phone it asks in three steps:
@@ -314,7 +317,7 @@ form filled in with its callsign, airline, registration, type or class.
 - Each has its own ways to notify you, urgency, sound, quiet hours and switch. A
   zone's alert times and quiet hours do not apply to it.
 - Large distances cover more sky, which can make positions update less often.
-- The alerts are listed under **History** with the others, with **Replay**
+- The alerts are listed under **Alerts → History** with the others, with **Replay**
   and **Live**.
 
 ### Alerts for an airport
@@ -343,7 +346,7 @@ busy airport that can be hundreds of alerts a day.
 
 ### Replaying an alert
 
-**Replay**, beside each alert under **History**, plays the flight on a map:
+**Replay**, beside each alert under **Alerts → History**, plays the flight on a map:
 the path predicted when you were alerted (dashed red), where it really flew
 (teal), and how near it came, and when.
 

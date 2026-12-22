@@ -336,8 +336,8 @@ const App = {
       Dom.show( Dom.get( "analysis-panel" ) , true );
       loading.push( units.then( () => Analysis.init() ) );
       Alerts.init( me );
+      AlertsPage.init();
       // After the map, whose zones and units it uses.
-      Dom.show( Dom.get( "plane-alerts-panel" ) , true );
       loading.push( mapped.then( () => PlaneAlerts.init() ) );
       loading.push( SourceKeys.init( me , this.isAdmin( me ) ) );
       loading.push( PlaceProviders.init( me , this.isAdmin( me ) ) );

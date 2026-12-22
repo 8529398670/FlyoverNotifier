@@ -1,4 +1,4 @@
-// History: every aircraft the person was warned about.
+// History, a tab of the Alerts screen: every aircraft the person was warned about.
 const Alerts = {
   // The ids of those whose aircraft is in the air now, asked for again every
   // minute while the screen is open.
@@ -12,8 +12,12 @@ const Alerts = {
     Pager.sortable( "alerts-table" , () => this.refresh() );
     Changes.watch( "flyover_alerts" , { screen: "alerts" , refresh: () => this.refresh() } );
     window.setInterval( () => {
-      if ( Nav.current() === "alerts" && !document.hidden ) this.askFlying();
+      if ( Nav.current() === "alerts" && Nav.tab === "history" && !document.hidden ) this.askFlying();
     } , this.flyingMs );
+    // Its aircraft may have landed since the tab was last open.
+    window.addEventListener( "nav" , ( event ) => {
+      if ( event.detail.screen === "alerts" && Nav.tab === "history" ) this.askFlying();
+    } );
     return this.refresh();
   },
 

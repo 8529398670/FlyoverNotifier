@@ -42,9 +42,7 @@ nav:
   appearance: "Appearance"
   shortcuts: "Shortcuts"
   map: "Map"
-  zones: "Zones"
-  plane_alerts: "Alerts"
-  alerts: "History"
+  alerts: "Alerts"
   analysis: "Analysis"
   notifications: "Notifications"
   source_keys: "Aircraft sources"
@@ -1175,12 +1173,12 @@ places:
   # The last line under the suggestions: asks for the full search.
   full: "Search for \"{query}\""
 
-# Zones: the Zones screen and the form beside the map (static/js/zones.js,
+# Zones: their list on the Alerts screen and the form beside the map (static/js/zones.js,
 # alert_times.js).
 zones:
   heading: "Zones"
   empty: "No zones yet. Add a place to watch."
-  # Under the Zones screen's heading. {on} is how many are switched on.
+  # Over the zones on the Alerts screen. {on} is how many are switched on.
   count: "Zones: {count}, {on} switched on."
   see_all: "See all your zones"
   show_button: "Show on map"
@@ -1322,7 +1320,7 @@ zones:
   when_started: "Only for a while"
   when_any_help: "Watched all the time, whether or not this page is open."
   when_times_help: "For aircraft that reach it in these times. You can still press Go on the zone at any other time."
-  when_started_help: "Starts when you save and stops by itself, up to 24 hours later. Turn it on from its row on the Zones screen to start it again."
+  when_started_help: "Starts when you save and stops by itself, up to 24 hours later. Turn it on from its row under Alerts to start it again."
   # The same where settings save by themselves, with a Start button under it.
   when_started_bar_help: "Off until you press Start. It stops by itself, up to 24 hours later."
   when_running_help: "Alerting until {time}. Change the length to start again from now."
@@ -1381,12 +1379,12 @@ ways:
 
 # Chosen aircraft (static/js/plane_alerts.js).
 plane_alerts:
-  heading: "Alerts"
+  heading: "Plane alerts"
   description: "Get told when an aircraft you choose comes near your zones, even one you could not hear, or uses an airport."
-  empty: "No alerts yet. Add one here, or click any aircraft on the map."
-  add_button: "Add an alert"
-  new_title: "New alert"
-  edit_title: "Change alert"
+  empty: "No plane alerts yet. Add one here, or click any aircraft on the map."
+  add_button: "Add a plane alert"
+  new_title: "New plane alert"
+  edit_title: "Change plane alert"
   match_help: "Fill in at least one. An aircraft has to match everything you fill in. Separate several entries with commas: any one of them is enough. * stands for anything, ? for one character."
   callsigns_label: "Callsign"
   callsigns_placeholder: "JIA5420, RCH*"
@@ -1456,7 +1454,16 @@ plane_alerts:
 # (server/flyover/message.go). {aircraft} is a name and a type, such as
 # "RCH123 (C-17A Globemaster III)".
 alerts:
-  heading: "History"
+  heading: "Alerts"
+  # The two tabs, and what a screen reader calls them.
+  tabs_label: "Alerts"
+  tab_active: "Active"
+  tab_history: "History"
+  active_description: "Everything that can alert you: zones you watch, and planes you follow."
+  find_label: "Search zones and plane alerts"
+  kind_label: "What to show"
+  kind_all: "Zones and plane alerts"
+  none_match: "Nothing here matches that."
   description: "What you were warned about, as it was predicted then."
   search_label: "Search by aircraft, type or place"
   empty: "No alerts yet."

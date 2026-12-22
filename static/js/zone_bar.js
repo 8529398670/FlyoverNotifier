@@ -1,15 +1,16 @@
 // The toolbar over the map on a wide screen: which zone, whether it is on, and
-// a menu for each group of its settings. The Zones screen is not shown there.
+// a menu for each group of its settings.
 //
-// The menus hold the same controls as the form beside the map on a phone:
-// layOut moves them between the two, so there is one of each, and zones.js
-// fills and reads them wherever they are.
+// The menus hold the same controls as the form, which is beside the map on a
+// phone and in a zone's row on the Alerts screen: layOut moves them between the
+// two, so there is one of each, and zones.js fills and reads them wherever they
+// are. They are in the toolbar only while the map is showing.
 //
 // A zone is always chosen here (Zones.draft), and what is changed saves itself
 // a moment later. A new zone waits for Save.
 const ZoneBar = {
   wide: window.matchMedia( "(min-width: 992px)" ),
-  // Laid out as a toolbar: wide, and past Zones.init.
+  // Laid out as a toolbar: see wanted, and past Zones.init.
   on: false,
   // Where each group of controls goes back to, in the order of the form.
   homes: [],
@@ -52,9 +53,8 @@ const ZoneBar = {
     Dom.onPress( Dom.get( "zone-watch-start" ) , () => this.start() );
     Dom.onPress( Dom.get( "zone-watch-stop" ) , () => Zones.watch( Zones.draft.id , 0 ) );
     window.addEventListener( "nav" , ( event ) => {
-      if ( !this.on || event.detail.screen === "map" ) return;
-      if ( this.moving ) this.move( false );
-      this.flush();
+      if ( this.on && this.moving && event.detail.screen !== "map" ) this.move( false );
+      this.layOut();
     } );
     document.addEventListener( "visibilitychange" , () => { if ( document.hidden ) this.flush(); } );
     Fresh.holdWhile( () => this.on && ( this.dirty || this.flushing !== null ) );
@@ -64,8 +64,12 @@ const ZoneBar = {
 
   // ---- where the controls are
 
+  wanted() {
+    return this.wide.matches && Nav.current() === "map";
+  },
+
   place() {
-    this.on = this.wide.matches;
+    this.on = this.wanted();
     const inBar = [ ...this.homes ];
     // The name goes over the place, which comes first in the form.
     if ( this.on ) inBar.sort( ( a , b ) => ( b.name === "name" ) - ( a.name === "name" ) );
@@ -74,16 +78,16 @@ const ZoneBar = {
       ( this.on ? document.querySelector( '[data-zone-menu="' + menu + '"]' ) : home ).appendChild( group );
     } );
     Dom.show( Dom.get( "zone-bar" ) , this.on );
-    Nav.move( "/zones" , this.on ? "/map" : null );
   },
 
-  // The window crossed the width where the toolbar starts.
+  // The window crossed the width where the toolbar starts, or another screen
+  // was opened. Going to the map it is done when this returns; leaving it, what
+  // was changed is saved first.
   async layOut() {
-    if ( this.on === this.wide.matches ) return;
-    // Back to the phone's two screens: nothing stays open but a new zone, or
-    // changes that could not be saved.
+    if ( this.on === this.wanted() ) return;
+    // Nothing stays open but a new zone, or changes that could not be saved.
     const kept = this.on && ( !Zones.draft || !Zones.draft.id || !await this.flush() );
-    if ( this.on === this.wide.matches ) return;
+    if ( this.on === this.wanted() ) return;
     const draft = Zones.draft;
     const unsaved = !this.on && draft && draft.id;
     this.moving = false;
