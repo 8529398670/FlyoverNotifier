@@ -123,7 +123,7 @@ func approaches( aircraft *adsb.Aircraft , to *place , away_m float64 ) ( result
 func ( arrivals *Arrivals ) TookOffFrom( aircraft *adsb.Aircraft , heard []adsb.Heard , helicopter bool , now time.Time ) ( airport *Airport ) {
 	if aircraft.OnGround || aircraft.HasAltitude == false || len( heard ) == 0 || now.Sub( heard[ 0 ].At ) > departedWithin { return }
 	path := append( heard[ :len( heard ):len( heard ) ] , adsb.Heard{ Fix: adsb.Fix{ Point: geo.Point{ Lat: aircraft.Lat , Lon: aircraft.Lon } , At: aircraft.SeenAt } , AltitudeFt: aircraft.AltitudeFt , HasAltitude: true } )
-	if climbedAway( path ) == false { return }
+	if adsb.ClimbedAway( path ) == false { return }
 	airport = nearestOf( arrivals.airports.Held( arrivals.settings.Get().Flyover.AirportsURL ) , path[ 0 ].Point , path[ 0 ].AltitudeFt , helicopter )
 	return
 }

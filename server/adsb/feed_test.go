@@ -61,7 +61,7 @@ func testFeed( t *testing.T ) ( feed *Feed , control *db.Store , fake *service )
 	t.Cleanup( func() { control.Close() } )
 	feed = New( control , config.NewStaticHolder( &config.Config{ Flyover: config.FlyoverSection{
 		Enabled: true , ADSBFiURL: server.URL + "/fi" , FlyItalyURL: server.URL + "/italy" , AirplanesLiveURL: server.URL + "/live",
-		ADSBLolURL: server.URL + "/lol" , ADSBExchangeURL: server.URL + "/exchange",
+		ADSBLolURL: server.URL + "/lol" , ADSBLolTraceURL: server.URL + "/trace" , ADSBExchangeURL: server.URL + "/exchange",
 		OpenSkyURL: server.URL + "/opensky" , OpenSkyTokenURL: server.URL + "/token" , AvioADSBURL: server.URL + "/avio",
 	} } ) )
 	t.Cleanup( feed.Close )

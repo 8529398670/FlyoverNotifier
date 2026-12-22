@@ -753,7 +753,28 @@ body:has(.view-active #zone-form-card:not([hidden])) .toast-container { margin-b
 .flight-badge { display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: var(--app-radius); background: var(--app-nested); color: var(--app-accent-text); }
 .flight-badge.is-coming { background: var(--app-btn-danger); color: var(--app-btn-danger-fg); }
 .flight-badge.is-coming .aircraft-detail { fill: var(--app-btn-danger); }
-@media (max-width: 575.98px) { .flyover-map:has(.flight-popup) .leaflet-control-zoom { visibility: hidden; } }
+.flight-brief { display: none; }
+/* On a phone, a card along the bottom of the map in place of the popup
+   (openSheet in js/flyover_map.js). Folded, it is only what it is, how high
+   and fast, its flight and the links. */
+@media (max-width: 575.98px), (max-height: 499.98px) { .flight-popup { display: none; } }
+.flight-sheet { position: absolute; z-index: 2; right: 0.5rem; bottom: 0.5rem; left: 0.5rem; display: flex; max-width: 26rem; max-height: min(60%, 13rem); margin-inline: auto; border: 1px solid var(--app-border); border-radius: var(--app-radius-lg); background: var(--app-surface); color: var(--app-text); box-shadow: var(--app-shadow-lg); font-size: 0.8125rem; line-height: 1.35; overflow-wrap: anywhere; }
+.flight-sheet.is-open { max-height: calc(100% - 1rem); }
+.map-is-full .flight-sheet { bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+.map-is-full .flight-sheet.is-open { max-height: 70%; }
+.flight-sheet-body { flex: 1; min-width: 0; padding: 0.625rem 0.75rem 0.375rem; overflow-y: auto; overscroll-behavior: contain; }
+/* Outside what scrolls, so closing is always in reach. */
+.flight-sheet-tools { position: absolute; z-index: 1; top: 0; right: 0; display: flex; border-radius: var(--app-radius-lg); background: var(--app-surface); }
+.flight-sheet-tools .btn { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--app-text); }
+.flight-sheet .flight-card { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+.flight-sheet .flight-head { padding-right: 0; }
+.flight-sheet .flight-title { flex: 1; }
+.flight-sheet :is(.flight-name, .flight-model) { padding-right: 5rem; }
+.flight-sheet .flight-links { gap: 0 0.25rem; margin-top: 0.25rem; padding-top: 0; border-top: 0; }
+.flight-sheet .flight-links a { padding-block: 0.375rem; }
+.flight-sheet:not(.is-open) :is(.flight-kinds, .flight-stats, .flight-ahead, .flight-skip, .flight-alert, .flight-time + .flight-time) { display: none; }
+.flight-sheet:not(.is-open) .flight-model { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flight-sheet:not(.is-open) .flight-brief { display: block; font-weight: 600; font-variant-numeric: tabular-nums; }
 .flight-popup .leaflet-popup-scrolled { border: 0; overscroll-behavior: contain; }
 .flight-title { min-width: 0; }
 .flight-name { font-size: 1.0625rem; font-weight: 700; line-height: 1.2; }
@@ -781,7 +802,7 @@ body:has(.view-active #zone-form-card:not([hidden])) .toast-container { margin-b
 .class-groups { display: flex; flex-direction: column; gap: 0.875rem; }
 .class-group > .plane-classes { margin-top: 0.25rem; padding-left: 1.5rem; }
 .plane-classes { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.25rem 1rem; }
-.flight-links { display: flex; justify-content: space-between; gap: 0.5rem; margin-top: 0.75rem; padding-top: 0.625rem; border-top: 1px solid var(--app-border); font-size: 0.75rem; font-weight: 600; }
+.flight-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem; margin-top: 0.75rem; padding-top: 0.625rem; border-top: 1px solid var(--app-border); font-size: 0.75rem; font-weight: 600; }
 .flight-links a { text-decoration: none; }
 .flight-links a:is(:hover, :focus-visible) { text-decoration: underline; }
 /* One aircraft (js/aircraft_icons.js), turned to its track. On the map it is

@@ -28,6 +28,16 @@ func TestATrackBeginsWhereTheAircraftLeftTheGround( t *testing.T ) {
 	}
 }
 
+func TestATrackThatOnlyGoesPastIsNoTakeoff( t *testing.T ) {
+	for body , want := range map[ string ]bool{
+		`{"path":[[100,41.9,-87.9,304,271,false],[160,41.9,-88,304,269,false],[900,41.9,-89,1200,269,false]]}`: false,
+		`{"path":[[100,41.9,-87.9,304,271,false],[160,41.9,-88,609,269,false]]}`: true,
+		`{"path":[[100,41.9,-87.9,0,271,true],[160,41.9,-88,304,269,false]]}`: true,
+	} {
+		if departure , _ , _ := parseTrack( strings.NewReader( body ) ); departure.Climbed != want { t.Fatalf( "%s: %+v" , body , departure ) }
+	}
+}
+
 func TestATrackIsAskedForOnceAndLeavesCredits( t *testing.T ) {
 	feed , control , fake := testFeed( t )
 	plane := &Aircraft{ Hex: "abc123" , Flight: "ENY3747" }

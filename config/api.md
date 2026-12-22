@@ -4671,6 +4671,8 @@ The airports it goes between, when it took off, about when it will land and the 
 | `departed_at` | string (date-time) or null | yes |  | When it took off, or null when not known. |
 | `departed_estimated` | boolean | yes |  | True when departed_at is worked out from the distance flown, because the takeoff was not seen. |
 | `destination` | [`Airport`](#airport) or null | yes |  | Where it is expected to land, or null when not known: by the published route, else the airport it is coming in to land at. Either airport can be known without the other. |
+| `first_heard_at` | string (date-time) or null | yes |  | When it was first heard on this flight, already in the air. Null when its origin or takeoff is known, or when nothing is. |
+| `first_heard_near` | [`Airport`](#airport) or null | yes |  | The larger airport nearest to where that was, to say roughly where: it need not have left from there. |
 | `hex` | string | yes |  |  |
 | `lands_at` | string (date-time) or null | yes |  | When it should land, estimated from the distance left and its speed. Not the airline's schedule. Null when not known. |
 | `origin` | [`Airport`](#airport) or null | yes |  | Where it left from, or null when not known: by the published route of an airline flight, unless the aircraft is plainly not flying it, else the airport it was seen to take off from. |

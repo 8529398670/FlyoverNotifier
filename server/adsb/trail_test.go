@@ -5,6 +5,8 @@ import (
 	time "time"
 )
 
+func never( Departure ) ( result bool ) { return }
+
 func TestATrailKeepsTheTurnsAndEndsOnTheGround( t *testing.T ) {
 	feed , _ , _ := testFeed( t )
 	start := time.Now().Add( -time.Minute )
@@ -24,12 +26,12 @@ func TestATrailKeepsTheTurnsAndEndsOnTheGround( t *testing.T ) {
 	report( 5 , 90 , false )
 	report( 10 , 100 , false )
 	last := report( 15 , 101 , false )
-	_ , _ , trail := feed.Flown( last , choice )
+	_ , _ , trail := feed.Flown( last , choice , never )
 	if len( trail ) != 2 || trail[ 1 ].At != start.Add( 10 * time.Second ) { t.Fatalf( "%+v" , trail ) }
 
 	report( 20 , 101 , true )
 	next := report( 25 , 101 , false )
-	if _ , _ , trail = feed.Flown( next , choice ); len( trail ) != 0 { t.Fatalf( "the last flight is still there: %+v" , trail ) }
+	if _ , _ , trail = feed.Flown( next , choice , never ); len( trail ) != 0 { t.Fatalf( "the last flight is still there: %+v" , trail ) }
 }
 
 func TestATrailGoesOnWhereTheTrackEnds( t *testing.T ) {
@@ -37,7 +39,7 @@ func TestATrailGoesOnWhereTheTrackEnds( t *testing.T ) {
 	track := []Fix{ at( 100 ) , at( 200 ) }
 	own := []heard{ { Fix: at( 150 ) , source: "a" } , { Fix: at( 205 ) , source: "a" } , { Fix: at( 215 ) , source: "a" } , { Fix: at( 218 ) , source: "b" } , { Fix: at( 220 ) , source: "a" } }
 	seconds := []int64{}
-	for _ , fix := range joined( track , own ) { seconds = append( seconds , fix.At.Unix() ) }
+	for _ , fix := range joined( track , SourceOpenSky , own ) { seconds = append( seconds , fix.At.Unix() ) }
 	want := []int64{ 100 , 200 , 215 , 220 }
 	if len( seconds ) != len( want ) { t.Fatalf( "%v" , seconds ) }
 	for index := range want {

@@ -36,7 +36,7 @@ func TestTheLegBeingFlownIsPicked( t *testing.T ) {
 func TestARouteItIsNotFlyingIsLeftOut( t *testing.T ) {
 	if flight := Work( overIowa( 265 ) , []Airport{ boston , ohare } , adsb.Departure{} , false , now ); flight.Origin != nil || flight.LandsAt.IsZero() == false { t.Fatalf( "%+v" , flight ) }
 	// Seen taking off somewhere else: the route is wrong, the time is not.
-	first := adsb.Departure{ Point: geo.Point{ Lat: 42.95 , Lon: -87.9 } , At: now.Add( -time.Hour ) , AltitudeFt: 1000 }
+	first := adsb.Departure{ Point: geo.Point{ Lat: 42.95 , Lon: -87.9 } , At: now.Add( -time.Hour ) , AltitudeFt: 1000 , Climbed: true }
 	flight := Work( overIowa( 265 ) , []Airport{ ohare , denver } , first , true , now )
 	if flight.Origin != nil || flight.DepartedAt.Equal( first.At ) == false || flight.DepartedEstimated { t.Fatalf( "%+v" , flight ) }
 }

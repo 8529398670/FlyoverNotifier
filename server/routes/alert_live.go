@@ -186,7 +186,7 @@ func ( handlers *Handlers ) flownSince( aircraft *adsb.Aircraft , choice adsb.Ch
 		fixes = append( fixes , fix )
 	}
 	if begins.Sub( since ) <= liveGap { return }
-	_ , _ , trail := handlers.Feed.Flown( aircraft , choice )
+	_ , _ , trail := handlers.Feed.Flown( aircraft , choice , func( adsb.Departure ) bool { return true } )
 	earlier := []models.ReplayFix{}
 	for _ , each := range trail {
 		if each.At.After( since ) && each.At.Before( begins ) { earlier = append( earlier , models.ReplayFix{ Point: each.Point , At: each.At.UTC() } ) }

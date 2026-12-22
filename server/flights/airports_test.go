@@ -5,6 +5,7 @@ import (
 	httptest "net/http/httptest"
 	testing "testing"
 
+	adsb "flyovernotifier/server/adsb"
 	geo "flyovernotifier/server/geo"
 )
 
@@ -37,12 +38,17 @@ func TestTheNearestAirport( t *testing.T ) {
 		"high above the sea":         { 39.86 , -104.67 , 6500 , false , "KDEN" },
 		"a helicopter from a pad":    { 33.9001 , -84.5 , 1100 , true , "1GA1" },
 		"a plane over a pad":         { 33.9001 , -84.5 , 1100 , false , "" },
+		"no height, right there":  { 39.08 , -84.21 , adsb.UnknownHeight , false , "I69" },
+		"no height, further off": { 39.11 , -84.21 , adsb.UnknownHeight , false , "" },
 		"a closed field":             { 40 , -84 , 900 , false , "" },
 	} {
 		got := ""
 		if found := airports.Nearest( server.URL , geo.Point{ Lat: each.lat , Lon: each.lon } , each.feet , each.helicopter ); found != nil { got = found.Code }
 		if got != each.want { t.Errorf( "%s: %q, not %q" , name , got , each.want ) }
 	}
+	places := airports.Held( server.URL )
+	if near := around( places , geo.Point{ Lat: 34 , Lon: -84.3 } ); near == nil || near.City != "Atlanta" { t.Errorf( "%+v" , near ) }
+	if near := around( places , geo.Point{ Lat: 39.08 , Lon: -84.21 } ); near != nil { t.Errorf( "a small field says little: %+v" , near ) }
 	if asked != 1 { t.Fatalf( "read %d times" , asked ) }
 	if airports.Nearest( "" , geo.Point{ Lat: 39.08 , Lon: -84.21 } , 997 , false ) != nil { t.Fatal( "it is switched off" ) }
 }

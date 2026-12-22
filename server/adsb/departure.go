@@ -24,9 +24,11 @@ const (
 	// trackTimeout is short because someone is waiting for the answer.
 	trackTimeout = 6 * time.Second
 	// departureKept is how long a track is believed for the same callsign,
-	// and departureMissed how long until one that failed is tried again.
+	// departureMissed how long until one that failed is tried again, and
+	// departureYoung the same for one of a flight that has only begun.
 	departureKept   = 2 * time.Hour
 	departureMissed = 10 * time.Minute
+	departureYoung  = 2 * time.Minute
 	// trackStale is how old a track has to be to be asked for again, when the
 	// feed did not hear the aircraft from then on.
 	trackStale = 10 * time.Minute
@@ -39,6 +41,9 @@ type Departure struct {
 	geo.Point
 	At         time.Time
 	AltitudeFt float64
+	// Climbed is whether it was on the ground there, or went up from there as
+	// one does that is taking off.
+	Climbed bool
 }
 
 type departureID struct {
@@ -94,6 +99,8 @@ func ( feed *Feed ) Departure( aircraft *Aircraft , since time.Time ) ( departur
 	}
 	kept := departureMissed
 	if found { kept = departureKept }
+	// Too soon to tell whether it is climbing.
+	if found && departure.Climbed == false && now.Sub( departure.At ) < ClimbWithin { kept = departureYoung }
 	feed.tracks.known[ id ] = departureAnswer{ departure , path , found , now , now.Add( kept ) }
 	return
 }
@@ -157,6 +164,7 @@ func parseTrack( body io.Reader ) ( departure Departure , path []Fix , found boo
 	}{}
 	if json.NewDecoder( io.LimitReader( body , maxAnswerBytes ) ).Decode( &answer ) != nil { return }
 	flying := false
+	heights := []Heard{}
 	for _ , place := range answer.Path {
 		if len( place ) < 6 { continue }
 		at , at_ok := place[ 0 ].( float64 )
@@ -166,19 +174,21 @@ func parseTrack( body io.Reader ) ( departure Departure , path []Fix , found boo
 		point := geo.Point{ Lat: lat , Lon: lon }
 		if point.Valid() == false { continue }
 		fix := Fix{ point , time.Unix( int64( at ) , 0 ) }
+		height , height_ok := place[ 3 ].( float64 )
+		ground , _ := place[ 5 ].( bool )
+		if ground == false { heights = append( heights , Heard{ fix , height * feetPerMeter , height_ok } ) }
 		if flying {
 			path = append( path , fix )
 			continue
 		}
-		height , height_ok := place[ 3 ].( float64 )
-		ground , _ := place[ 5 ].( bool )
 		flying = ground == false && ( found || height_ok )
 		if flying && found {
 			path = append( path , fix )
 			continue
 		}
 		if ground == false && flying == false { continue }
-		departure , path , found = Departure{ Point: point , At: fix.At , AltitudeFt: height * feetPerMeter } , []Fix{ fix } , true
+		departure , path , found = Departure{ Point: point , At: fix.At , AltitudeFt: height * feetPerMeter , Climbed: ground } , []Fix{ fix } , true
 	}
+	if ClimbedAway( heights ) { departure.Climbed = true }
 	return
 }

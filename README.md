@@ -165,20 +165,25 @@ and the line below it says so.
   under the map, lists them. Green is military, red is on its way to a zone and
   blue is Air Force One. One that reports neither its type nor its class is a
   plain arrowhead.
-- Click an aircraft for what is known about it, and links to its live track,
-  flight details and photos. A link opens in a new tab. Cmd-click, or Ctrl-click
-  on Windows and Linux, opens that tab behind the map: browsers leave that
-  choice to you, not to the page.
+- Click an aircraft for what is known about it, and links to its live track
+  at adsb.fi and at ADS-B Exchange, its page at FlightAware and photos. A link
+  opens in a new tab. Cmd-click, or Ctrl-click on Windows and Linux, opens that
+  tab behind the map: browsers leave that choice to you, not to the page.
 - It also says where the flight is from and to, when it left, about when it
   lands, and the time to impact for each of your zones it is on its way to.
   Times are in your own time zone. Only airline flights have a published route,
   and one that does not match where the aircraft is gets left out. The takeoff
-  comes from OpenSky while at least half of its day's credits are left, and is
-  otherwise worked out from the distance flown ("about"). The landing is always
+  comes from OpenSky, or from adsb.lol when OpenSky does not know it, each while
+  at least half of its requests for the day are left, and is otherwise worked out from the distance flown ("about"). The landing is always
   an estimate, not the airline's schedule.
+- A takeoff nobody received cannot be known: the plane was too low for any
+  receiver nearby, or is military and does not say where it is. It then says when
+  and near which town it was first heard.
+- On a phone the details are a card at the bottom of the map. The arrow shows
+  more, and the X or a tap on the map closes it.
 - While an aircraft is open, a teal line behind it shows where it has been on
-  this flight. It comes from OpenSky, under the same limit as the takeoff, and
-  from the positions this server has heard. Without OpenSky's part it starts
+  this flight. It comes from OpenSky or adsb.lol, as the takeoff does, and
+  from the positions this server has heard. Without their part it starts
   where the server first heard the aircraft.
 - Each moving aircraft has a line for where it is expected to go in the next 4
   minutes. A thick red line is due an alert. A dashed purple one crosses a zone or
@@ -492,7 +497,8 @@ map, rounded to about 10 km, unless it is zoomed far out. Each has a setting,
 empty to switch it off: `flyover.photon_url`, `geoapify_url`, `places_url`
 (Nominatim), and `google_geocode_url` with `google_tiles_url`.
 Opening an aircraft asks
-OpenSky for its track by its address, and GitHub for its
+OpenSky for its track by its address, adsb.lol for its last day by the same
+(`flyover.adsblol_trace_url`, empty to switch it off) when OpenSky did not see it take off, and GitHub for its
 airline's list of routes and the airports on it, from the
 [Virtual Radar Server standing data](https://github.com/vradarserver/standing-data)
 (`flyover.routes_url`, empty to switch it off). When those do not

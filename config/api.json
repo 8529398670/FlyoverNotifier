@@ -12042,6 +12042,25 @@
                         }
                       ]
                     },
+                    "first_heard_at": {
+                      "description": "When it was first heard on this flight, already in the air. Null when its origin or takeoff is known, or when nothing is.",
+                      "format": "date-time",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "first_heard_near": {
+                      "description": "The larger airport nearest to where that was, to say roughly where: it need not have left from there.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Airport"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "hex": {
                       "type": "string"
                     },
@@ -12088,6 +12107,8 @@
                     "departed_at",
                     "departed_estimated",
                     "destination",
+                    "first_heard_at",
+                    "first_heard_near",
                     "hex",
                     "lands_at",
                     "origin",

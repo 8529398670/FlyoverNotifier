@@ -18,13 +18,8 @@ import (
 // off.
 const originTimeout = 8 * time.Second
 
-const (
-	// An aircraft that rises climbLeastFt within climbWithin of being first
-	// heard, without first sinking climbDipFt, was taking off.
-	climbWithin  = 5 * time.Minute
-	climbLeastFt = 700
-	climbDipFt   = 200
-)
+// sameBeginning is how far apart two first sightings of one takeoff can be.
+const sameBeginning = 2 * time.Minute
 
 // Origins finds where one aircraft took off, and the whole flight it is making.
 // It is asked only about aircraft someone is being alerted to or has opened.
@@ -72,8 +67,8 @@ func ( origins *Origins ) Find( hex string , choice adsb.Choice , helicopter boo
 	return
 }
 
-// find asks the surest first: where the flight was first seen, by OpenSky and
-// then by any other source, and then the published routes.
+// find asks the surest first: where the flight was first seen, by OpenSky,
+// adsb.lol and then any other source, and then the published routes.
 func ( origins *Origins ) find( hex string , choice adsb.Choice , helicopter bool ) ( takeoff Takeoff ) {
 	var aircraft *adsb.Aircraft
 	for _ , each := range origins.feed.Aircraft( choice ) {
@@ -81,17 +76,11 @@ func ( origins *Origins ) find( hex string , choice adsb.Choice , helicopter boo
 	}
 	if aircraft == nil { return }
 	settings := origins.settings.Get().Flyover
-	first , seen , _ := origins.feed.Flown( aircraft , choice )
+	places := origins.airports.Load( settings.AirportsURL )
+	first , seen , _ := origins.began( aircraft , choice , places , helicopter )
 	if seen {
-		if airport := origins.airports.Nearest( settings.AirportsURL , first.Point , first.AltitudeFt , helicopter ); airport != nil {
+		if airport := leftFrom( places , first , helicopter ); airport != nil {
 			takeoff = Takeoff{ Airport: airport , At: first.At }
-			return
-		}
-	}
-	// Where this server first heard it says nothing when OpenSky saw it before.
-	if heard := origins.feed.Heard( hex , choice , time.Time{} ); seen == false && climbedAway( heard ) {
-		if airport := origins.airports.Nearest( settings.AirportsURL , heard[ 0 ].Point , heard[ 0 ].AltitudeFt , helicopter ); airport != nil {
-			takeoff = Takeoff{ Airport: airport , At: heard[ 0 ].At }
 			return
 		}
 	}
@@ -108,13 +97,13 @@ func ( origins *Origins ) find( hex string , choice adsb.Choice , helicopter boo
 // in to land at.
 func ( origins *Origins ) Flight( aircraft *adsb.Aircraft , choice adsb.Choice , helicopter bool ) ( flight Flight , trail []adsb.Fix ) {
 	settings := origins.settings.Get().Flyover
-	first , seen , trail := origins.feed.Flown( aircraft , choice )
-	// Where this server first heard it says nothing when OpenSky saw it before.
-	if heard := origins.feed.Heard( aircraft.Hex , choice , time.Time{} ); aircraft.OnGround == false && seen == false && climbedAway( heard ) {
-		first , seen = adsb.Departure{ Point: heard[ 0 ].Point , At: heard[ 0 ].At , AltitudeFt: heard[ 0 ].AltitudeFt } , true
-	}
-	now := time.Now()
 	places := origins.airports.Held( settings.AirportsURL )
+	first , seen , trail := origins.began( aircraft , choice , places , helicopter )
+	defer func() {
+		if seen == false || flight.Origin != nil || flight.DepartedAt.IsZero() == false { return }
+		flight.HeardAt , flight.HeardNear = first.At , around( places , first.Point )
+	}()
+	now := time.Now()
 	by := func( route []Airport ) ( result Flight ) {
 		result = observed( Work( aircraft , route , first , seen , now ) , places , aircraft , first , seen , helicopter , now )
 		return
@@ -126,12 +115,59 @@ func ( origins *Origins ) Flight( aircraft *adsb.Aircraft , choice adsb.Choice ,
 	return
 }
 
+// began is where the aircraft's flight was first seen by anyone, and its trail.
+func ( origins *Origins ) began( aircraft *adsb.Aircraft , choice adsb.Choice , places []place , helicopter bool ) ( first adsb.Departure , seen bool , trail []adsb.Fix ) {
+	if aircraft.OnGround { return }
+	first , seen , trail = origins.feed.Flown( aircraft , choice , func( found adsb.Departure ) ( tookOff bool ) {
+		// Without any airports there is nothing to find out.
+		tookOff = len( places ) == 0 || leftFrom( places , withNow( found , aircraft ) , helicopter ) != nil
+		return
+	} )
+	first , seen = withHeard( first , seen , origins.feed.Heard( aircraft.Hex , choice , time.Time{} ) )
+	if seen { first = withNow( first , aircraft ) }
+	return
+}
+
+// withHeard is the earlier of what others and this server first saw of a
+// flight. When both saw its beginning, either can tell that it was climbing.
+func withHeard( first adsb.Departure , seen bool , heard []adsb.Heard ) ( result adsb.Departure , ok bool ) {
+	result , ok = first , seen
+	if len( heard ) == 0 { return }
+	own := heard[ 0 ]
+	climbed := adsb.ClimbedAway( heard )
+	switch {
+	case seen == false || own.At.Before( first.At ):
+		result , ok = adsb.Departure{ Point: own.Point , At: own.At , AltitudeFt: own.AltitudeFt , Climbed: climbed } , true
+		if own.HasAltitude == false { result.AltitudeFt = adsb.UnknownHeight }
+	case climbed && own.At.Sub( first.At ) <= sameBeginning:
+		result.Climbed = true
+	}
+	return
+}
+
+// withNow is a beginning with what the aircraft does now, which is all that
+// shows it is climbing when it has only just begun.
+func withNow( first adsb.Departure , aircraft *adsb.Aircraft ) ( result adsb.Departure ) {
+	result = first
+	if aircraft.SeenAt.Sub( first.At ) > sameBeginning { return }
+	if aircraft.HasVector && aircraft.RateFpm >= adsb.ClimbingFpm { result.Climbed = true }
+	return
+}
+
+// leftFrom is the airport a flight that was first seen there took off from, or
+// nil. One that was not climbing may only have come back into hearing beside
+// an airport, on its way past.
+func leftFrom( places []place , first adsb.Departure , helicopter bool ) ( airport *Airport ) {
+	if first.Climbed { airport = nearestOf( places , first.Point , first.AltitudeFt , helicopter ) }
+	return
+}
+
 // observed adds what the aircraft was seen to do to a flight. A route that
 // begins somewhere else than it took off is dropped.
 func observed( flight Flight , places []place , aircraft *adsb.Aircraft , first adsb.Departure , seen bool , helicopter bool , now time.Time ) ( result Flight ) {
 	result = flight
 	if seen {
-		if from := nearestOf( places , first.Point , first.AltitudeFt , helicopter ); from != nil {
+		if from := leftFrom( places , first , helicopter ); from != nil {
 			if result.Origin == nil || geo.Distance( result.Origin.Point , from.Point ) > takeoffWithinM { result = Flight{ Origin: from } }
 			result.DepartedAt , result.DepartedEstimated = first.At , false
 		}
@@ -143,22 +179,6 @@ func observed( flight Flight , places []place , aircraft *adsb.Aircraft , first 
 	if to == nil { return }
 	result.Destination = to
 	if left := flyingTime( aircraft , geo.Distance( geo.Point{ Lat: aircraft.Lat , Lon: aircraft.Lon } , to.Point ) , 0 , 0 ); left > 0 { result.LandsAt = now.Add( left ).Round( time.Second ) }
-	return
-}
-
-// climbedAway is whether the first reports are of a takeoff: an aircraft first
-// heard low beside an airport may as well be landing there or passing by.
-func climbedAway( heard []adsb.Heard ) ( result bool ) {
-	if len( heard ) == 0 || heard[ 0 ].HasAltitude == false { return }
-	for _ , each := range heard[ 1: ] {
-		if each.At.Sub( heard[ 0 ].At ) > climbWithin { break }
-		if each.HasAltitude == false { continue }
-		if each.AltitudeFt < heard[ 0 ].AltitudeFt - climbDipFt { return }
-		if each.AltitudeFt >= heard[ 0 ].AltitudeFt + climbLeastFt {
-			result = true
-			return
-		}
-	}
 	return
 }
 

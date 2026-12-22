@@ -47,26 +47,33 @@ type heard struct {
 // without where it is now, and where that flight was first seen. It is
 // OpenSky's track, when there is one and the person wants that source, and
 // after it what the feed has heard itself from the sources they admit. The
-// second part is all there is when OpenSky has nothing.
-func ( feed *Feed ) Flown( aircraft *Aircraft , choice Choice ) ( first Departure , seen bool , trail []Fix ) {
+// second part is all there is when nothing else is known. tookOff is whether
+// something first seen there was taking off: when OpenSky's was not, adsb.lol
+// is asked too, and its trace is used if it goes back further.
+func ( feed *Feed ) Flown( aircraft *Aircraft , choice Choice , tookOff func( Departure ) bool ) ( first Departure , seen bool , trail []Fix ) {
 	if aircraft.OnGround { return }
 	own := feed.heardOf( aircraft.Hex , choice )
+	since := aircraft.SeenAt
+	if len( own ) > 0 { since = own[ 0 ].At }
 	if choice.Admits( SourceOpenSky ) {
-		since := aircraft.SeenAt
-		if len( own ) > 0 { since = own[ 0 ].At }
 		var path []Fix
 		first , path , seen = feed.Departure( aircraft , since )
 		trail = slices.Clone( path )
 	}
-	trail = joined( trail , own )
+	source := SourceOpenSky
+	if choice.Admits( SourceADSBLol ) && ( seen == false || tookOff( first ) == false ) {
+		if earlier , path , traced := feed.Traced( aircraft , since ); traced && ( seen == false || earlier.At.Before( first.At ) ) {
+			first , seen , source , trail = earlier , true , SourceADSBLol , slices.Clone( path )
+		}
+	}
+	trail = joined( trail , source , own )
 	trail = slices.DeleteFunc( trail , func( each Fix ) bool { return each.At.Before( aircraft.SeenAt ) == false } )
 	return
 }
 
-// joined is a track followed by what was heard after it ended.
-func joined( track []Fix , own []heard ) ( trail []Fix ) {
+// joined is a source's track followed by what was heard after it ended.
+func joined( track []Fix , source string , own []heard ) ( trail []Fix ) {
 	trail = track
-	source := SourceOpenSky
 	for _ , each := range own {
 		if len( trail ) > 0 {
 			gap := each.At.Sub( trail[ len( trail ) - 1 ].At )

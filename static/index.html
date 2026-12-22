@@ -837,6 +837,13 @@
                       <button id="follow-turn" type="button" class="btn map-tool" data-write hidden><span class="map-north" aria-hidden="true"><i class="bi bi-caret-up-fill"></i><span data-i18n="map.north"></span></span></button>
                       <button id="follow-center" type="button" class="btn map-tool" data-write hidden data-i18n-attr="aria-label:map.follow_center,title:map.follow_center"><i class="bi bi-pin-map" aria-hidden="true"></i></button>
                     </div>
+                    <div id="flight-sheet" class="flight-sheet" role="region" data-i18n-attr="aria-label:map.sheet_label" hidden>
+                      <div class="flight-sheet-tools">
+                        <button id="flight-sheet-more" type="button" class="btn" aria-expanded="false" aria-controls="flight-sheet-body"><i class="bi bi-chevron-up" aria-hidden="true"></i></button>
+                        <button id="flight-sheet-close" type="button" class="btn" data-i18n-attr="aria-label:nav.close,title:nav.close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                      </div>
+                      <div id="flight-sheet-body" class="flight-sheet-body"></div>
+                    </div>
                   </div>
                   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                     <p id="map-status" class="small text-body-secondary mb-0" role="status"></p>

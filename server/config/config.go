@@ -225,6 +225,7 @@ type FlyoverSection struct {
 	TrafficDays      int    `yaml:"traffic_days"`
 	ADSBFiURL        string `yaml:"adsbfi_url"`
 	ADSBFiAircraftURL string `yaml:"adsbfi_aircraft_url"`
+	ADSBLolTraceURL   string `yaml:"adsblol_trace_url"`
 	FlyItalyURL      string `yaml:"flyitaly_url"`
 	AirplanesLiveURL string `yaml:"airplaneslive_url"`
 	ADSBLolURL       string `yaml:"adsblol_url"`
@@ -890,6 +891,7 @@ func ( file *File ) Validate() ( err error ) {
 	check( file.Flyover.HistoryDays >= 1 && file.Flyover.HistoryDays <= 365 , "flyover.history_days must be 1-365, got %d" , file.Flyover.HistoryDays )
 	check( file.Flyover.TrafficDays >= 7 && file.Flyover.TrafficDays <= 365 , "flyover.traffic_days must be 7-365, got %d" , file.Flyover.TrafficDays )
 	check( validSourceURL( file.Flyover.ADSBFiURL ) , "flyover.adsbfi_url must be an http(s) address" )
+	check( file.Flyover.ADSBLolTraceURL == "" || validSourceURL( file.Flyover.ADSBLolTraceURL ) , "flyover.adsblol_trace_url must be empty or an http(s) address" )
 	check( file.Flyover.ADSBFiAircraftURL == "" || validSourceURL( file.Flyover.ADSBFiAircraftURL ) , "flyover.adsbfi_aircraft_url must be empty or an http(s) address" )
 	check( validSourceURL( file.Flyover.FlyItalyURL ) , "flyover.flyitaly_url must be an http(s) address" )
 	check( validSourceURL( file.Flyover.AirplanesLiveURL ) , "flyover.airplaneslive_url must be an http(s) address" )

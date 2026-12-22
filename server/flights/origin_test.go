@@ -29,14 +29,41 @@ func TestOnlyAClimbIsATakeoff( t *testing.T ) {
 			one.At = now.Add( time.Duration( index ) * time.Minute )
 			heard = append( heard , one )
 		}
-		if got := climbedAway( heard ); got != each.want { t.Errorf( "%s: %v" , name , got ) }
+		if got := adsb.ClimbedAway( heard ); got != each.want { t.Errorf( "%s: %v" , name , got ) }
 	}
+}
+
+func TestTheEarliestSightingBeginsAFlight( t *testing.T ) {
+	at := func( minutes int , feet float64 ) ( heard adsb.Heard ) {
+		heard = adsb.Heard{ AltitudeFt: feet , HasAltitude: true }
+		heard.At = now.Add( time.Duration( minutes ) * time.Minute )
+		return
+	}
+	climbing := []adsb.Heard{ at( 0 , 1000 ) , at( 1 , 2000 ) }
+	other := func( minutes int ) ( first adsb.Departure ) { first.At = now.Add( time.Duration( minutes ) * time.Minute ); return }
+	for name , each := range map[ string ]struct {
+		first   adsb.Departure
+		seen    bool
+		at      int
+		climbed bool
+	}{
+		"nobody else":           { adsb.Departure{} , false , 0 , true },
+		"another later":         { other( 30 ) , true , 0 , true },
+		"another at that time":  { other( -1 ) , true , -1 , true },
+		"another long before":   { other( -30 ) , true , -30 , false },
+	} {
+		got , ok := withHeard( each.first , each.seen , climbing )
+		if ok == false || got.At.Equal( now.Add( time.Duration( each.at ) * time.Minute ) ) == false || got.Climbed != each.climbed { t.Errorf( "%s: %+v %v" , name , got , ok ) }
+	}
+	if _ , ok := withHeard( adsb.Departure{} , false , nil ); ok { t.Error( "nothing was heard" ) }
+	if withNow( other( -1 ) , &adsb.Aircraft{ SeenAt: now , HasVector: true , RateFpm: 800 } ).Climbed == false { t.Error( "it has just left" ) }
+	if withNow( other( -30 ) , &adsb.Aircraft{ SeenAt: now , HasVector: true , RateFpm: 800 } ).Climbed { t.Error( "it climbs long after" ) }
 }
 
 func TestWhatWasSeenFillsInTheFlight( t *testing.T ) {
 	places := daytonPlaces( t )
 	day , mgy := &places[ 0 ].Airport , &places[ 2 ].Airport
-	seen := adsb.Departure{ Point: mgy.Point , At: now.Add( -20 * time.Minute ) , AltitudeFt: 1300 }
+	seen := adsb.Departure{ Point: mgy.Point , At: now.Add( -20 * time.Minute ) , AltitudeFt: 1300 , Climbed: true }
 	cruising := placed( day.Point , 180 , 12 , 3500 , 90 , 0 )
 	landing := placed( day.Point , 90 , 6 , 2900 , 270 , -750 )
 
@@ -46,6 +73,10 @@ func TestWhatWasSeenFillsInTheFlight( t *testing.T ) {
 	flight = observed( Flight{} , places , landing , adsb.Departure{} , false , false , now )
 	if flight.Origin != nil || flight.Destination == nil || flight.Destination.Ident != "KDAY" { t.Fatalf( "only the landing: %+v" , flight ) }
 	if left := flight.LandsAt.Sub( now ); left < 2 * time.Minute || left > 3 * time.Minute { t.Fatalf( "lands in %s" , left ) }
+
+	passing := seen
+	passing.Climbed = false
+	if flight = observed( Flight{} , places , cruising , passing , true , false , now ); flight.Origin != nil || flight.DepartedAt.IsZero() == false { t.Fatalf( "it only flew past: %+v" , flight ) }
 
 	// A published route stays when nothing seen speaks against it.
 	published := Flight{ Origin: &ohare , Destination: &boston , DepartedAt: now.Add( -time.Hour ) , DepartedEstimated: true }

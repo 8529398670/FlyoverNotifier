@@ -136,6 +136,7 @@ const FlyoverMap = {
     this.pathLayer = L.layerGroup().addTo( this.map );
     Dom.get( "map-fit" ).addEventListener( "click" , () => this.fit() );
     this.initFull();
+    this.initSheet();
     this.allPaths = window.localStorage.getItem( this.pathsKey ) !== "off";
     this.paintPaths();
     Dom.get( "map-paths" ).addEventListener( "click" , () => {
@@ -830,19 +831,19 @@ const FlyoverMap = {
     const links = Dom.el( "div" , { class: "flight-links" } );
     const alert = Dom.el( "details" , { class: "flight-alert" , attrs: { "data-write": "" } } );
     marker.popupCard = card;
-    marker.bindPopup( Dom.el( "div" , { children: [ card , alert , links ] } ) , {
+    const content = Dom.el( "div" , { children: [ card , alert , links ] } );
+    marker.bindPopup( content , {
       className: "flight-popup",
       minWidth: 272,
       maxWidth: 272,
-      // Clear of the zoom buttons. A phone has no room beside them, so there
-      // they are hidden while this is open (style.css).
-      autoPanPaddingTopLeft: window.matchMedia( "(max-width: 575.98px)" ).matches ? [ 2 , 8 ] : [ 48 , 8 ],
+      // Clear of the zoom buttons.
+      autoPanPaddingTopLeft: [ 48 , 8 ],
       autoPanPaddingBottomRight: [ 2 , 8 ],
     } );
     // Unfolded it is taller, so it is moved into sight. That puts it in the page
     // again, which loses the focus.
     alert.addEventListener( "toggle" , () => {
-      if ( !alert.open || !marker.isPopupOpen() ) return;
+      if ( !alert.open || !marker.isPopupOpen() || this.sheetMarker === marker ) return;
       const popup = marker.getPopup();
       popup.options.autoPan = true;
       popup.update();
@@ -850,6 +851,8 @@ const FlyoverMap = {
       alert.querySelector( "summary" ).focus( { preventScroll: true } );
     } );
     marker.on( "popupopen" , () => {
+      if ( this.small.matches ) this.openSheet( marker , content );
+      else if ( marker.getPopup().getContent() !== content ) marker.setPopupContent( content );
       links.replaceChildren( ...this.links( marker.aircraft ) );
       alert.open = false;
       alert.replaceChildren( ...this.alertChoices( marker.aircraft ) );
@@ -860,11 +863,13 @@ const FlyoverMap = {
       this.drawTrail( marker );
       this.askFlight( marker );
       this.drawHearable();
+      if ( this.sheetMarker === marker ) this.clearOfSheet( marker );
       // Moved into sight as it opens, and then not again: the map would jump
       // back each time someone scrolled away from it.
       marker.getPopup().options.autoPan = false;
     } );
     marker.on( "popupclose" , () => {
+      if ( this.sheetMarker === marker ) this.closeSheet();
       marker.getPopup().options.autoPan = true;
       this.trailLayer.clearLayers();
       // Once it counts as closed, or another has opened in its place.
@@ -872,8 +877,67 @@ const FlyoverMap = {
     } );
   },
 
+  // ---- the card on a phone
+
+  // A popup there would cover the map, and its close button could leave the
+  // screen with it. So what it holds goes in a card along the bottom of the
+  // map, short until someone asks for more. Leaflet's popup still opens, empty
+  // and out of sight (style.css): it says which aircraft is open, and a tap on
+  // the map closes it.
+  small: window.matchMedia( "(max-width: 575.98px), (max-height: 499.98px)" ),
+  sheetMarker: null,
+
+  initSheet() {
+    Dom.get( "flight-sheet-close" ).addEventListener( "click" , () => this.map.closePopup() );
+    Dom.get( "flight-sheet-more" ).addEventListener( "click" , () => this.unfoldSheet( !Dom.get( "flight-sheet" ).classList.contains( "is-open" ) ) );
+    // Turning a phone on its side can change which of the two it needs.
+    this.small.addEventListener( "change" , () => this.map.closePopup() );
+  },
+
+  unfoldSheet( open ) {
+    const button = Dom.get( "flight-sheet-more" );
+    const label = I18n.get( open ? "map.sheet_less" : "map.sheet_more" );
+    Dom.get( "flight-sheet" ).classList.toggle( "is-open" , open );
+    button.setAttribute( "aria-expanded" , String( open ) );
+    button.setAttribute( "aria-label" , label );
+    button.title = label;
+    button.querySelector( ".bi" ).className = "bi " + ( open ? "bi-chevron-down" : "bi-chevron-up" );
+    Dom.get( "flight-sheet-body" ).scrollTop = 0;
+  },
+
+  openSheet( marker , content ) {
+    this.sheetMarker = marker;
+    marker.getPopup().options.autoPan = false;
+    marker.setPopupContent( Dom.el( "div" ) );
+    Dom.get( "flight-sheet-body" ).replaceChildren( content );
+    this.unfoldSheet( false );
+    Dom.show( Dom.get( "flight-sheet" ) , true );
+  },
+
+  closeSheet() {
+    this.sheetMarker = null;
+    Dom.show( Dom.get( "flight-sheet" ) , false );
+    Dom.get( "flight-sheet-body" ).replaceChildren();
+  },
+
+  // Moves the map when the aircraft is out of sight or under the card.
+  clearOfSheet( marker ) {
+    // Measured where the map is, not where it was going.
+    if ( this.map._panAnim ) this.map._panAnim.stop();
+    const sight = Dom.get( "map-sight" );
+    const [ side , bottom ] = [ sight.clientWidth / 2 , sight.clientHeight / 2 ];
+    const away = this.map.latLngToContainerPoint( marker.getLatLng() ).subtract( this.map.getSize().divideBy( 2 ) );
+    const spot = MapTurn.toScreen( away.x , away.y );
+    const edge = 40;
+    const within = ( value , least , most ) => Math.max( least , Math.min( most , value ) );
+    const x = spot.x - within( spot.x , edge - side , side - edge );
+    const y = spot.y - within( spot.y , edge - bottom , Math.max( edge - bottom , bottom - Dom.get( "flight-sheet" ).offsetHeight - edge ) );
+    if ( x || y ) this.map.panBy( MapTurn.toMap( x , y ) );
+  },
+
   fillPopup( marker ) {
     marker.popupCard.replaceChildren( ...this.popupParts( marker.aircraft ) );
+    if ( this.sheetMarker === marker ) return;
     // Only a popup that grew or shrank has to be placed again.
     const height = marker.popupCard.offsetHeight;
     if ( marker.popupHeight !== height ) marker.getPopup().update();
@@ -903,6 +967,11 @@ const FlyoverMap = {
     entry.asking = false;
     if ( !marker.isPopupOpen() || this.flightKey( marker.aircraft ) !== key ) return;
     this.drawTrail( marker );
+    if ( this.sheetMarker === marker ) {
+      this.fillPopup( marker );
+      if ( !known ) this.clearOfSheet( marker );
+      return;
+    }
     // The first answer makes the popup taller, so it is moved into sight once
     // more.
     const popup = marker.getPopup();
@@ -925,6 +994,14 @@ const FlyoverMap = {
     ];
     const left = times( flight.departed_estimated ? "map.departed_about" : "map.departed" , departed , "map.length_ago" , Date.now() - departed );
     const due = times( "map.lands" , lands , "map.length_ahead" , lands - Date.now() );
+    // Not seen taking off: when and about where it was first heard.
+    if ( flight.first_heard_at ) {
+      const near = flight.first_heard_near;
+      left.push( [
+        I18n.get( "map.first_heard" ).replace( "{time}" , this.clock( Date.parse( flight.first_heard_at ) ) ),
+        near ? I18n.get( "map.first_heard_near" ).replace( "{place}" , () => near.city || near.name ) : "",
+      ].filter( Boolean ).join( " " ) );
+    }
     if ( !flight.origin && !flight.destination ) {
       return note( [ I18n.get( "map.flight_unknown" ) , left.join( ", " ) , due.join( ", " ) ].filter( Boolean ).join( " · " ) );
     }
@@ -972,7 +1049,7 @@ const FlyoverMap = {
   // Where to read more about an aircraft.
   links( aircraft ) {
     const hex = encodeURIComponent( aircraft.hex );
-    const places = [ [ "map.link_track" , "https://globe.adsb.fi/?icao=" + hex ] ];
+    const places = [ [ "map.link_track" , "https://globe.adsb.fi/?icao=" + hex ] , [ "map.link_exchange" , "https://globe.adsbexchange.com/?icao=" + hex ] ];
     if ( aircraft.name.toLowerCase() !== aircraft.hex ) places.push( [ "map.link_flight" , "https://www.flightaware.com/live/flight/" + encodeURIComponent( aircraft.name ) ] );
     // A ~ marks an address that is not the aircraft's own.
     if ( !aircraft.hex.startsWith( "~" ) ) places.push( [ "map.link_photos" , "https://www.planespotters.net/hex/" + hex.toUpperCase() ] );
@@ -1002,7 +1079,11 @@ const FlyoverMap = {
     badge.classList.toggle( "is-coming" , aircraft.passes.length > 0 );
     const title = [ text( "flight-name" , aircraft.name ) ];
     if ( model ) title.push( text( "flight-model" , model ) );
-    if ( kinds ) title.push( text( "flight-model" , kinds ) );
+    if ( kinds ) title.push( text( "flight-model flight-kinds" , kinds ) );
+    const altitude = aircraft.on_ground ? I18n.get( "map.on_ground" ) : aircraft.altitude_ft === null ? I18n.get( "map.altitude_unknown" ) : Units.height( aircraft.altitude_ft );
+    const speed = I18n.get( "map.popup_knots" ).replace( "{knots}" , String( Math.round( aircraft.speed_kt ) ) );
+    // In place of the stats while the card on a phone is folded.
+    title.push( text( "flight-brief" , altitude + " · " + speed ) );
     const parts = [ div( "flight-head" , [ badge , div( "flight-title" , title ) ] ) ];
 
     aircraft.passes.forEach( ( pass ) => parts.push( row( "flight-impact" ,
@@ -1013,10 +1094,9 @@ const FlyoverMap = {
     ] ) ) );
     if ( !this.visiting ) parts.push( this.flightPart( aircraft ) );
 
-    const altitude = aircraft.on_ground ? I18n.get( "map.on_ground" ) : aircraft.altitude_ft === null ? I18n.get( "map.altitude_unknown" ) : Units.height( aircraft.altitude_ft );
     parts.push( div( "flight-stats" , [
       row( "" , I18n.get( "map.popup_altitude" ) , [ altitude ] ),
-      row( "" , I18n.get( "map.popup_speed" ) , [ I18n.get( "map.popup_knots" ).replace( "{knots}" , String( Math.round( aircraft.speed_kt ) ) ) ] ),
+      row( "" , I18n.get( "map.popup_speed" ) , [ speed ] ),
       row( "" , I18n.get( "map.popup_position" ) , [ I18n.get( "map.popup_age" ).replace( "{count}" , String( aircraft.age_seconds ) ) ] ),
     ] ) );
 

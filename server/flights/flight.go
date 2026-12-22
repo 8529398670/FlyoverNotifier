@@ -13,8 +13,8 @@ const (
 	// takeoff there.
 	takeoffWithinM  = 25000
 	takeoffWithinFt = 3500
-	// A first report lower than this above the sea was a takeoff somewhere,
-	// whichever airport it was.
+	// A first report lower than this above the sea, of one that went up from
+	// there, was a takeoff somewhere, whichever airport it was.
 	takeoffBelowFt = 3000
 	// A leg fits when going by way of the aircraft is no further than this
 	// much more than flying it straight.
@@ -42,6 +42,10 @@ type Flight struct {
 	// DepartedEstimated is worked back from the distance, not seen.
 	DepartedAt        time.Time
 	DepartedEstimated bool
+	// HeardAt is when it was first heard on this flight and HeardNear the
+	// airport nearest to there, only for one whose takeoff is not known.
+	HeardAt   time.Time
+	HeardNear *Airport
 	// LandsAt is always an estimate, and zero when there is none.
 	LandsAt time.Time
 }
@@ -59,7 +63,7 @@ func Work( aircraft *adsb.Aircraft , airports []Airport , first adsb.Departure ,
 	if aircraft.OnGround { return }
 	here := geo.Point{ Lat: aircraft.Lat , Lon: aircraft.Lon }
 	switch {
-	case seen && ( first.AltitudeFt < takeoffBelowFt || ( flight.Origin != nil && tookOffFrom( first , *flight.Origin ) ) ):
+	case seen && ( ( first.Climbed && first.AltitudeFt < takeoffBelowFt ) || ( flight.Origin != nil && tookOffFrom( first , *flight.Origin ) ) ):
 		flight.DepartedAt = first.At
 	case flight.Origin != nil:
 		if flown := flyingTime( aircraft , geo.Distance( flight.Origin.Point , here ) , 0 , 0 ); flown > 0 {
@@ -81,7 +85,7 @@ func tookOffFrom( first adsb.Departure , airport Airport ) ( result bool ) {
 // fits is whether the aircraft could be on its way between the two.
 func fits( aircraft *adsb.Aircraft , from Airport , to Airport , first adsb.Departure , seen bool ) ( result bool ) {
 	if from.Code == to.Code { return }
-	if seen && first.AltitudeFt < takeoffBelowFt && tookOffFrom( first , from ) == false { return }
+	if seen && first.Climbed && first.AltitudeFt < takeoffBelowFt && tookOffFrom( first , from ) == false { return }
 	here := geo.Point{ Lat: aircraft.Lat , Lon: aircraft.Lon }
 	straight , behind , ahead := geo.Distance( from.Point , to.Point ) , geo.Distance( from.Point , here ) , geo.Distance( here , to.Point )
 	if behind + ahead - straight > math.Max( detourM , straight * detourShare ) { return }

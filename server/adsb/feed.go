@@ -187,8 +187,10 @@ type Feed struct {
 	// trails is where each aircraft has been, oldest first (trail.go).
 	trails   map[ fixID ][]heard
 	lanes    map[ laneID ]*lane
-	// tracks is for where flights began (departure.go).
+	// tracks is for where flights began (departure.go), and traces for the
+	// same from adsb.lol (trace.go).
 	tracks   tracks
+	traces   tracks
 	// located is aircraft looked up by address (locate.go).
 	located  locations
 
@@ -214,6 +216,7 @@ func New( control *db.Store , settings *config.Holder ) ( feed *Feed ) {
 		trails:   map[ fixID ][]heard{},
 		lanes:    map[ laneID ]*lane{},
 		tracks:   tracks{ known: map[ departureID ]departureAnswer{} },
+		traces:   tracks{ known: map[ departureID ]departureAnswer{} },
 		located:  locations{ known: map[ string ]location{} },
 	}
 	for _ , source := range Sources { feed.lanes[ laneID{ source.Name , ServerHolder } ] = &lane{} }

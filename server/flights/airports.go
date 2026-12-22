@@ -31,6 +31,10 @@ const (
 	// The same for a helipad, which only helicopters use.
 	padWithinM  = 1500
 	padWithinFt = 600
+	// The same for one first seen without a height.
+	unsureWithinM = 2000
+	// aroundM is how far a place may be from the town that says where it is.
+	aroundM = 100000
 	// largerM is how much nearer a bigger airport counts as, and privateM how
 	// much further a private strip does: they are often side by side.
 	largerM  = 3000
@@ -118,6 +122,8 @@ func ( airports *Airports ) Nearest( address string , point geo.Point , altitude
 	return
 }
 
+// nearestOf is Nearest among places. At adsb.UnknownHeight only the distance
+// says so.
 func nearestOf( places []place , point geo.Point , altitude_ft float64 , helicopter bool ) ( nearest *Airport ) {
 	best := math.Inf( 1 )
 	for index := range places {
@@ -129,9 +135,22 @@ func nearestOf( places []place , point geo.Point , altitude_ft float64 , helicop
 			if helicopter == false { continue }
 			within_m , within_ft = padWithinM , padWithinFt
 		}
+		if math.IsInf( altitude_ft , 1 ) { within_m , within_ft = min( within_m , unsureWithinM ) , math.Inf( 1 ) }
 		away := geo.Distance( each.Point , point )
 		if away > within_m || altitude_ft > each.ElevationFt + within_ft || away - each.closer >= best { continue }
 		best , nearest = away - each.closer , &each.Airport
+	}
+	return
+}
+
+// around is the nearest airport with a town and a tower's worth of traffic, to
+// say roughly where a point is, or nil.
+func around( places []place , point geo.Point ) ( nearest *Airport ) {
+	best := float64( aroundM )
+	for index := range places {
+		each := &places[ index ]
+		if each.closer < mediumM || each.City == "" || math.Abs( each.Lat - point.Lat ) > 1 { continue }
+		if away := geo.Distance( each.Point , point ); away < best { best , nearest = away , &each.Airport }
 	}
 	return
 }

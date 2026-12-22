@@ -351,6 +351,9 @@ flyover:
   flyitaly_url: "https://api.flyitalyadsb.com/v2"            # [live]
   airplaneslive_url: "https://api.airplanes.live/v2"         # [live]
   adsblol_url: "https://api.adsb.lol/v2"                     # [live]
+  # Where adsb.lol gives one aircraft's last day, for where it took off when
+  # OpenSky does not know. Empty switches that off.
+  adsblol_trace_url: "https://api.adsb.lol/1/trace/full"     # [live]
   opensky_url: "https://opensky-network.org/api"             # [live]
   # Where an OpenSky client id and secret are exchanged for a token.
   opensky_token_url: "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token" # [live]
@@ -362,7 +365,9 @@ flyover:
   # Where the map's search box looks places up. Each person picks one under
   # Address search, and what they type is sent to it. Empty switches that one
   # off; with all of them off there is no search box. Photon is used for
-  # anyone who has not picked, or Nominatim when Photon is off.
+  # anyone who has not picked, or Nominatim when Photon is off. A full search
+  # with Photon also asks Nominatim, if it is on, for a street address or when
+  # Photon finds nothing.
   photon_url: "https://photon.komoot.io"                     # [live]
   places_url: "https://nominatim.openstreetmap.org"          # [live]
   # These two need a key, entered on the Address search or Aircraft sources

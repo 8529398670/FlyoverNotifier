@@ -1054,6 +1054,10 @@ map:
   altitude_unknown: "Altitude unknown"
   # In an aircraft's popup. {knots} is its speed.
   popup_altitude: "Altitude"
+  # The buttons of the card that takes its place on a phone.
+  sheet_label: "Aircraft details"
+  sheet_more: "Show more"
+  sheet_less: "Show less"
   popup_speed: "Speed"
   popup_knots: "{knots} knots"
   # How long ago it was where the map shows it.
@@ -1083,6 +1087,9 @@ map:
   # In place of an airport, when only the other one is known.
   origin_unknown: "Origin not known"
   destination_unknown: "Destination not known"
+  # In place of when it left: it was already in the air. {place} is a town.
+  first_heard: "First heard {time}"
+  first_heard_near: "near {place}"
   departed: "Left {time}"
   departed_about: "Left ~{time}"
   lands: "Lands ~{time}"
@@ -1091,8 +1098,9 @@ map:
   length_minutes: "{minutes} min"
   length_hours: "{hours} hr {minutes} min"
   # Links in the popup, to other websites.
-  link_track: "Live track"
-  link_flight: "Flight details"
+  link_track: "adsb.fi"
+  link_exchange: "ADS-B Exchange"
+  link_flight: "FlightAware"
   link_photos: "Photos"
   # Shown on hovering over one. {key} is one of the two after it.
   link_behind: "{key}-click opens it in a tab behind this one."

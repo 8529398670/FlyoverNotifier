@@ -409,6 +409,8 @@ type flightReply struct {
 	Destination       *airportRow `json:"destination" jsonschema_description:"Where it is expected to land, or null when not known: by the published route, else the airport it is coming in to land at. Either airport can be known without the other."`
 	DepartedAt        *time.Time  `json:"departed_at" jsonschema_description:"When it took off, or null when not known."`
 	DepartedEstimated bool        `json:"departed_estimated" jsonschema_description:"True when departed_at is worked out from the distance flown, because the takeoff was not seen."`
+	FirstHeardAt      *time.Time  `json:"first_heard_at" jsonschema_description:"When it was first heard on this flight, already in the air. Null when its origin or takeoff is known, or when nothing is."`
+	FirstHeardNear    *airportRow `json:"first_heard_near" jsonschema_description:"The larger airport nearest to where that was, to say roughly where: it need not have left from there."`
 	LandsAt           *time.Time  `json:"lands_at" jsonschema_description:"When it should land, estimated from the distance left and its speed. Not the airline's schedule. Null when not known."`
 	Trail             []geo.Point `json:"trail" jsonschema_description:"Where it has been on this flight, oldest first, as the corners of a line that ends at the aircraft. Empty on the ground or when not known, and it may start after the takeoff."`
 }
@@ -434,9 +436,10 @@ func ( handlers *Handlers ) aircraftFlight( c fiber.Ctx , in *flightRequest ) ( 
 		return
 	}
 	flight , trail := handlers.Origins.Flight( aircraft , choice , flyover.IsHelicopter( aircraft ) )
-	reply = &flightReply{ Hex: aircraft.Hex , Origin: newAirportRow( flight.Origin ) , Destination: newAirportRow( flight.Destination ) , DepartedEstimated: flight.DepartedEstimated , Trail: []geo.Point{} }
+	reply = &flightReply{ Hex: aircraft.Hex , Origin: newAirportRow( flight.Origin ) , Destination: newAirportRow( flight.Destination ) , FirstHeardNear: newAirportRow( flight.HeardNear ) , DepartedEstimated: flight.DepartedEstimated , Trail: []geo.Point{} }
 	for _ , fix := range trail { reply.Trail = append( reply.Trail , rounded( fix.Point ) ) }
 	if flight.DepartedAt.IsZero() == false { reply.DepartedAt = &flight.DepartedAt }
+	if flight.HeardAt.IsZero() == false { reply.FirstHeardAt = &flight.HeardAt }
 	if flight.LandsAt.IsZero() == false { reply.LandsAt = &flight.LandsAt }
 	return
 }

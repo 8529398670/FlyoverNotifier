@@ -331,6 +331,9 @@ flyover:
   flyitaly_url: "https://api.flyitalyadsb.com/v2"            # [live]
   airplaneslive_url: "https://api.airplanes.live/v2"         # [live]
   adsblol_url: "https://api.adsb.lol/v2"                     # [live]
+  # Where adsb.lol gives one aircraft's last day, for where it took off when
+  # OpenSky does not know. Empty switches that off.
+  adsblol_trace_url: "https://api.adsb.lol/1/trace/full"     # [live]
   opensky_url: "https://opensky-network.org/api"             # [live]
   # Where an OpenSky client id and secret are exchanged for a token.
   opensky_token_url: "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token" # [live]
