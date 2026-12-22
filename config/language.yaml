@@ -1078,6 +1078,9 @@ map:
   # the length_ lines after them.
   flight_looking: "Looking up its flight..."
   flight_unknown: "Route not known"
+  # In place of an airport, when only the other one is known.
+  origin_unknown: "Origin not known"
+  destination_unknown: "Destination not known"
   departed: "Left {time}"
   departed_about: "Left ~{time}"
   lands: "Lands ~{time}"

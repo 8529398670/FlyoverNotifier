@@ -11680,7 +11680,7 @@
                       "type": "boolean"
                     },
                     "destination": {
-                      "description": "Where it is expected to land, or null when not known.",
+                      "description": "Where it is expected to land, or null when not known: by the published route, else the airport it is coming in to land at. Either airport can be known without the other.",
                       "oneOf": [
                         {
                           "$ref": "#/components/schemas/Airport"
@@ -11702,7 +11702,7 @@
                       ]
                     },
                     "origin": {
-                      "description": "Where it left from, or null when not known. Only airline flights have a published route, and one the aircraft is plainly not flying is left out.",
+                      "description": "Where it left from, or null when not known: by the published route of an airline flight, unless the aircraft is plainly not flying it, else the airport it was seen to take off from.",
                       "oneOf": [
                         {
                           "$ref": "#/components/schemas/Airport"

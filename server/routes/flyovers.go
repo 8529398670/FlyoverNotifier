@@ -320,8 +320,8 @@ type flightRequest struct {
 
 type flightReply struct {
 	Hex               string      `json:"hex"`
-	Origin            *airportRow `json:"origin" jsonschema_description:"Where it left from, or null when not known. Only airline flights have a published route, and one the aircraft is plainly not flying is left out."`
-	Destination       *airportRow `json:"destination" jsonschema_description:"Where it is expected to land, or null when not known."`
+	Origin            *airportRow `json:"origin" jsonschema_description:"Where it left from, or null when not known: by the published route of an airline flight, unless the aircraft is plainly not flying it, else the airport it was seen to take off from."`
+	Destination       *airportRow `json:"destination" jsonschema_description:"Where it is expected to land, or null when not known: by the published route, else the airport it is coming in to land at. Either airport can be known without the other."`
 	DepartedAt        *time.Time  `json:"departed_at" jsonschema_description:"When it took off, or null when not known."`
 	DepartedEstimated bool        `json:"departed_estimated" jsonschema_description:"True when departed_at is worked out from the distance flown, because the takeoff was not seen."`
 	LandsAt           *time.Time  `json:"lands_at" jsonschema_description:"When it should land, estimated from the distance left and its speed. Not the airline's schedule. Null when not known."`
@@ -348,9 +348,7 @@ func ( handlers *Handlers ) aircraftFlight( c fiber.Ctx , in *flightRequest ) ( 
 		err = refuse( fiber.StatusNotFound , "no such aircraft in sight" )
 		return
 	}
-	first , seen , trail := handlers.Feed.Flown( aircraft , choice )
-	airports := handlers.Routes.Find( handlers.cfg().Flyover.RoutesURL , aircraft.Flight )
-	flight := flights.Work( aircraft , airports , first , seen , time.Now() )
+	flight , trail := handlers.Origins.Flight( aircraft , choice , flyover.IsHelicopter( aircraft ) )
 	reply = &flightReply{ Hex: aircraft.Hex , Origin: newAirportRow( flight.Origin ) , Destination: newAirportRow( flight.Destination ) , DepartedEstimated: flight.DepartedEstimated , Trail: []geo.Point{} }
 	for _ , fix := range trail { reply.Trail = append( reply.Trail , rounded( fix.Point ) ) }
 	if flight.DepartedAt.IsZero() == false { reply.DepartedAt = &flight.DepartedAt }

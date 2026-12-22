@@ -190,7 +190,18 @@ func AlertIcon( alert *models.FlyoverAlert ) ( icon string ) {
 // AlertIsHelicopter is whether an alert was about something that can use a
 // helipad.
 func AlertIsHelicopter( alert *models.FlyoverAlert ) ( result bool ) {
-	switch AlertIcon( alert ) {
+	result = helicopterIcon( AlertIcon( alert ) )
+	return
+}
+
+// IsHelicopter is the same for an aircraft in sight.
+func IsHelicopter( aircraft *adsb.Aircraft ) ( result bool ) {
+	result = helicopterIcon( IconOf( aircraft ) )
+	return
+}
+
+func helicopterIcon( icon string ) ( result bool ) {
+	switch icon {
 	case IconHelicopter , IconMilitaryHelicopter , IconTandemHelicopter , IconTiltrotor:
 		result = true
 	}

@@ -70,13 +70,20 @@ func ( arrivals *Arrivals ) LandingAt( aircraft *adsb.Aircraft ) ( airport *Airp
 }
 
 func landingAt( places []place , aircraft *adsb.Aircraft ) ( airport *Airport ) {
+	airport = landingAmong( places , aircraft , false )
+	return
+}
+
+// landingAmong is landingAt, with ticketed for only the airports that have an
+// IATA code.
+func landingAmong( places []place , aircraft *adsb.Aircraft , ticketed bool ) ( airport *Airport ) {
 	if aircraft.OnGround || aircraft.HasAltitude == false || aircraft.HasVector == false || aircraft.RateFpm > -approachFpm { return }
 	here := geo.Point{ Lat: aircraft.Lat , Lon: aircraft.Lon }
 	best := math.Inf( 1 )
 	for index := range places {
 		each := &places[ index ]
 		// Cheap, and leaves out nearly all of them.
-		if each.pad || math.Abs( each.Lat - here.Lat ) > 0.2 { continue }
+		if each.pad || ( ticketed && each.IATA == "" ) || math.Abs( each.Lat - here.Lat ) > 0.2 { continue }
 		away := geo.Distance( here , each.Point )
 		if away > ApproachWithinM || approaches( aircraft , each , away ) == false { continue }
 		// Several can lie on one line. It is the one nearest to where it will

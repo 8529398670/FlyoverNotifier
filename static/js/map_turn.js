@@ -1,12 +1,18 @@
 // Turns the Map screen's map so the way the person is going is up (follow.js
 // says when, and which way). Leaflet has no such thing, so while it is on, the
 // map is a square larger than its frame, and that square is turned by CSS. The
-// parts of Leaflet that take the page to be upright are put right here.
+// parts of Leaflet that take the page to be upright are put right here. The
+// ground under it is not turned that way: its names would be too
+// (vector_base.js). Google's is, being finished pictures.
 // --map-turn, on the frame, is how far (style.css).
 const MapTurn = {
   on: false,
   // Counted on past 360, so the map always takes the shorter way around.
   degrees: 0,
+  // How far it is turned on the screen, on its way there. The map fires "turn"
+  // as this changes.
+  shown: 0,
+  frameId: 0,
   // Smaller changes than this are the GPS wavering.
   leastDegrees: 3,
   map: null,
@@ -46,6 +52,23 @@ const MapTurn = {
     if ( Math.abs( change ) < this.leastDegrees ) return;
     this.degrees += change;
     this.frame.style.setProperty( "--map-turn" , this.degrees + "deg" );
+    this.watch();
+  },
+
+  // Tells the ground of each step of the turn, which CSS makes (style.css).
+  watch() {
+    window.cancelAnimationFrame( this.frameId );
+    const step = () => {
+      this.show( parseFloat( window.getComputedStyle( this.frame ).getPropertyValue( "--map-turn" ) ) || 0 );
+      if ( Math.abs( this.degrees - this.shown ) > 0.01 ) this.frameId = window.requestAnimationFrame( step );
+    };
+    this.frameId = window.requestAnimationFrame( step );
+  },
+
+  show( degrees ) {
+    if ( degrees === this.shown ) return;
+    this.shown = degrees;
+    this.map.fire( "turn" );
   },
 
   // North is up again.
@@ -53,9 +76,11 @@ const MapTurn = {
     if ( !this.on ) return;
     this.on = false;
     this.degrees = 0;
+    window.cancelAnimationFrame( this.frameId );
     this.frame.classList.remove( "is-turned" );
     [ "--map-turn" , "--sight-width" , "--sight-height" , "--map-side" ].forEach( ( name ) => this.frame.style.removeProperty( name ) );
     this.map.invalidateSize();
+    this.show( 0 );
   },
 
   resized() {

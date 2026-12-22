@@ -42,8 +42,12 @@ func SecurityHeaders( settings *config.Holder ) ( handler fiber.Handler ) {
 	return
 }
 
-// mapTiles is the one other origin a page loads from: the map's pictures.
-const mapTiles = "https://tile.openstreetmap.org"
+// mapTiles and mapGround are the only other origins a page loads from: the
+// map's pictures, and the data the Map screen draws its own from.
+const (
+	mapTiles  = "https://tile.openstreetmap.org"
+	mapGround = "https://tiles.openfreemap.org"
+)
 
 // contentSecurityPolicy allows this origin only, and the map's tiles.
 const contentSecurityPolicy = "default-src 'self'; " +
@@ -51,7 +55,7 @@ const contentSecurityPolicy = "default-src 'self'; " +
 	"style-src 'self'; " +
 	"img-src 'self' data: " + mapTiles + "; " +
 	"font-src 'self'; " +
-	"connect-src 'self'; " +
+	"connect-src 'self' " + mapGround + "; " +
 	"object-src 'none'; " +
 	"base-uri 'self'; " +
 	"form-action 'self'; " +

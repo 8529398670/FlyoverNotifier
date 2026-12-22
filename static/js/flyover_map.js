@@ -1,7 +1,7 @@
 // The Map screen: the map itself, the aircraft on it and the On the way list.
 // The zones beside it are zones.js, the maps people save maps.js, the place
-// search places.js, following a phone follow.js, and turning the map
-// map_turn.js.
+// search places.js, following a phone follow.js, turning the map map_turn.js,
+// and the ground under it vector_base.js.
 //
 // Aircraft are asked for by what the map shows, wherever it is scrolled: again
 // each time it moves, and every few seconds, only while this screen is showing
@@ -172,10 +172,27 @@ const FlyoverMap = {
   credit: "",
   creditTimer: null,
 
-  openStreetMap( provider ) {
+  credits( provider ) {
     const credits = [ "&copy; <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap</a>" ];
     // The search's free plan asks for this.
     if ( provider === "geoapify" ) credits.push( "Powered by <a href=\"https://www.geoapify.com/\" target=\"_blank\" rel=\"noopener\">Geoapify</a>" );
+    return credits;
+  },
+
+  // Names that stay upright when the map turns, or finished pictures where
+  // those cannot be drawn.
+  ground( provider ) {
+    const credits = [ "<a href=\"https://openfreemap.org\" target=\"_blank\" rel=\"noopener\">OpenFreeMap</a>" , "<a href=\"https://www.openmaptiles.org/\" target=\"_blank\" rel=\"noopener\">&copy; OpenMapTiles</a>" ];
+    const layer = new VectorBase( { attribution: credits.concat( this.credits( provider ) ).join( " | " ) } );
+    layer.on( "failed" , () => {
+      if ( this.baseLayer !== layer ) return;
+      layer.remove();
+      this.baseLayer = this.openStreetMap( provider ).addTo( this.map );
+    } );
+    return layer;
+  },
+
+  openStreetMap( provider ) {
     // crossOrigin: this page only takes a picture from another site when it
     // is asked for that way (Cross-Origin-Embedder-Policy). referrerPolicy:
     // OpenStreetMap refuses tiles to a page that does not say where it is.
@@ -183,7 +200,7 @@ const FlyoverMap = {
       maxZoom: 19,
       crossOrigin: "anonymous",
       referrerPolicy: "strict-origin-when-cross-origin",
-      attribution: credits.join( " | " ),
+      attribution: this.credits( provider ).join( " | " ),
     } );
   },
 
@@ -206,7 +223,7 @@ const FlyoverMap = {
       } );
       this.baseLayer.on( "load" , paint );
     } else {
-      this.baseLayer = this.openStreetMap( provider );
+      this.baseLayer = this.ground( provider );
     }
     this.baseLayer.addTo( this.map );
     if ( !this.googleMark ) {
@@ -821,13 +838,13 @@ const FlyoverMap = {
     ];
     const left = times( flight.departed_estimated ? "map.departed_about" : "map.departed" , departed , "map.length_ago" , Date.now() - departed );
     const due = times( "map.lands" , lands , "map.length_ahead" , lands - Date.now() );
-    // The server knows both ends or neither.
-    if ( !flight.origin || !flight.destination ) {
+    if ( !flight.origin && !flight.destination ) {
       return note( [ I18n.get( "map.flight_unknown" ) , left.join( ", " ) , due.join( ", " ) ].filter( Boolean ).join( " · " ) );
     }
-    const end = ( airport , lines ) => Dom.el( "div" , { class: "flight-end" , children: [
-      Dom.el( "div" , { class: "flight-code" , text: airport.code } ),
-      Dom.el( "div" , { class: "flight-city" , text: airport.city || airport.name } ),
+    // Often only one end is known, such as where a private plane took off.
+    const end = ( airport , unknownKey , lines ) => Dom.el( "div" , { class: "flight-end" , children: [
+      Dom.el( "div" , { class: "flight-code" , text: airport ? airport.code : "?" , attrs: airport ? {} : { "aria-hidden": "true" } } ),
+      Dom.el( "div" , { class: "flight-city" , text: airport ? airport.city || airport.name : I18n.get( unknownKey ) } ),
     ].concat( lines.map( ( line ) => Dom.el( "div" , { class: "flight-time" , text: line } ) ) ) } );
     // How far along it is, by the clock. Without both times, only a line.
     const line = Dom.el( "div" , { class: "flight-line" , attrs: { "aria-hidden": "true" } } );
@@ -837,7 +854,7 @@ const FlyoverMap = {
       line.style.setProperty( "--flight-done" , ( done * 100 ).toFixed( 1 ) + "%" );
       line.appendChild( Dom.el( "span" ) );
     }
-    return Dom.el( "div" , { class: "flight-route" , children: [ end( flight.origin , left ) , line , end( flight.destination , due ) ] } );
+    return Dom.el( "div" , { class: "flight-route" , children: [ end( flight.origin , "map.origin_unknown" , left ) , line , end( flight.destination , "map.destination_unknown" , due ) ] } );
   },
 
   // A time of day where the person is, with the day when it is not today.

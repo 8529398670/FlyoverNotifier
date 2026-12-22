@@ -376,12 +376,12 @@ flyover:
   # someone opens an aircraft on the map or is alerted to one: a copy of
   # https://github.com/vradarserver/standing-data. Empty switches it off.
   routes_url: "https://raw.githubusercontent.com/vradarserver/standing-data/main" # [live]
-  # Asked for the route when the one above does not know it, for an alert only:
-  # a service that answers like https://www.adsbdb.com. Empty switches it off.
+  # Asked for the route when the one above does not know it: a service that
+  # answers like https://www.adsbdb.com. Empty switches it off.
   routes_backup_url: "https://api.adsbdb.com/v0"             # [live]
-  # The list of airports that says which one an alert's aircraft took off from,
-  # in the form of https://ourairports.com/data. About 12 MB, read once a week.
-  # Empty switches it off, and alerts then go by the published routes alone.
+  # The list of airports that says which one an aircraft took off from or is
+  # coming in to land at, in the form of https://ourairports.com/data. About
+  # 12 MB, read once a week. Empty switches it off, and flights then go by the published routes alone.
   airports_url: "https://davidmegginson.github.io/ourairports-data/airports.csv" # [live]
   # Where Pushover takes alerts, for whoever has set it up. Empty switches it
   # off for everyone.

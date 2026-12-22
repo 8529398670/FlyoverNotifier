@@ -6,6 +6,7 @@ import (
 	io "io"
 	http "net/http"
 	strings "strings"
+	sync "sync"
 	time "time"
 
 	adsb "flyovernotifier/server/adsb"
@@ -25,18 +26,22 @@ const (
 	climbDipFt   = 200
 )
 
-// Origins finds where one aircraft took off. It is asked only about aircraft
-// someone is being alerted to.
+// Origins finds where one aircraft took off, and the whole flight it is making.
+// It is asked only about aircraft someone is being alerted to or has opened.
 type Origins struct {
 	feed     *adsb.Feed
 	routes   *Routes
 	airports *Airports
 	settings *config.Holder
 	client   *http.Client
+	lock     sync.Mutex
+	// backups is what the second source answered, by callsign: an open
+	// aircraft is asked about every minute.
+	backups map[ string ]knownRoute
 }
 
 func NewOrigins( feed *adsb.Feed , routes *Routes , airports *Airports , settings *config.Holder ) ( origins *Origins ) {
-	origins = &Origins{ feed: feed , routes: routes , airports: airports , settings: settings , client: &http.Client{ Timeout: lookTimeout } }
+	origins = &Origins{ feed: feed , routes: routes , airports: airports , settings: settings , client: &http.Client{ Timeout: lookTimeout } , backups: map[ string ]knownRoute{} }
 	return
 }
 
@@ -96,6 +101,51 @@ func ( origins *Origins ) find( hex string , choice adsb.Choice , helicopter boo
 	return
 }
 
+// Flight is everything that could be found out about the flight an aircraft is
+// making, and where it has been on it. Either airport may be missing. The
+// published routes come first, and what the aircraft itself did fills in what
+// they do not know: the airport it was seen to leave, and the one it is coming
+// in to land at.
+func ( origins *Origins ) Flight( aircraft *adsb.Aircraft , choice adsb.Choice , helicopter bool ) ( flight Flight , trail []adsb.Fix ) {
+	settings := origins.settings.Get().Flyover
+	first , seen , trail := origins.feed.Flown( aircraft , choice )
+	// Where this server first heard it says nothing when OpenSky saw it before.
+	if heard := origins.feed.Heard( aircraft.Hex , choice , time.Time{} ); aircraft.OnGround == false && seen == false && climbedAway( heard ) {
+		first , seen = adsb.Departure{ Point: heard[ 0 ].Point , At: heard[ 0 ].At , AltitudeFt: heard[ 0 ].AltitudeFt } , true
+	}
+	now := time.Now()
+	places := origins.airports.Held( settings.AirportsURL )
+	by := func( route []Airport ) ( result Flight ) {
+		result = observed( Work( aircraft , route , first , seen , now ) , places , aircraft , first , seen , helicopter , now )
+		return
+	}
+	flight = by( origins.routes.Find( settings.RoutesURL , aircraft.Flight ) )
+	if flight.Origin != nil && flight.Destination != nil { return }
+	// The second one is worth having only when it knows the whole route.
+	if other := by( origins.second( settings.RoutesBackupURL , aircraft.Flight ) ); other.Origin != nil && other.Destination != nil { flight = other }
+	return
+}
+
+// observed adds what the aircraft was seen to do to a flight. A route that
+// begins somewhere else than it took off is dropped.
+func observed( flight Flight , places []place , aircraft *adsb.Aircraft , first adsb.Departure , seen bool , helicopter bool , now time.Time ) ( result Flight ) {
+	result = flight
+	if seen {
+		if from := nearestOf( places , first.Point , first.AltitudeFt , helicopter ); from != nil {
+			if result.Origin == nil || geo.Distance( result.Origin.Point , from.Point ) > takeoffWithinM { result = Flight{ Origin: from } }
+			result.DepartedAt , result.DepartedEstimated = first.At , false
+		}
+	}
+	if result.Destination != nil { return }
+	// An airliner coming down over a private strip is on its way to somewhere
+	// tickets are sold to.
+	to := landingAmong( places , aircraft , airlineFlight.MatchString( aircraft.Flight ) )
+	if to == nil { return }
+	result.Destination = to
+	if left := flyingTime( aircraft , geo.Distance( geo.Point{ Lat: aircraft.Lat , Lon: aircraft.Lon } , to.Point ) , 0 , 0 ); left > 0 { result.LandsAt = now.Add( left ).Round( time.Second ) }
+	return
+}
+
 // climbedAway is whether the first reports are of a takeoff: an aircraft first
 // heard low beside an airport may as well be landing there or passing by.
 func climbedAway( heard []adsb.Heard ) ( result bool ) {
@@ -127,9 +177,34 @@ func ( from *backupAirport ) airport() ( airport Airport ) {
 	return
 }
 
-// second asks adsbdb for the route of a callsign. Only the callsign is sent.
+// second is the route of a callsign from adsbdb, asked for again only once the
+// last answer is old.
 func ( origins *Origins ) second( base string , callsign string ) ( airports []Airport ) {
 	if base == "" || airlineFlight.MatchString( callsign ) == false { return }
+	now := time.Now()
+	origins.lock.Lock()
+	held , known := origins.backups[ callsign ]
+	origins.lock.Unlock()
+	if known && now.Before( held.until ) {
+		airports = held.airports
+		return
+	}
+	airports = origins.askSecond( base , callsign )
+	kept := routeKept
+	if len( airports ) == 0 { kept = routeMissed }
+	origins.lock.Lock()
+	defer origins.lock.Unlock()
+	if len( origins.backups ) >= routesMost {
+		for each , route := range origins.backups {
+			if now.After( route.until ) || len( origins.backups ) >= routesMost { delete( origins.backups , each ) }
+		}
+	}
+	origins.backups[ callsign ] = knownRoute{ airports , now.Add( kept ) }
+	return
+}
+
+// askSecond makes the request. Only the callsign is sent.
+func ( origins *Origins ) askSecond( base string , callsign string ) ( airports []Airport ) {
 	ctx , cancel := context.WithTimeout( context.Background() , lookTimeout )
 	defer cancel()
 	request , err := http.NewRequestWithContext( ctx , http.MethodGet , strings.TrimRight( base , "/" ) + "/callsign/" + callsign , nil )

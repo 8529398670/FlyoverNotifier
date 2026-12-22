@@ -45,7 +45,7 @@ const (
 
 // Message is one notification for one person. A flyover is no use once it has
 // passed, so nothing is kept to send later: it is tried until Until, and then
-// dropped.
+// dropped. One that Pushover took stays there until the person deletes it.
 type Message struct {
 	Title string
 	Body  string
@@ -163,7 +163,7 @@ func ( notifier *Notifier ) Deliver( store *db.Store , user_id uint64 , message 
 		token , key , pushover_err := notifier.pushoverFor( store , user_id )
 		err = errors.Join( err , pushover_err )
 		if address := notifier.pushoverAddress( "/1/messages.json" ); address != "" && token != "" && key != "" {
-			run( ChannelPushover , notifier.pushoverWait , func() ( string , bool ) { return notifier.sendMessage( address , token , key , message , message.Sound , pushoverPasses ) } )
+			run( ChannelPushover , notifier.pushoverWait , func() ( string , bool ) { return notifier.sendMessage( address , token , key , message , message.Sound , 0 , pushoverPasses ) } )
 		}
 	}
 	if ways.IPB {
@@ -176,7 +176,7 @@ func ( notifier *Notifier ) Deliver( store *db.Store , user_id uint64 , message 
 			err = errors.Join( err , key_err )
 			if key != "" {
 				run( ChannelIPB , retryFirst , func() ( string , bool ) {
-					return notifier.sendMessage( strings.TrimRight( address , "/" ) + "/api/v1/messages" , token , key , message , "" , passing )
+					return notifier.sendMessage( strings.TrimRight( address , "/" ) + "/api/v1/messages" , token , key , message , "" , max( time.Until( message.Until ) , ttlMin ) , passing )
 				} )
 			}
 		}
@@ -246,22 +246,22 @@ var priorities = map[ string ]int{ models.UrgencyQuiet: -1 , models.UrgencyNorma
 
 // sendMessage posts to Pushover, or to the owner's iPB server, which takes
 // Pushover's field names. endpoint is the whole address. sound is Pushover's
-// name for one, empty to leave it out. passes says which
-// statuses are worth trying again after.
-func ( notifier *Notifier ) sendMessage( endpoint string , token string , key string , message Message , sound string , passes func( status int ) bool ) ( reason string , again bool ) {
-	left := int( max( time.Until( message.Until ) , ttlMin ).Seconds() )
+// name for one, empty to leave it out. ttl is after how long the service
+// deletes the message again, 0 for never. passes says which statuses are worth
+// trying again after.
+func ( notifier *Notifier ) sendMessage( endpoint string , token string , key string , message Message , sound string , ttl time.Duration , passes func( status int ) bool ) ( reason string , again bool ) {
 	fields := map[string]any{
 		"token":    token,
 		"user":     key,
 		"title":    cut( message.Title , 250 ),
 		"message":  cut( message.Body , 1024 ),
 		"priority": priorities[ models.UrgencyOr( message.Urgency ) ],
-		"ttl":      left,
 	}
+	if ttl > 0 { fields[ "ttl" ] = int( ttl.Seconds() ) }
 	if fields[ "priority" ] == emergencyPriority {
 		// Repeated until it is acknowledged, or the aircraft has passed.
 		fields[ "retry" ] = emergencyEvery
-		fields[ "expire" ] = min( max( left , emergencyEvery ) , emergencyMost )
+		fields[ "expire" ] = min( max( int( time.Until( message.Until ).Seconds() ) , emergencyEvery ) , emergencyMost )
 	}
 	if base := strings.TrimRight( notifier.settings.Get().URL , "/" ); base != "" { fields[ "url" ] = base + message.Path }
 	if sound != "" { fields[ "sound" ] = sound }

@@ -37,6 +37,7 @@ Commit what lands here. It is part of the app, not a build artifact.
 | `bootstrap-icons.min.css`, `fonts/bootstrap-icons.woff2`, `fonts/bootstrap-icons.woff` | Bootstrap Icons 1.13.1 |
 | `qrcode.js` | qrcode-generator 1.4.4 (MIT), for the two-factor setup screen |
 | `leaflet/leaflet.js`, `leaflet/leaflet.css` | Leaflet 1.9.4 (BSD-2-Clause): the map. Its marker and layer-control images are left out, because nothing here uses them |
+| `maplibre/maplibre-gl-csp.js`, `maplibre/maplibre-gl-csp-worker.js`, `maplibre/maplibre-gl.css` | MapLibre GL JS 5.24.2 (BSD-3-Clause): the ground under the Map screen. The build that needs no `blob:` in the Content-Security-Policy. Version 6 comes only as modules, which this app does not use |
 | `marked/marked.min.js` | marked 15.0.12 (MIT): Markdown to HTML for the /docs pages |
 | `dompurify/purify.min.js` | DOMPurify 3.2.6: sanitises that HTML before it touches the page |
 
@@ -52,4 +53,7 @@ misc/vendor.sh https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.13.1/fon
 misc/vendor.sh https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js qrcode.js
 misc/vendor.sh https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js marked/marked.min.js
 misc/vendor.sh https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js dompurify/purify.min.js
+misc/vendor.sh https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl-csp.js maplibre/maplibre-gl-csp.js
+misc/vendor.sh https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl-csp-worker.js maplibre/maplibre-gl-csp-worker.js
+misc/vendor.sh https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.css maplibre/maplibre-gl.css
 ```

@@ -310,9 +310,8 @@ func run() ( err error ) {
 	handlers.Webhooks = dispatcher
 	// The aircraft feed and the engine that checks every zone against it
 	// (server/adsb, server/flyover). An alert is written and sent from here.
-	origins := flights.NewOrigins( handlers.Feed , handlers.Routes , handlers.Airports , settings )
-	go origins.Warm()
-	engine := flyover.NewEngine( manager , settings , handlers.Feed , handlers.Live , handlers.Views , sendAlert( manager , handlers.Notifier , lang , origins ) )
+	go handlers.Origins.Warm()
+	engine := flyover.NewEngine( manager , settings , handlers.Feed , handlers.Live , handlers.Views , sendAlert( manager , handlers.Notifier , lang , handlers.Origins ) )
 	engine.Arrivals = flights.NewArrivals( handlers.Routes , handlers.Airports , settings )
 	engine.Tell = notifier.Tell
 	handlers.Passed = engine.Passed

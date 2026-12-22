@@ -94,6 +94,8 @@ func TestEachUrgencyIsAPriority( t *testing.T ) {
 		fake.sent = nil
 		if _ , err := notifier.Deliver( store , user_id , messageFor( 3 * time.Minute , urgency ) , Ways{ Pushover: true } ); err != nil { t.Fatal( err ) }
 		sent := fake.sent[ 0 ]
+		// Pushover would delete the message again after a ttl.
+		if ttl , ok := sent[ "ttl" ]; ok { t.Fatalf( "%q: ttl %v" , urgency , ttl ) }
 		if sent[ "priority" ] != priority { t.Fatalf( "%q: %v" , urgency , sent[ "priority" ] ) }
 		expire , repeats := sent[ "expire" ].( float64 )
 		if repeats != ( urgency == models.UrgencyEmergency ) { t.Fatalf( "%q: %v" , urgency , sent ) }

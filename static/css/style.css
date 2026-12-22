@@ -656,6 +656,9 @@ body:has(.view-active #zone-form-card:not([hidden])) .toast-container { margin-b
 @property --map-turn { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
 .map-sight { position: relative; overflow: hidden; overflow: clip; }
 .map-sight > .map-canvas { position: absolute; inset: 0; background: var(--app-nested); }
+/* The ground, under Leaflet's map and never turned by CSS (js/vector_base.js). */
+.map-ground { position: absolute; inset: 0; }
+.map-sight.has-ground > .map-canvas { background: transparent; }
 .map-frame.is-turned { transition: --map-turn 0.6s ease-out; }
 .map-frame.is-turned .map-canvas { inset: calc(50% - var(--map-side) / 2) auto auto calc(50% - var(--map-side) / 2); width: var(--map-side); height: var(--map-side); rotate: calc(-1 * var(--map-turn)); }
 .map-frame.is-turned .leaflet-control-container { position: absolute; z-index: 1000; top: calc(50% - var(--sight-height) / 2); left: calc(50% - var(--sight-width) / 2); width: var(--sight-width); height: var(--sight-height); rotate: var(--map-turn); pointer-events: none; }

@@ -104,6 +104,9 @@ type Handlers struct {
 	Routes   *flights.Routes
 	// Airports is the list of every airport there is (server/flights).
 	Airports *flights.Airports
+	// Origins puts together one aircraft's flight from everything that knows
+	// about it (server/flights).
+	Origins  *flights.Origins
 	// Places finds a place by its name (server/places).
 	Places   *places.Finder
 	// Tiles is Google's map, for the people who search with Google.
@@ -154,6 +157,7 @@ func New( manager *instances.Manager , settings *config.Holder , guard *security
 		Tiles:    places.NewTiles(),
 		Notifier: push.NewNotifier( manager , settings ),
 	}
+	handlers.Origins = flights.NewOrigins( handlers.Feed , handlers.Routes , handlers.Airports , settings )
 	return
 }
 

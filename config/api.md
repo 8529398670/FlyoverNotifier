@@ -4668,10 +4668,10 @@ The airports it goes between, when it took off, about when it will land and the 
 |---|---|---|---|---|
 | `departed_at` | string (date-time) or null | yes |  | When it took off, or null when not known. |
 | `departed_estimated` | boolean | yes |  | True when departed_at is worked out from the distance flown, because the takeoff was not seen. |
-| `destination` | [`Airport`](#airport) or null | yes |  | Where it is expected to land, or null when not known. |
+| `destination` | [`Airport`](#airport) or null | yes |  | Where it is expected to land, or null when not known: by the published route, else the airport it is coming in to land at. Either airport can be known without the other. |
 | `hex` | string | yes |  |  |
 | `lands_at` | string (date-time) or null | yes |  | When it should land, estimated from the distance left and its speed. Not the airline's schedule. Null when not known. |
-| `origin` | [`Airport`](#airport) or null | yes |  | Where it left from, or null when not known. Only airline flights have a published route, and one the aircraft is plainly not flying is left out. |
+| `origin` | [`Airport`](#airport) or null | yes |  | Where it left from, or null when not known: by the published route of an airline flight, unless the aircraft is plainly not flying it, else the airport it was seen to take off from. |
 | `trail` | array of object | yes |  | Where it has been on this flight, oldest first, as the corners of a line that ends at the aircraft. Empty on the ground or when not known, and it may start after the takeoff. |
 | `trail[].lat` | number | yes |  |  |
 | `trail[].lon` | number | yes |  |  |

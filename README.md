@@ -232,8 +232,8 @@ the map come first when it is zoomed in, except with Google.
 - While **Follow my location** is on, the map stays on you until you move it
   elsewhere, and a button brings it back. The **N** button switches between north
   up and the way you are going up, and its arrow always points north. The map
-  turns only once you are moving, and the names printed on it turn with it. Your
-  choice is kept in that browser.
+  turns only once you are moving, and its names stay upright. On Google's map
+  they turn with it. Your choice is kept in that browser.
 - The full screen button makes the map fill the screen. Press it again, or
   Escape, to go back. An iPhone lets it fill only the page.
 
@@ -268,6 +268,9 @@ Each one can also have its own Pushover sound, with **Try it** beside it to hear
 it. The list is Pushover's own sounds and any uploaded at pushover.net by the
 account the app token belongs to. Left alone, it is the sound chosen in the
 Pushover app. Quiet alerts have none.
+
+Alerts stay in Pushover until you delete them. iPB removes them once the
+aircraft has passed.
 
 `flyover.pushover_url` in `config/config.yaml` is where Pushover messages go.
 Empty switches Pushover off.
@@ -458,16 +461,20 @@ Opening an aircraft asks
 OpenSky for its track by its address, and GitHub for its
 airline's list of routes and the airports on it, from the
 [Virtual Radar Server standing data](https://github.com/vradarserver/standing-data)
-(`flyover.routes_url`, empty to switch it off). An alert that is sent asks the
-same about its aircraft, to say where it took off, and when those do not know
-also asks [adsbdb](https://www.adsbdb.com) for the route of its callsign
-(`flyover.routes_backup_url`). An alert for
+(`flyover.routes_url`, empty to switch it off). When those do not
+know, it also asks [adsbdb](https://www.adsbdb.com) for the route of its callsign
+(`flyover.routes_backup_url`). For an aircraft with no published route, such as
+a private plane, the origin is the airport it was seen to take off from, and the
+destination the one it is coming in to land at, once it is close. An alert that
+is sent asks the same, to say where its aircraft took off. An alert for
 what is **On their way there** asks GitHub for the same lists, for the airlines
 it sees. The airports it could have left from, and those you can choose for an
 alert, are in the [OurAirports](https://ourairports.com/data/) list, read whole
 once a week
-(`flyover.airports_url`). Empty switches either off. The map's
-tiles are loaded by the browser from OpenStreetMap. Google's are fetched by this
+(`flyover.airports_url`). Empty switches either off. The map
+is drawn by the browser from [OpenFreeMap](https://openfreemap.org)'s copy of
+OpenStreetMap. An alert's replay, and a browser that cannot draw that, load
+finished tiles from OpenStreetMap. Google's are fetched by this
 server, so Google sees which part of the map is asked for but not by whom.
 
 ## Limits
