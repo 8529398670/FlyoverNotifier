@@ -1,5 +1,5 @@
 // The person's zones: the Alerts screen, which lists them, and the form beside
-// the map, with its drawing. The same form opens in a zone's row on the Zones
+// the map, with its drawing. The same form opens in a zone's row on the Alerts
 // screen, without the zone's place, to change how it alerts. On a wide screen
 // its controls are in the toolbar over the map instead (zone_bar.js).
 //
@@ -110,11 +110,12 @@ const Zones = {
     this.paintLater();
     // Not while its dots are there to drag: one may be under the hand.
     if ( ZoneBar.on && this.draft && !this.placing() ) this.drawDraft();
-    FlyoverMap.drawZones( this.rows.filter( ( zone ) => !this.draft || zone.id !== this.draft.id ) , this.position );
+    FlyoverMap.drawZones( Maps.zones().filter( ( zone ) => !this.draft || zone.id !== this.draft.id ) , this.position );
     FlyoverMap.showHere( this.position );
     Dom.show( Dom.get( "zones-empty" ) , this.rows.length === 0 );
     Dom.show( Dom.get( "zones-all" ) , this.rows.length > 0 );
     Dom.show( Dom.get( "zone-add" ) , !this.draft || this.inList );
+    Maps.paint();
     Notifications.paintOffers();
   },
 
@@ -198,6 +199,7 @@ const Zones = {
 
   // The Alerts screen: all of them, in one list.
   paintAll() {
+    if ( Maps.held() ) return;
     const on = this.rows.filter( ( zone ) => zone.enabled ).length;
     Dom.text( Dom.get( "all-zones-count" ) , this.rows.length === 0 ? I18n.get( "zones.empty" ) : I18n.get( "zones.count" ).replace( "{count}" , String( this.rows.length ) ).replace( "{on}" , String( on ) ) );
     const focused = document.activeElement;
@@ -271,6 +273,7 @@ const Zones = {
     return Dom.el( "li" , { attrs: { "data-key": "zone-" + zone.id } , children: [
       name,
       Dom.el( "div" , { class: "small text-body-secondary mb-1" , text: details.join( " · " ) } ),
+      !editing && Maps.rowPart( "zone_ids" , zone ),
       !editing && this.switchRow( zone ),
       show ? Dom.el( "div" , { class: "zone-actions" , children: [ show , actions ] } ) : actions,
     ].filter( Boolean ) } );
@@ -963,7 +966,11 @@ const Zones = {
       ZoneBar.saves += 1;
       ZoneBar.remember( saved.id );
       // With the new one, for the toolbar to choose.
-      if ( !old ) this.rows = this.rows.concat( saved );
+      if ( !old ) {
+        this.rows = this.rows.concat( saved );
+        // It is saved whether or not it gets on the map.
+        await Maps.adopt( saved.id ).catch( ( error ) => App.showError( error.message ) );
+      }
       this.close();
       let until = saved.watch_until;
       if ( starts ) until = await this.watch( saved.id , settings.watch_minutes );

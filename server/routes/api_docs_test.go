@@ -34,6 +34,7 @@ var notDocumented = map[string]bool{
 	"GET /login/*": true,
 	"GET /join/*":  true,
 	"GET /view/*":  true,
+	"GET /m/*":     true,
 	"GET /maps/*":  true,
 	"GET /zones":   true,
 	"GET /plane-alerts": true,

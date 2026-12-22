@@ -204,6 +204,37 @@ and the line below it says so.
   an aircraft above the zone's height limit.
 - A blue ring marks where an aircraft comes nearest to you, within 5 km.
 
+### Several maps, and sharing one
+
+The menu at the top of the Map screen picks a map. **Everything** has all your
+zones and is always there. **New map** makes one of your own, at the place you
+are looking at. A map only picks what to show: the zones and plane alerts belong
+to your account, can be on any number of maps, and alert the same whatever map
+they are on. Deleting a map deletes none of them.
+
+**Edit map** has its name, a tick for each zone and plane alert, where it opens,
+who can open it and its link. A zone you add while a map is open goes on that
+map. An aircraft that a plane alert on the map is for has an orange ring,
+wherever it is, and the alert's airport is marked. On the **Alerts** page each
+zone and plane alert names the maps it is on, with a menu to change them, and
+the list can be narrowed to one map.
+
+A map can be opened by you alone, which is how each one starts, by people signed
+in on this server, or by anyone with its link. Others can only look:
+
+- They see the map's name, its zones with their names and places, the aircraft
+  around, and which ones have a ring. They see your zones as if all were on.
+- They are never sent whose map it is, your alert settings, whether a zone is
+  on, what a plane alert looks for, or a zone that goes where you go.
+- The server looks where the map opens, however far a visitor scrolls, and once
+  for all of them together. It uses your aircraft sources.
+- Someone signed in can copy the map. They get zones of their own in the same
+  places, switched off, and none of your plane alerts.
+
+A link ends in random characters, which nobody can guess. You can choose your
+own ending, which people can. The old link stops working as soon as the ending
+is changed, and the map as soon as it is made private.
+
 ### Finding a place
 
 Type a country, city or address in the box above the map. Places you searched

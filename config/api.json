@@ -379,6 +379,13 @@
             },
             "type": "array"
           },
+          "plane_alert_ids": {
+            "description": "With map_id: which plane alerts on that map this aircraft matches, wherever it is, or near its airport for one about an airport.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "rate_fpm": {
             "type": "number"
           },
@@ -421,6 +428,7 @@
           "on_ground",
           "passes",
           "path",
+          "plane_alert_ids",
           "rate_fpm",
           "registration",
           "skips",
@@ -1426,6 +1434,37 @@
           "code",
           "error",
           "maintenance"
+        ],
+        "type": "object"
+      },
+      "MapView": {
+        "properties": {
+          "east": {
+            "maximum": 180,
+            "minimum": -180,
+            "type": "number"
+          },
+          "north": {
+            "maximum": 90,
+            "minimum": -90,
+            "type": "number"
+          },
+          "south": {
+            "maximum": 90,
+            "minimum": -90,
+            "type": "number"
+          },
+          "west": {
+            "maximum": 180,
+            "minimum": -180,
+            "type": "number"
+          }
+        },
+        "required": [
+          "east",
+          "north",
+          "south",
+          "west"
         ],
         "type": "object"
       },
@@ -3199,6 +3238,64 @@
         ],
         "type": "object"
       },
+      "SavedMap": {
+        "properties": {
+          "access": {
+            "description": "Who can open it besides you, and never change it: nobody, anyone signed in on this server, or anyone with its address.",
+            "enum": [
+              "private",
+              "signed_in",
+              "anyone"
+            ],
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ending": {
+            "description": "The end of its address.",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "description": "Its address on this server.",
+            "type": "string"
+          },
+          "plane_alert_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "view": {
+            "$ref": "#/components/schemas/MapView"
+          },
+          "zone_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "access",
+          "created_at",
+          "ending",
+          "id",
+          "name",
+          "path",
+          "plane_alert_ids",
+          "view",
+          "zone_ids"
+        ],
+        "type": "object"
+      },
       "Session": {
         "properties": {
           "created_at": {
@@ -3454,6 +3551,252 @@
           "stale",
           "version",
           "writable"
+        ],
+        "type": "object"
+      },
+      "SharedAircraft": {
+        "properties": {
+          "age_seconds": {
+            "type": "integer"
+          },
+          "altitude_ft": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "chosen": {
+            "description": "True for one the map picks out.",
+            "type": "boolean"
+          },
+          "crossings": {
+            "items": {
+              "$ref": "#/components/schemas/SharedCrossing"
+            },
+            "type": "array"
+          },
+          "description": {
+            "type": "string"
+          },
+          "hex": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lon": {
+            "type": "number"
+          },
+          "military": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "on_ground": {
+            "type": "boolean"
+          },
+          "passes": {
+            "description": "The map's zones it is predicted to pass.",
+            "items": {
+              "$ref": "#/components/schemas/SharedPass"
+            },
+            "type": "array"
+          },
+          "path": {
+            "items": {
+              "properties": {
+                "lat": {
+                  "type": "number"
+                },
+                "lon": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "lat",
+                "lon"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "rate_fpm": {
+            "type": "number"
+          },
+          "registration": {
+            "type": "string"
+          },
+          "speed_kt": {
+            "type": "number"
+          },
+          "track_deg": {
+            "type": "number"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "age_seconds",
+          "altitude_ft",
+          "chosen",
+          "crossings",
+          "description",
+          "hex",
+          "icon",
+          "kind",
+          "lat",
+          "lon",
+          "military",
+          "name",
+          "on_ground",
+          "passes",
+          "path",
+          "rate_fpm",
+          "registration",
+          "speed_kt",
+          "track_deg",
+          "type"
+        ],
+        "type": "object"
+      },
+      "SharedCrossing": {
+        "properties": {
+          "altitude_ft": {
+            "type": "number"
+          },
+          "entering": {
+            "type": "boolean"
+          },
+          "in_seconds": {
+            "type": "integer"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lon": {
+            "type": "number"
+          },
+          "zone_id": {
+            "type": "string"
+          },
+          "zone_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "altitude_ft",
+          "entering",
+          "in_seconds",
+          "lat",
+          "lon",
+          "zone_id",
+          "zone_name"
+        ],
+        "type": "object"
+      },
+      "SharedPass": {
+        "properties": {
+          "altitude_ft": {
+            "type": "number"
+          },
+          "distance_m": {
+            "type": "number"
+          },
+          "overhead": {
+            "type": "boolean"
+          },
+          "pass_in_seconds": {
+            "type": "integer"
+          },
+          "starts_in_seconds": {
+            "type": "integer"
+          },
+          "zone_id": {
+            "type": "string"
+          },
+          "zone_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "altitude_ft",
+          "distance_m",
+          "overhead",
+          "pass_in_seconds",
+          "starts_in_seconds",
+          "zone_id",
+          "zone_name"
+        ],
+        "type": "object"
+      },
+      "SharedZone": {
+        "properties": {
+          "center": {
+            "properties": {
+              "lat": {
+                "type": "number"
+              },
+              "lon": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "description": "Its place in this list, and nothing else.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "properties": {
+                "lat": {
+                  "type": "number"
+                },
+                "lon": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "lat",
+                "lon"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "radius_m": {
+            "type": "number"
+          },
+          "shape": {
+            "enum": [
+              "circle",
+              "polygon"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "center",
+          "id",
+          "name",
+          "points",
+          "radius_m",
+          "shape"
         ],
         "type": "object"
       },
@@ -11569,6 +11912,15 @@
             "name": "view",
             "schema": {
               "maxLength": 32,
+              "type": "string"
+            }
+          },
+          {
+            "description": "One of your maps, from GET /api/saved-maps (saved_maps_list over MCP): plane_alert_ids then says which aircraft its plane alerts pick out. Its zones do not change the answer.",
+            "in": "query",
+            "name": "map_id",
+            "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           }
@@ -23958,6 +24310,900 @@
         ]
       }
     },
+    "/api/saved-maps": {
+      "get": {
+        "description": "Each shows some of your zones and plane alerts. A map changes nothing about what alerts you.",
+        "operationId": "get_api_saved_maps",
+        "parameters": [
+          {
+            "description": "Rows to return. Default 200.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip: the next value of the previous page.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "maps": {
+                      "items": {
+                        "$ref": "#/components/schemas/SavedMap"
+                      },
+                      "type": "array"
+                    },
+                    "max": {
+                      "description": "The most one person may have.",
+                      "type": "integer"
+                    },
+                    "next": {
+                      "description": "Offset of the next page, or null on the last one.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "maps",
+                    "max",
+                    "next",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List your maps",
+        "tags": [
+          "Maps"
+        ]
+      },
+      "post": {
+        "description": "It starts private.",
+        "operationId": "post_api_saved_maps",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 80,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "plane_alert_ids": {
+                    "description": "Your plane alerts that are on it, from GET /api/plane-alerts (plane_alerts_list over MCP).",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 50,
+                    "type": "array"
+                  },
+                  "view": {
+                    "$ref": "#/components/schemas/MapView",
+                    "description": "The part of the world it opens on. West is more than east when it crosses the 180th meridian."
+                  },
+                  "zone_ids": {
+                    "description": "Your zones that are on it, from GET /api/zones (zones_list over MCP). A zone can be on several maps.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "name",
+                  "view"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedMap"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Create a map",
+        "tags": [
+          "Maps"
+        ]
+      }
+    },
+    "/api/saved-maps/{map_id}": {
+      "post": {
+        "description": "Replaces its name, its view and both lists, so send them all.",
+        "operationId": "post_api_saved_maps_map_id",
+        "parameters": [
+          {
+            "description": "The map's id, from GET /api/saved-maps (saved_maps_list over MCP).",
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 80,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "plane_alert_ids": {
+                    "description": "Your plane alerts that are on it, from GET /api/plane-alerts (plane_alerts_list over MCP).",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 50,
+                    "type": "array"
+                  },
+                  "view": {
+                    "$ref": "#/components/schemas/MapView",
+                    "description": "The part of the world it opens on. West is more than east when it crosses the 180th meridian."
+                  },
+                  "zone_ids": {
+                    "description": "Your zones that are on it, from GET /api/zones (zones_list over MCP). A zone can be on several maps.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "name",
+                  "view"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedMap"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Change a map",
+        "tags": [
+          "Maps"
+        ]
+      }
+    },
+    "/api/saved-maps/{map_id}/delete": {
+      "post": {
+        "description": "Its zones and plane alerts stay as they are. It can be put back for 10 minutes.",
+        "operationId": "post_api_saved_maps_map_id_delete",
+        "parameters": [
+          {
+            "description": "The map's id, from GET /api/saved-maps (saved_maps_list over MCP).",
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Delete a map",
+        "tags": [
+          "Maps"
+        ]
+      }
+    },
+    "/api/saved-maps/{map_id}/items": {
+      "post": {
+        "description": "The zone or plane alert itself stays as it is, on the map or off it.",
+        "operationId": "post_api_saved_maps_map_id_items",
+        "parameters": [
+          {
+            "description": "The map's id, from GET /api/saved-maps (saved_maps_list over MCP).",
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "on": {
+                    "description": "True to put it on the map, false to take it off.",
+                    "type": "boolean"
+                  },
+                  "plane_alert_id": {
+                    "description": "One of your plane alerts.",
+                    "maxLength": 64,
+                    "type": "string"
+                  },
+                  "zone_id": {
+                    "description": "One of your zones. Give this or plane_alert_id.",
+                    "maxLength": 64,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "on"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedMap"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Put a zone or plane alert on a map, or take it off",
+        "tags": [
+          "Maps"
+        ]
+      }
+    },
+    "/api/saved-maps/{map_id}/link": {
+      "post": {
+        "description": "Whoever opens it can look and change nothing. They see the names and places of its zones, so a zone named after an address shows it.",
+        "operationId": "post_api_saved_maps_map_id_link",
+        "parameters": [
+          {
+            "description": "The map's id, from GET /api/saved-maps (saved_maps_list over MCP).",
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "access": {
+                    "description": "Who can open it besides you, and never change it. They see the names and places of the zones on it, except those that follow you, and the aircraft there. They are never told whose map it is or how you are alerted.",
+                    "enum": [
+                      "private",
+                      "signed_in",
+                      "anyone"
+                    ],
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "ending": {
+                    "description": "The end of its address: 3-40 lowercase letters, digits and dashes, or empty for a new random one. A simple one can be guessed. Left out, it stays. The address it had stops working at once.",
+                    "maxLength": 40,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "access"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedMap"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Say who can open a map, and at what address",
+        "tags": [
+          "Maps"
+        ]
+      }
+    },
+    "/api/saved-maps/{map_id}/restore": {
+      "post": {
+        "description": "Undoes a delete from the last 10 minutes. Its address and who can open it are as they were.",
+        "operationId": "post_api_saved_maps_map_id_restore",
+        "parameters": [
+          {
+            "description": "The map's id, from GET /api/saved-maps (saved_maps_list over MCP).",
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Put a deleted map back",
+        "tags": [
+          "Maps"
+        ]
+      }
+    },
+    "/api/shared-maps/{ending}": {
+      "get": {
+        "description": "Its zones and where it opens. A map that is not there and one you may not see answer the same.",
+        "operationId": "get_api_shared_maps_ending",
+        "parameters": [
+          {
+            "description": "The end of the map's address.",
+            "in": "path",
+            "name": "ending",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "airports": {
+                      "items": {
+                        "$ref": "#/components/schemas/Airport"
+                      },
+                      "type": "array"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "description": "Changes when anything above does. GET /api/shared-maps/{ending}/aircraft has it too.",
+                      "type": "string"
+                    },
+                    "view": {
+                      "$ref": "#/components/schemas/MapView"
+                    },
+                    "zones": {
+                      "items": {
+                        "$ref": "#/components/schemas/SharedZone"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "airports",
+                    "name",
+                    "version",
+                    "view",
+                    "zones"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [],
+        "summary": "A map someone shared",
+        "tags": [
+          "Maps"
+        ]
+      }
+    },
+    "/api/shared-maps/{ending}/aircraft": {
+      "get": {
+        "description": "Every aircraft in the part of the world the map opens on, and any on its way to one of its zones. One answer serves everybody for 5 seconds.",
+        "operationId": "get_api_shared_maps_ending_aircraft",
+        "parameters": [
+          {
+            "description": "The end of the map's address.",
+            "in": "path",
+            "name": "ending",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "aircraft": {
+                      "items": {
+                        "$ref": "#/components/schemas/SharedAircraft"
+                      },
+                      "type": "array"
+                    },
+                    "complete": {
+                      "type": "boolean"
+                    },
+                    "credits": {
+                      "items": {
+                        "$ref": "#/components/schemas/DataCredit"
+                      },
+                      "type": "array"
+                    },
+                    "looking": {
+                      "type": "boolean"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "working": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "aircraft",
+                    "complete",
+                    "credits",
+                    "looking",
+                    "version",
+                    "working"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [],
+        "summary": "Aircraft on a map someone shared",
+        "tags": [
+          "Maps"
+        ]
+      }
+    },
+    "/api/shared-maps/{ending}/copy": {
+      "post": {
+        "description": "You get a private map with zones in the same places, switched off, with the usual settings. Plane alerts are not copied.",
+        "operationId": "post_api_shared_maps_ending_copy",
+        "parameters": [
+          {
+            "description": "The end of the map's address.",
+            "in": "path",
+            "name": "ending",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedMap"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Copy a shared map to your own",
+        "tags": [
+          "Maps"
+        ]
+      }
+    },
     "/api/sources": {
       "get": {
         "description": "Every aircraft source, whether you chose it, and whose key is used for you: yours, else your instance's, else the server's. A key itself is never shown.",
@@ -26364,6 +27610,9 @@
     },
     {
       "name": "Instances"
+    },
+    {
+      "name": "Maps"
     },
     {
       "name": "Notifications"

@@ -98,11 +98,25 @@ const App = {
       await Join.init( me );
       return;
     }
+    // One of their own opens on the Map screen like the rest of the app.
+    const ending = Maps.endingIn( window.location.pathname );
+    if ( ending !== "" && !await this.ownsMap( me , ending ) ) {
+      await SharedMap.open( ending , me );
+      return;
+    }
     if ( !me.authenticated ) {
       this.renderSignedOut();
       return;
     }
     await this.renderSignedIn( me );
+  },
+
+  async ownsMap( me , ending ) {
+    if ( !me.authenticated || me.scope === "c" ) return false;
+    try {
+      await Maps.load();
+    } catch ( error ) { return false; }
+    return Maps.rows.some( ( map ) => map.ending === ending );
   },
 
   renderSignedOut() {
@@ -330,7 +344,9 @@ const App = {
       loading.push( Files.init( me ) );
       // Units and the map's zones come from one request each, in that order.
       const units = Notifications.init( me );
-      const mapped = units.then( () => FlyoverMap.init( me ) );
+      // Without its maps the Map screen still shows everything.
+      const maps = Maps.init().catch( ( error ) => this.showError( error.message ) );
+      const mapped = Promise.all( [ units , maps ] ).then( () => FlyoverMap.init( me ) );
       loading.push( mapped );
       // Shown at once, so its path works while the units are on their way.
       Dom.show( Dom.get( "analysis-panel" ) , true );

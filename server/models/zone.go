@@ -135,6 +135,9 @@ func init() {
 	RegisterUserDataRecords( UserDataRecords{ Name: "zones" , Bucket: db.BucketZones , NameMax: ZoneNameMax } )
 	// After the zones, which they point at.
 	RegisterUserDataRecords( UserDataRecords{ Name: "plane_alerts" , Bucket: db.BucketPlaneAlerts , NameMax: PlaneAlertNameMax , Links: map[ string ]string{ "zone_id": "zones" } } )
+	// After both, which it lists.
+	RegisterUserDataRecords( UserDataRecords{ Name: "saved_maps" , Bucket: db.BucketSavedMaps , NameMax: SavedMapNameMax , Links: map[ string ]string{ "zone_ids": "zones" , "plane_alert_ids": "plane_alerts" } } )
+	RegisterUserDataNotCopied( "map_links" , "a map's address belongs to that map: a copy starts private, with its own" )
 	RegisterUserDataNotCopied( "flyover_alerts" , "a history of what one person was told" )
 	RegisterUserDataNotCopied( "alert_replays" , "the flights behind what one person was told" )
 	RegisterUserDataNotCopied( "zone_traffic" , "what has flown near one person's own zones, learned again for a copy" )

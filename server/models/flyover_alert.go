@@ -182,6 +182,7 @@ func PurgeFlyover( store *db.Store , keep time.Duration ) ( removed int , err er
 	oldest := time.Now().Add( -keep )
 	err = store.Write( func( tx *db.Tx ) ( tx_err error ) {
 		removed = 0
+		kept := map[ string ]bool{}
 		for _ , each := range []struct {
 			bucket string
 			fresh  func() any
@@ -195,6 +196,13 @@ func PurgeFlyover( store *db.Store , keep time.Duration ) ( removed int , err er
 				alert := item.( *PlaneAlert )
 				return here[ alert.UserID ] == false || alert.deletedLongAgo()
 			} },
+			{ db.BucketSavedMaps , func() any { return &SavedMap{} } , func( item any ) bool {
+				saved := item.( *SavedMap )
+				kept[ saved.ID ] = here[ saved.UserID ] && saved.deletedLongAgo() == false
+				return kept[ saved.ID ] == false
+			} },
+			// After the maps, whose links they are.
+			{ db.BucketMapLinks , func() any { return &MapLink{} } , func( item any ) bool { return kept[ item.( *MapLink ).MapID ] == false } },
 			{ db.BucketPlaceSearches , func() any { return &placeSearches{} } , func( item any ) bool { return here[ item.( *placeSearches ).UserID ] == false } },
 			{ db.BucketFlyoverAlerts , func() any { return &FlyoverAlert{} } , func( item any ) bool {
 				alert := item.( *FlyoverAlert )

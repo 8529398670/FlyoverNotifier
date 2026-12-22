@@ -56,6 +56,13 @@ const (
 	// BucketPlaneAlerts holds the aircraft people want to hear about. See
 	// models/plane_alert.go.
 	BucketPlaneAlerts   = "plane_alerts"
+	// BucketSavedMaps is the maps people made, and BucketMapLinks their
+	// addresses and who can open them. BucketMapSlugs, in control.db, says
+	// which map each address is for. See models/saved_map.go. Never "maps" or
+	// "map_shares": migration 1 deletes those.
+	BucketSavedMaps     = "saved_maps"
+	BucketMapLinks      = "map_links"
+	BucketMapSlugs      = "map_slugs"
 	// BucketPlaceSearches is what each person searched the map for. See
 	// models/place_search.go.
 	BucketPlaceSearches = "place_searches"
@@ -86,7 +93,7 @@ const (
 	BucketSchema      = "schema"
 )
 
-var bucketNames = []string{ BucketUsers , BucketSessions , BucketLoginTokens , BucketAPIKeys , BucketInviteLinks , BucketSignInChallenges , BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketFiles , BucketIPNames , BucketViewLinks , BucketMirrors , BucketMirrorLinks , BucketZones , BucketPlaneAlerts , BucketPlaceSearches , BucketFlyoverAlerts , BucketAlertReplays , BucketZoneTraffic , BucketFlyoverPrefs , BucketSources , BucketPushSubscriptions , BucketPushKeys , BucketInstances , BucketMeta , BucketSchema }
+var bucketNames = []string{ BucketUsers , BucketSessions , BucketLoginTokens , BucketAPIKeys , BucketInviteLinks , BucketSignInChallenges , BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketFiles , BucketIPNames , BucketViewLinks , BucketMirrors , BucketMirrorLinks , BucketZones , BucketPlaneAlerts , BucketSavedMaps , BucketMapLinks , BucketMapSlugs , BucketPlaceSearches , BucketFlyoverAlerts , BucketAlertReplays , BucketZoneTraffic , BucketFlyoverPrefs , BucketSources , BucketPushSubscriptions , BucketPushKeys , BucketInstances , BucketMeta , BucketSchema }
 
 type Store struct {
 	bolt          *bolt.DB

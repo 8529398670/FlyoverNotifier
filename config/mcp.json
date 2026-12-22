@@ -2388,6 +2388,11 @@
               "null"
             ]
           },
+          "map_id": {
+            "description": "One of your maps, from GET /api/saved-maps (saved_maps_list over MCP): plane_alert_ids then says which aircraft its plane alerts pick out. Its zones do not change the answer.",
+            "maxLength": 64,
+            "type": "string"
+          },
           "north": {
             "maximum": 90,
             "minimum": -90,
@@ -4381,6 +4386,331 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Create a map"
+      },
+      "description": "It starts private.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "plane_alert_ids": {
+            "description": "Your plane alerts that are on it, from GET /api/plane-alerts (plane_alerts_list over MCP).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "view": {
+            "description": "The part of the world it opens on. West is more than east when it crosses the 180th meridian.",
+            "properties": {
+              "east": {
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              },
+              "north": {
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              "south": {
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              "west": {
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              }
+            },
+            "required": [
+              "east",
+              "north",
+              "south",
+              "west"
+            ],
+            "type": "object"
+          },
+          "zone_ids": {
+            "description": "Your zones that are on it, from GET /api/zones (zones_list over MCP). A zone can be on several maps.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "view"
+        ],
+        "type": "object"
+      },
+      "name": "saved_maps_create",
+      "route": "POST /api/saved-maps",
+      "title": "Create a map"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Delete a map"
+      },
+      "description": "Its zones and plane alerts stay as they are. It can be put back for 10 minutes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "map_id": {
+            "description": "The map's id, from GET /api/saved-maps (saved_maps_list over MCP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "map_id"
+        ],
+        "type": "object"
+      },
+      "name": "saved_maps_delete",
+      "route": "POST /api/saved-maps/{map_id}/delete",
+      "title": "Delete a map"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List your maps"
+      },
+      "description": "Each shows some of your zones and plane alerts. A map changes nothing about what alerts you.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 200,
+            "description": "Rows to return. Default 200.",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "Rows to skip: the next value of the previous page.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "saved_maps_list",
+      "route": "GET /api/saved-maps",
+      "title": "List your maps"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Put a deleted map back"
+      },
+      "description": "Undoes a delete from the last 10 minutes. Its address and who can open it are as they were.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "map_id": {
+            "description": "The map's id, from GET /api/saved-maps (saved_maps_list over MCP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "map_id"
+        ],
+        "type": "object"
+      },
+      "name": "saved_maps_restore",
+      "route": "POST /api/saved-maps/{map_id}/restore",
+      "title": "Put a deleted map back"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Put a zone or plane alert on a map, or take it off"
+      },
+      "description": "The zone or plane alert itself stays as it is, on the map or off it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "map_id": {
+            "description": "The map's id, from GET /api/saved-maps (saved_maps_list over MCP).",
+            "type": "string"
+          },
+          "on": {
+            "description": "True to put it on the map, false to take it off.",
+            "type": "boolean"
+          },
+          "plane_alert_id": {
+            "description": "One of your plane alerts.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "zone_id": {
+            "description": "One of your zones. Give this or plane_alert_id.",
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "map_id",
+          "on"
+        ],
+        "type": "object"
+      },
+      "name": "saved_maps_set_item",
+      "route": "POST /api/saved-maps/{map_id}/items",
+      "title": "Put a zone or plane alert on a map, or take it off"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Say who can open a map, and at what address"
+      },
+      "description": "Whoever opens it can look and change nothing. They see the names and places of its zones, so a zone named after an address shows it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "access": {
+            "description": "Who can open it besides you, and never change it. They see the names and places of the zones on it, except those that follow you, and the aircraft there. They are never told whose map it is or how you are alerted.",
+            "enum": [
+              "private",
+              "signed_in",
+              "anyone"
+            ],
+            "type": "string"
+          },
+          "ending": {
+            "description": "The end of its address: 3-40 lowercase letters, digits and dashes, or empty for a new random one. A simple one can be guessed. Left out, it stays. The address it had stops working at once.",
+            "maxLength": 40,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "map_id": {
+            "description": "The map's id, from GET /api/saved-maps (saved_maps_list over MCP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access",
+          "map_id"
+        ],
+        "type": "object"
+      },
+      "name": "saved_maps_share",
+      "route": "POST /api/saved-maps/{map_id}/link",
+      "title": "Say who can open a map, and at what address"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change a map"
+      },
+      "description": "Replaces its name, its view and both lists, so send them all.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "map_id": {
+            "description": "The map's id, from GET /api/saved-maps (saved_maps_list over MCP).",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "plane_alert_ids": {
+            "description": "Your plane alerts that are on it, from GET /api/plane-alerts (plane_alerts_list over MCP).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "view": {
+            "description": "The part of the world it opens on. West is more than east when it crosses the 180th meridian.",
+            "properties": {
+              "east": {
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              },
+              "north": {
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              "south": {
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              "west": {
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              }
+            },
+            "required": [
+              "east",
+              "north",
+              "south",
+              "west"
+            ],
+            "type": "object"
+          },
+          "zone_ids": {
+            "description": "Your zones that are on it, from GET /api/zones (zones_list over MCP). A zone can be on several maps.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "map_id",
+          "name",
+          "view"
+        ],
+        "type": "object"
+      },
+      "name": "saved_maps_update",
+      "route": "POST /api/saved-maps/{map_id}",
+      "title": "Change a map"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Change your keyboard shortcuts"
       },
       "description": "Replace your changed keyboard shortcuts: action name to binding, such as \"search\": \"Mod+K\" (Mod is Cmd on a Mac, Ctrl elsewhere). Send the whole set; an empty binding switches a key off, and {} puts every key back to its default. whoami shows the current set.",
@@ -4643,6 +4973,33 @@
       "name": "set_themes",
       "route": "POST /api/account/themes",
       "title": "Replace your own themes"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Copy a shared map to your own"
+      },
+      "description": "You get a private map with zones in the same places, switched off, with the usual settings. Plane alerts are not copied.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "ending": {
+            "description": "The end of the map's address.",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "required": [
+          "ending"
+        ],
+        "type": "object"
+      },
+      "name": "shared_maps_copy",
+      "route": "POST /api/shared-maps/{ending}/copy",
+      "title": "Copy a shared map to your own"
     },
     {
       "adminOnly": false,

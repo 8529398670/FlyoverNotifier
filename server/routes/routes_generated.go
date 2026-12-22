@@ -1633,6 +1633,70 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Tag: "Monitoring",
 		Access: apidoc.Public,
 	} , handlers.getReady )
+	apidoc.Mount( app , "GET" , "/api/saved-maps" , apidoc.Op{
+		Summary: "List your maps",
+		Description: "Each shows some of your zones and plane alerts. A map changes nothing about what alerts you.",
+		Tag: "Maps",
+		Errors: []int{ 400 , 401 },
+	} , handlers.listSavedMaps , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/saved-maps" , apidoc.Op{
+		Summary: "Create a map",
+		Description: "It starts private.",
+		Tag: "Maps",
+		Status: 201,
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+	} , handlers.createSavedMap , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/saved-maps/{map_id}" , apidoc.Op{
+		Summary: "Change a map",
+		Description: "Replaces its name, its view and both lists, so send them all.",
+		Tag: "Maps",
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.updateSavedMap , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/saved-maps/{map_id}/delete" , apidoc.Op{
+		Summary: "Delete a map",
+		Description: "Its zones and plane alerts stay as they are. It can be put back for 10 minutes.",
+		Tag: "Maps",
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.deleteSavedMap , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/saved-maps/{map_id}/items" , apidoc.Op{
+		Summary: "Put a zone or plane alert on a map, or take it off",
+		Description: "The zone or plane alert itself stays as it is, on the map or off it.",
+		Tag: "Maps",
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.setSavedMapItem , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/saved-maps/{map_id}/link" , apidoc.Op{
+		Summary: "Say who can open a map, and at what address",
+		Description: "Whoever opens it can look and change nothing. They see the names and places of its zones, so a zone named after an address shows it.",
+		Tag: "Maps",
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+	} , handlers.setSavedMapLink , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/saved-maps/{map_id}/restore" , apidoc.Op{
+		Summary: "Put a deleted map back",
+		Description: "Undoes a delete from the last 10 minutes. Its address and who can open it are as they were.",
+		Tag: "Maps",
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+	} , handlers.restoreSavedMap , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "GET" , "/api/shared-maps/{ending}" , apidoc.Op{
+		Summary: "A map someone shared",
+		Description: "Its zones and where it opens. A map that is not there and one you may not see answer the same.",
+		Tag: "Maps",
+		Access: apidoc.Public,
+		Errors: []int{ 400 , 404 },
+	} , handlers.getSharedMap )
+	apidoc.Mount( app , "GET" , "/api/shared-maps/{ending}/aircraft" , apidoc.Op{
+		Summary: "Aircraft on a map someone shared",
+		Description: "Every aircraft in the part of the world the map opens on, and any on its way to one of its zones. One answer serves everybody for 5 seconds.",
+		Tag: "Maps",
+		Access: apidoc.Public,
+		Errors: []int{ 400 , 404 },
+	} , handlers.getSharedAircraft )
+	apidoc.Mount( app , "POST" , "/api/shared-maps/{ending}/copy" , apidoc.Op{
+		Summary: "Copy a shared map to your own",
+		Description: "You get a private map with zones in the same places, switched off, with the usual settings. Plane alerts are not copied.",
+		Tag: "Maps",
+		Status: 201,
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+	} , handlers.copySharedMap , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "GET" , "/api/sources" , apidoc.Op{
 		Summary: "Your aircraft sources",
 		Description: "Every aircraft source, whether you chose it, and whose key is used for you: yours, else your instance's, else the server's. A key itself is never shown.",
@@ -2419,6 +2483,43 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Description: "Runs revoke_my_session once per item: items holds each call's arguments, shared the arguments they have in common (an item's own win). In order; one failing does not stop the rest, and the reply says how each went. At most 100 items.",
 		Destructive: true,
 	} ) )
+	server.Register( mcp.ForRoute( "POST /api/saved-maps" , handlers.createSavedMap , mcp.Tool{
+		Name: "saved_maps_create",
+		Title: "Create a map",
+		Description: "It starts private.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/saved-maps/{map_id}/delete" , handlers.deleteSavedMap , mcp.Tool{
+		Name: "saved_maps_delete",
+		Title: "Delete a map",
+		Description: "Its zones and plane alerts stay as they are. It can be put back for 10 minutes.",
+		Destructive: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "GET /api/saved-maps" , handlers.listSavedMaps , mcp.Tool{
+		Name: "saved_maps_list",
+		Title: "List your maps",
+		Description: "Each shows some of your zones and plane alerts. A map changes nothing about what alerts you.",
+		ReadOnly: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/saved-maps/{map_id}/restore" , handlers.restoreSavedMap , mcp.Tool{
+		Name: "saved_maps_restore",
+		Title: "Put a deleted map back",
+		Description: "Undoes a delete from the last 10 minutes. Its address and who can open it are as they were.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/saved-maps/{map_id}/items" , handlers.setSavedMapItem , mcp.Tool{
+		Name: "saved_maps_set_item",
+		Title: "Put a zone or plane alert on a map, or take it off",
+		Description: "The zone or plane alert itself stays as it is, on the map or off it.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/saved-maps/{map_id}/link" , handlers.setSavedMapLink , mcp.Tool{
+		Name: "saved_maps_share",
+		Title: "Say who can open a map, and at what address",
+		Description: "Whoever opens it can look and change nothing. They see the names and places of its zones, so a zone named after an address shows it.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/saved-maps/{map_id}" , handlers.updateSavedMap , mcp.Tool{
+		Name: "saved_maps_update",
+		Title: "Change a map",
+		Description: "Replaces its name, its view and both lists, so send them all.",
+	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/account/shortcuts" , handlers.setMyShortcuts , mcp.Tool{
 		Name: "set_shortcuts",
 		Title: "Change your keyboard shortcuts",
@@ -2433,6 +2534,11 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Name: "set_themes",
 		Title: "Replace your own themes",
 		Description: "Replace your whole list of color themes (1 to 40) and pick the one you use. themes: null goes back to following the app's defaults. A theme is the Theme schema in the API reference (config/api.json): id, name, mode light|dark, accent, second, and optional colors as #rrggbb. whoami shows the current list.",
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/shared-maps/{ending}/copy" , handlers.copySharedMap , mcp.Tool{
+		Name: "shared_maps_copy",
+		Title: "Copy a shared map to your own",
+		Description: "You get a private map with zones in the same places, switched off, with the usual settings. Plane alerts are not copied.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/sources" , handlers.listMySources , mcp.Tool{
 		Name: "sources_list",

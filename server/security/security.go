@@ -527,6 +527,8 @@ var controlPrefixes = []string{
 	"/api/owner/",
 	"/api/login",
 	"/api/join/",
+	// A map someone shared: it is another account's, whoever asks.
+	"/api/shared-maps/",
 }
 
 var controlPaths = map[string]bool{

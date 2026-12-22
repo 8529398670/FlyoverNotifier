@@ -18,6 +18,8 @@ const (
 	// viewsEach is how many maps one person can have open and all fed. The
 	// one that asked longest ago gives way.
 	viewsEach = 3
+	// sharedEach is the same for the maps of one person that others watch.
+	sharedEach = 5
 	// viewAreasMost bounds what one map costs. Further out than that covers,
 	// only the middle is asked about.
 	viewAreasMost = 9
@@ -107,23 +109,34 @@ type view struct {
 type Views struct {
 	lock  sync.Mutex
 	views map[ person ][]view
+	// shared is the maps of each person that others are watching. They count
+	// apart, so that no visitor takes the place of a map the person has open.
+	shared map[ person ][]view
 	// wake is told when someone looks somewhere new.
 	wake chan struct{}
 }
 
 func NewViews() ( views *Views ) {
-	views = &Views{ views: map[ person ][]view{} , wake: make( chan struct{} , 1 ) }
+	views = &Views{ views: map[ person ][]view{} , shared: map[ person ][]view{} , wake: make( chan struct{} , 1 ) }
 	return
 }
 
 // Look notes that a person has a map open on these areas. id tells their open
 // maps apart.
 func ( views *Views ) Look( scope string , user_id uint64 , id string , areas []adsb.Area ) {
+	views.look( views.views , viewsEach , person{ scope , user_id } , id , areas )
+}
+
+// LookShared notes that someone has a map open that this person shared.
+func ( views *Views ) LookShared( scope string , user_id uint64 , map_id string , areas []adsb.Area ) {
+	views.look( views.shared , sharedEach , person{ scope , user_id } , map_id , areas )
+}
+
+func ( views *Views ) look( open map[ person ][]view , most int , key person , id string , areas []adsb.Area ) {
 	views.lock.Lock()
 	defer views.lock.Unlock()
-	key := person{ scope , user_id }
 	moved , kept := true , []view{}
-	for _ , each := range views.views[ key ] {
+	for _ , each := range open[ key ] {
 		if each.id == id {
 			moved = slices.Equal( each.areas , areas ) == false
 			continue
@@ -131,8 +144,8 @@ func ( views *Views ) Look( scope string , user_id uint64 , id string , areas []
 		if time.Since( each.at ) <= viewFor { kept = append( kept , each ) }
 	}
 	kept = append( kept , view{ id , areas , time.Now() } )
-	if len( kept ) > viewsEach { kept = kept[ len( kept ) - viewsEach: ] }
-	views.views[ key ] = kept
+	if len( kept ) > most { kept = kept[ len( kept ) - most: ] }
+	open[ key ] = kept
 	if moved == false { return }
 	select {
 	case views.wake <- struct{}{}:
@@ -146,15 +159,17 @@ func ( views *Views ) Of( scope string ) ( result map[ uint64 ][][]adsb.Area ) {
 	views.lock.Lock()
 	defer views.lock.Unlock()
 	result = map[ uint64 ][][]adsb.Area{}
-	for key , open := range views.views {
-		if key.scope != scope { continue }
-		open = slices.DeleteFunc( open , func( each view ) bool { return time.Since( each.at ) > viewFor } )
-		if len( open ) == 0 {
-			delete( views.views , key )
-			continue
+	for _ , pool := range []map[ person ][]view{ views.views , views.shared } {
+		for key , open := range pool {
+			if key.scope != scope { continue }
+			open = slices.DeleteFunc( open , func( each view ) bool { return time.Since( each.at ) > viewFor } )
+			if len( open ) == 0 {
+				delete( pool , key )
+				continue
+			}
+			pool[ key ] = open
+			for _ , each := range open { result[ key.user_id ] = append( result[ key.user_id ] , each.areas ) }
 		}
-		views.views[ key ] = open
-		for _ , each := range open { result[ key.user_id ] = append( result[ key.user_id ] , each.areas ) }
 	}
 	return
 }

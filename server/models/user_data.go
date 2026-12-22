@@ -291,13 +291,23 @@ type UserDataRecords struct {
 	NameMax   int
 	// Links are the fields that hold the id of another part's record, by
 	// that part's name, which has to be registered first. A copy points at
-	// that record's copy, or at nothing when it was left behind.
+	// that record's copy, or at nothing when it was left behind. A field can
+	// also be a list of ids: those left behind are left out of it.
 	Links map[ string ]string
 }
 
 // relink points a copied record at the copies of what it points at.
 func ( records UserDataRecords ) relink( record map[ string ]json.RawMessage , find func( part string , id string ) ( string , bool ) ) {
 	for field , part := range records.Links {
+		many := []string{}
+		if strings.HasPrefix( string( record[ field ] ) , "[" ) && json.Unmarshal( record[ field ] , &many ) == nil {
+			copies := []string{}
+			for _ , id := range many {
+				if copied , found := find( part , id ); found { copies = append( copies , copied ) }
+			}
+			record[ field ] , _ = json.Marshal( copies )
+			continue
+		}
 		old := ""
 		if json.Unmarshal( record[ field ] , &old ) != nil || old == "" { continue }
 		copied , found := find( part , old )

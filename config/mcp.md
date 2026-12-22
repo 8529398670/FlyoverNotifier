@@ -115,9 +115,17 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`revoke_my_other_sessions`](#revoke_my_other_sessions) | [`POST /api/account/sessions/revoke-others`](api.md#post-apiaccountsessionsrevoke-others) | any key | Sign out all your devices |
 | [`revoke_my_session`](#revoke_my_session) | [`POST /api/account/sessions/{session_id}/revoke`](api.md#post-apiaccountsessionssession_idrevoke) | any key | Sign out one of your devices |
 | [`revoke_my_session_bulk`](#revoke_my_session_bulk) | [`POST /api/bulk/account/sessions/revoke`](api.md#post-apibulkaccountsessionsrevoke) | any key | Sign out one of your devices, for many at once |
+| [`saved_maps_create`](#saved_maps_create) | [`POST /api/saved-maps`](api.md#post-apisaved-maps) | any key | Create a map |
+| [`saved_maps_delete`](#saved_maps_delete) | [`POST /api/saved-maps/{map_id}/delete`](api.md#post-apisaved-mapsmap_iddelete) | any key | Delete a map |
+| [`saved_maps_list`](#saved_maps_list) | [`GET /api/saved-maps`](api.md#get-apisaved-maps) | any key | List your maps |
+| [`saved_maps_restore`](#saved_maps_restore) | [`POST /api/saved-maps/{map_id}/restore`](api.md#post-apisaved-mapsmap_idrestore) | any key | Put a deleted map back |
+| [`saved_maps_set_item`](#saved_maps_set_item) | [`POST /api/saved-maps/{map_id}/items`](api.md#post-apisaved-mapsmap_iditems) | any key | Put a zone or plane alert on a map, or take it off |
+| [`saved_maps_share`](#saved_maps_share) | [`POST /api/saved-maps/{map_id}/link`](api.md#post-apisaved-mapsmap_idlink) | any key | Say who can open a map, and at what address |
+| [`saved_maps_update`](#saved_maps_update) | [`POST /api/saved-maps/{map_id}`](api.md#post-apisaved-mapsmap_id) | any key | Change a map |
 | [`set_shortcuts`](#set_shortcuts) | [`POST /api/account/shortcuts`](api.md#post-apiaccountshortcuts) | any key | Change your keyboard shortcuts |
 | [`set_theme`](#set_theme) | [`POST /api/account/theme`](api.md#post-apiaccounttheme) | any key | Pick your theme |
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
+| [`shared_maps_copy`](#shared_maps_copy) | [`POST /api/shared-maps/{ending}/copy`](api.md#post-apishared-mapsendingcopy) | any key | Copy a shared map to your own |
 | [`sources_list`](#sources_list) | [`GET /api/sources`](api.md#get-apisources) | any key | Your aircraft sources |
 | [`sources_set_enabled`](#sources_set_enabled) | [`POST /api/sources/{name}/enabled`](api.md#post-apisourcesnameenabled) | any key | Choose whether a source is used for you |
 | [`sources_set_key`](#sources_set_key) | [`POST /api/sources/{name}/key`](api.md#post-apisourcesnamekey) | any key | Set your own key for a source |
@@ -1076,6 +1084,7 @@ With south, west, north and east: every aircraft in that box, wherever it is, an
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `east` | number or null | no | -180 to 180 |  |
+| `map_id` | string | no | at most 64 characters | One of your maps, from GET /api/saved-maps (saved_maps_list over MCP): plane_alert_ids then says which aircraft its plane alerts pick out. Its zones do not change the answer. |
 | `north` | number or null | no | -90 to 90 |  |
 | `south` | number or null | no | -90 to 90 | With west, north and east: the part of the map to show, instead of what is around you and your zones. Positions there are then looked for, for 20 seconds after you last asked. |
 | `view` | string | no | at most 32 characters | Any word, to tell apart several boxes you are watching at once: up to 3. |
@@ -2006,6 +2015,139 @@ Runs revoke_my_session once per item: items holds each call's arguments, shared 
 | `items[].session_id` | string | yes |  | The device's id, from GET /api/account/sessions or GET /api/admin/users/{user_id}/sessions (list_my_sessions or admin_list_user_sessions over MCP). |
 | `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
 
+## saved_maps_create
+
+It starts private.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/saved-maps`](api.md#post-apisaved-maps) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `name` | string | yes | 1 to 80 characters |  |
+| `plane_alert_ids` | array of string | no |  | Your plane alerts that are on it, from GET /api/plane-alerts (plane_alerts_list over MCP). |
+| `view` | object | yes |  | The part of the world it opens on. West is more than east when it crosses the 180th meridian. |
+| `view.east` | number | yes | -180 to 180 |  |
+| `view.north` | number | yes | -90 to 90 |  |
+| `view.south` | number | yes | -90 to 90 |  |
+| `view.west` | number | yes | -180 to 180 |  |
+| `zone_ids` | array of string | no |  | Your zones that are on it, from GET /api/zones (zones_list over MCP). A zone can be on several maps. |
+
+## saved_maps_delete
+
+Its zones and plane alerts stay as they are. It can be put back for 10 minutes.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/saved-maps/{map_id}/delete`](api.md#post-apisaved-mapsmap_iddelete) |
+| Read only | no |
+| Destructive | yes |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `map_id` | string | yes |  | The map's id, from GET /api/saved-maps (saved_maps_list over MCP). |
+
+## saved_maps_list
+
+Each shows some of your zones and plane alerts. A map changes nothing about what alerts you.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/saved-maps`](api.md#get-apisaved-maps) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+## saved_maps_restore
+
+Undoes a delete from the last 10 minutes. Its address and who can open it are as they were.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/saved-maps/{map_id}/restore`](api.md#post-apisaved-mapsmap_idrestore) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `map_id` | string | yes |  | The map's id, from GET /api/saved-maps (saved_maps_list over MCP). |
+
+## saved_maps_set_item
+
+The zone or plane alert itself stays as it is, on the map or off it.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/saved-maps/{map_id}/items`](api.md#post-apisaved-mapsmap_iditems) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `map_id` | string | yes |  | The map's id, from GET /api/saved-maps (saved_maps_list over MCP). |
+| `on` | boolean | yes |  | True to put it on the map, false to take it off. |
+| `plane_alert_id` | string | no | at most 64 characters | One of your plane alerts. |
+| `zone_id` | string | no | at most 64 characters | One of your zones. Give this or plane_alert_id. |
+
+## saved_maps_share
+
+Whoever opens it can look and change nothing. They see the names and places of its zones, so a zone named after an address shows it.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/saved-maps/{map_id}/link`](api.md#post-apisaved-mapsmap_idlink) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `access` | string | yes | one of `private`, `signed_in`, `anyone` | Who can open it besides you, and never change it. They see the names and places of the zones on it, except those that follow you, and the aircraft there. They are never told whose map it is or how you are alerted. |
+| `ending` | string or null | no | at most 40 characters | The end of its address: 3-40 lowercase letters, digits and dashes, or empty for a new random one. A simple one can be guessed. Left out, it stays. The address it had stops working at once. |
+| `map_id` | string | yes |  | The map's id, from GET /api/saved-maps (saved_maps_list over MCP). |
+
+## saved_maps_update
+
+Replaces its name, its view and both lists, so send them all.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/saved-maps/{map_id}`](api.md#post-apisaved-mapsmap_id) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `map_id` | string | yes |  | The map's id, from GET /api/saved-maps (saved_maps_list over MCP). |
+| `name` | string | yes | 1 to 80 characters |  |
+| `plane_alert_ids` | array of string | no |  | Your plane alerts that are on it, from GET /api/plane-alerts (plane_alerts_list over MCP). |
+| `view` | object | yes |  | The part of the world it opens on. West is more than east when it crosses the 180th meridian. |
+| `view.east` | number | yes | -180 to 180 |  |
+| `view.north` | number | yes | -90 to 90 |  |
+| `view.south` | number | yes | -90 to 90 |  |
+| `view.west` | number | yes | -180 to 180 |  |
+| `zone_ids` | array of string | no |  | Your zones that are on it, from GET /api/zones (zones_list over MCP). A zone can be on several maps. |
+
 ## set_shortcuts
 
 Replace your changed keyboard shortcuts: action name to binding, such as "search": "Mod+K" (Mod is Cmd on a Mac, Ctrl elsewhere). Send the whole set; an empty binding switches a key off, and {} puts every key back to its default. whoami shows the current set.
@@ -2080,6 +2222,22 @@ Replace your whole list of color themes (1 to 40) and pick the one you use. them
 | `themes[].overrides` | map of string | no |  | Worked-out colors replaced by name: text, accent, accentFg, accentText, second, secondFg, secondText, link, navLink, background, surface, nested, chrome, bar (the bar across the top), barText, info, infoBorder, border, rowOdd and rowEven (alternating table rows), and for each button variant V (Secondary, Success, Danger, Warning, Info, Light, Dark) btnV, btnVFg and btnVText. Leaving one out puts the readable color back. |
 | `themes[].second` | string | yes |  | Says where you are: active nav item, headings, info. |
 | `themes[].surface` | string | no |  | Cards. Left out: the mode's own. |
+
+## shared_maps_copy
+
+You get a private map with zones in the same places, switched off, with the usual settings. Plane alerts are not copied.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/shared-maps/{ending}/copy`](api.md#post-apishared-mapsendingcopy) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ending` | string | yes | at most 40 characters | The end of the map's address. |
 
 ## sources_list
 

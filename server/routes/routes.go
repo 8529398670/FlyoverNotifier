@@ -12,6 +12,7 @@ import (
 	json "encoding/json"
 	errors "errors"
 	log "log"
+	sync "sync"
 
 	fiber "github.com/gofiber/fiber/v3"
 
@@ -134,6 +135,9 @@ type Handlers struct {
 	uiEventBudget eventBudget
 	readiness     readiness
 	tileMeter     tileMeter
+	sharedLooks   sharedLooks
+	// mapLinks is held while a map's address changes.
+	mapLinks      sync.Mutex
 }
 
 func New( manager *instances.Manager , settings *config.Holder , guard *security.Guard , lang *language.Language , static_server *static.Server , version string ) ( handlers *Handlers ) {
@@ -216,7 +220,8 @@ func ( handlers *Handlers ) Register( app *fiber.App ) {
 	app.Get( "/i/:scope" , handlers.ShowInstanceSignIn )
 	app.Get( "/view/*" , handlers.ShowViewPage )
 	app.Get( "/join/*" , handlers.ShowJoinPage )
-	// Where a saved map was, when there were any: bookmarks still name them.
+	app.Get( "/m/*" , handlers.ShowMapPage )
+	// Where an older kind of saved map was: bookmarks still name them.
 	app.Get( "/maps/*" , func( c fiber.Ctx ) error { return c.Redirect().To( "/map" ) } )
 	// Pages that are now the one at /alerts.
 	for _ , old := range []string{ "/zones" , "/plane-alerts" } {

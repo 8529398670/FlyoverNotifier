@@ -19,6 +19,7 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Monitoring](#monitoring)
 - [Flyovers](#flyovers)
 - [Instances](#instances)
+- [Maps](#maps)
 - [Notifications](#notifications)
 - [Sources](#sources)
 - [Schemas](#schemas)
@@ -4633,6 +4634,7 @@ With south, west, north and east: every aircraft in that box, wherever it is, an
 | `north` | query | number or null | no | -90 to 90 |  |
 | `east` | query | number or null | no | -180 to 180 |  |
 | `view` | query | string | no | at most 32 characters | Any word, to tell apart several boxes you are watching at once: up to 3. |
+| `map_id` | query | string | no | at most 64 characters | One of your maps, from GET /api/saved-maps (saved_maps_list over MCP): plane_alert_ids then says which aircraft its plane alerts pick out. Its zones do not change the answer. |
 
 **Reply 200**: Success
 
@@ -6219,6 +6221,311 @@ The disk, and each instance's share
 | `instances[].bytes` | integer | yes |  | Everything in the instance's folder: database, files and log. |
 | `instances[].iid` | string | yes |  |  |
 
+## Maps
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/saved-maps`](#get-apisaved-maps) | List your maps | browser session or API key, anyone signed in |
+| POST | [`/api/saved-maps`](#post-apisaved-maps) | Create a map | browser session or API key, anyone signed in |
+| POST | [`/api/saved-maps/{map_id}`](#post-apisaved-mapsmap_id) | Change a map | browser session or API key, anyone signed in |
+| POST | [`/api/saved-maps/{map_id}/delete`](#post-apisaved-mapsmap_iddelete) | Delete a map | browser session or API key, anyone signed in |
+| POST | [`/api/saved-maps/{map_id}/items`](#post-apisaved-mapsmap_iditems) | Put a zone or plane alert on a map, or take it off | browser session or API key, anyone signed in |
+| POST | [`/api/saved-maps/{map_id}/link`](#post-apisaved-mapsmap_idlink) | Say who can open a map, and at what address | browser session or API key, anyone signed in |
+| POST | [`/api/saved-maps/{map_id}/restore`](#post-apisaved-mapsmap_idrestore) | Put a deleted map back | browser session or API key, anyone signed in |
+| GET | [`/api/shared-maps/{ending}`](#get-apishared-mapsending) | A map someone shared | anyone |
+| GET | [`/api/shared-maps/{ending}/aircraft`](#get-apishared-mapsendingaircraft) | Aircraft on a map someone shared | anyone |
+| POST | [`/api/shared-maps/{ending}/copy`](#post-apishared-mapsendingcopy) | Copy a shared map to your own | browser session or API key, anyone signed in |
+
+### GET /api/saved-maps
+
+List your maps
+
+Each shows some of your zones and plane alerts. A map changes nothing about what alerts you.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`saved_maps_list`](mcp.md#saved_maps_list) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `limit` | query | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | query | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `maps` | array of [`SavedMap`](#savedmap) | yes |  |  |
+| `max` | integer | yes |  | The most one person may have. |
+| `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
+| `total` | integer | yes |  |  |
+
+### POST /api/saved-maps
+
+Create a map
+
+It starts private.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`saved_maps_create`](mcp.md#saved_maps_create) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `name` | string | yes | 1 to 80 characters |  |
+| `plane_alert_ids` | array of string | no |  | Your plane alerts that are on it, from GET /api/plane-alerts (plane_alerts_list over MCP). |
+| `view` | [`MapView`](#mapview) | yes |  | The part of the world it opens on. West is more than east when it crosses the 180th meridian. |
+| `zone_ids` | array of string | no |  | Your zones that are on it, from GET /api/zones (zones_list over MCP). A zone can be on several maps. |
+
+**Reply 201**: Success
+
+[`SavedMap`](#savedmap).
+
+### POST /api/saved-maps/{map_id}
+
+Change a map
+
+Replaces its name, its view and both lists, so send them all.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`saved_maps_update`](mcp.md#saved_maps_update) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `map_id` | path | string | yes |  | The map's id, from GET /api/saved-maps (saved_maps_list over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `name` | string | yes | 1 to 80 characters |  |
+| `plane_alert_ids` | array of string | no |  | Your plane alerts that are on it, from GET /api/plane-alerts (plane_alerts_list over MCP). |
+| `view` | [`MapView`](#mapview) | yes |  | The part of the world it opens on. West is more than east when it crosses the 180th meridian. |
+| `zone_ids` | array of string | no |  | Your zones that are on it, from GET /api/zones (zones_list over MCP). A zone can be on several maps. |
+
+**Reply 200**: Success
+
+[`SavedMap`](#savedmap).
+
+### POST /api/saved-maps/{map_id}/delete
+
+Delete a map
+
+Its zones and plane alerts stay as they are. It can be put back for 10 minutes.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`saved_maps_delete`](mcp.md#saved_maps_delete) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `map_id` | path | string | yes |  | The map's id, from GET /api/saved-maps (saved_maps_list over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/saved-maps/{map_id}/items
+
+Put a zone or plane alert on a map, or take it off
+
+The zone or plane alert itself stays as it is, on the map or off it.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`saved_maps_set_item`](mcp.md#saved_maps_set_item) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `map_id` | path | string | yes |  | The map's id, from GET /api/saved-maps (saved_maps_list over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `on` | boolean | yes |  | True to put it on the map, false to take it off. |
+| `plane_alert_id` | string | no | at most 64 characters | One of your plane alerts. |
+| `zone_id` | string | no | at most 64 characters | One of your zones. Give this or plane_alert_id. |
+
+**Reply 200**: Success
+
+[`SavedMap`](#savedmap).
+
+### POST /api/saved-maps/{map_id}/link
+
+Say who can open a map, and at what address
+
+Whoever opens it can look and change nothing. They see the names and places of its zones, so a zone named after an address shows it.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`saved_maps_share`](mcp.md#saved_maps_share) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `map_id` | path | string | yes |  | The map's id, from GET /api/saved-maps (saved_maps_list over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `access` | string | yes | one of `private`, `signed_in`, `anyone` | Who can open it besides you, and never change it. They see the names and places of the zones on it, except those that follow you, and the aircraft there. They are never told whose map it is or how you are alerted. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `ending` | string or null | no | at most 40 characters | The end of its address: 3-40 lowercase letters, digits and dashes, or empty for a new random one. A simple one can be guessed. Left out, it stays. The address it had stops working at once. |
+
+**Reply 200**: Success
+
+[`SavedMap`](#savedmap).
+
+### POST /api/saved-maps/{map_id}/restore
+
+Put a deleted map back
+
+Undoes a delete from the last 10 minutes. Its address and who can open it are as they were.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`saved_maps_restore`](mcp.md#saved_maps_restore) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `map_id` | path | string | yes |  | The map's id, from GET /api/saved-maps (saved_maps_list over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### GET /api/shared-maps/{ending}
+
+A map someone shared
+
+Its zones and where it opens. A map that is not there and one you may not see answer the same.
+
+|  |  |
+|---|---|
+| Who may call | anyone |
+| Errors | 400, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `ending` | path | string | yes | at most 40 characters | The end of the map's address. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `airports` | array of [`Airport`](#airport) | yes |  |  |
+| `name` | string | yes |  |  |
+| `version` | string | yes |  | Changes when anything above does. GET /api/shared-maps/{ending}/aircraft has it too. |
+| `view` | [`MapView`](#mapview) | yes |  |  |
+| `zones` | array of [`SharedZone`](#sharedzone) | yes |  |  |
+
+### GET /api/shared-maps/{ending}/aircraft
+
+Aircraft on a map someone shared
+
+Every aircraft in the part of the world the map opens on, and any on its way to one of its zones. One answer serves everybody for 5 seconds.
+
+|  |  |
+|---|---|
+| Who may call | anyone |
+| Errors | 400, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `ending` | path | string | yes | at most 40 characters | The end of the map's address. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `aircraft` | array of [`SharedAircraft`](#sharedaircraft) | yes |  |  |
+| `complete` | boolean | yes |  |  |
+| `credits` | array of [`DataCredit`](#datacredit) | yes |  |  |
+| `looking` | boolean | yes |  |  |
+| `version` | string | yes |  |  |
+| `working` | boolean | yes |  |  |
+
+### POST /api/shared-maps/{ending}/copy
+
+Copy a shared map to your own
+
+You get a private map with zones in the same places, switched off, with the usual settings. Plane alerts are not copied.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`shared_maps_copy`](mcp.md#shared_maps_copy) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `ending` | path | string | yes | at most 40 characters | The end of the map's address. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 201**: Success
+
+[`SavedMap`](#savedmap).
+
 ## Notifications
 
 | Method | Path | Summary | Who may call |
@@ -6743,6 +7050,7 @@ The shapes the routes above refer to by name.
 | `path` | array of object | yes |  | Where it is expected to go in the next 4 minutes, as the corners of a line. Empty when it is on the ground, or does not report enough to tell. |
 | `path[].lat` | number | yes |  |  |
 | `path[].lon` | number | yes |  |  |
+| `plane_alert_ids` | array of string | yes |  | With map_id: which plane alerts on that map this aircraft matches, wherever it is, or near its airport for one about an airport. |
 | `rate_fpm` | number | yes |  |  |
 | `registration` | string | yes |  |  |
 | `skips` | array of [`FlyoverSkip`](#flyoverskip) | yes |  | Your switched-on zones its path crosses without being due an alert, and why. |
@@ -7040,6 +7348,15 @@ One of these:
 | `code` | string | yes | one of `maintenance` |  |
 | `error` | string | yes |  |  |
 | `maintenance` | string | yes | one of `read_only`, `full` |  |
+
+### MapView
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `east` | number | yes | -180 to 180 |  |
+| `north` | number | yes | -90 to 90 |  |
+| `south` | number | yes | -90 to 90 |  |
+| `west` | number | yes | -180 to 180 |  |
 
 ### Me
 
@@ -7481,6 +7798,20 @@ One of these:
 |---|---|---|---|---|
 | `credential` | string | yes |  | The key's new credential, shown in this response only. The old one stopped working. |
 
+### SavedMap
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `access` | string | yes | one of `private`, `signed_in`, `anyone` | Who can open it besides you, and never change it: nobody, anyone signed in on this server, or anyone with its address. |
+| `created_at` | string (date-time) | yes |  |  |
+| `ending` | string | yes |  | The end of its address. |
+| `id` | string | yes |  |  |
+| `name` | string | yes |  |  |
+| `path` | string | yes |  | Its address on this server. |
+| `plane_alert_ids` | array of string | yes |  |  |
+| `view` | [`MapView`](#mapview) | yes |  |  |
+| `zone_ids` | array of string | yes |  |  |
+
 ### Session
 
 | Field | Type | Required | Limits | Description |
@@ -7536,6 +7867,72 @@ One of these:
 | `stale` | boolean | yes |  |  |
 | `version` | string | yes |  | Send it back when saving: a changed file is refused with a 409. |
 | `writable` | boolean | yes |  |  |
+
+### SharedAircraft
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `age_seconds` | integer | yes |  |  |
+| `altitude_ft` | number or null | yes |  |  |
+| `chosen` | boolean | yes |  | True for one the map picks out. |
+| `crossings` | array of [`SharedCrossing`](#sharedcrossing) | yes |  |  |
+| `description` | string | yes |  |  |
+| `hex` | string | yes |  |  |
+| `icon` | string | yes |  |  |
+| `kind` | string | yes |  |  |
+| `lat` | number | yes |  |  |
+| `lon` | number | yes |  |  |
+| `military` | boolean | yes |  |  |
+| `name` | string | yes |  |  |
+| `on_ground` | boolean | yes |  |  |
+| `passes` | array of [`SharedPass`](#sharedpass) | yes |  | The map's zones it is predicted to pass. |
+| `path` | array of object | yes |  |  |
+| `path[].lat` | number | yes |  |  |
+| `path[].lon` | number | yes |  |  |
+| `rate_fpm` | number | yes |  |  |
+| `registration` | string | yes |  |  |
+| `speed_kt` | number | yes |  |  |
+| `track_deg` | number | yes |  |  |
+| `type` | string | yes |  |  |
+
+### SharedCrossing
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `altitude_ft` | number | yes |  |  |
+| `entering` | boolean | yes |  |  |
+| `in_seconds` | integer | yes |  |  |
+| `lat` | number | yes |  |  |
+| `lon` | number | yes |  |  |
+| `zone_id` | string | yes |  |  |
+| `zone_name` | string | yes |  |  |
+
+### SharedPass
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `altitude_ft` | number | yes |  |  |
+| `distance_m` | number | yes |  |  |
+| `overhead` | boolean | yes |  |  |
+| `pass_in_seconds` | integer | yes |  |  |
+| `starts_in_seconds` | integer | yes |  |  |
+| `zone_id` | string | yes |  |  |
+| `zone_name` | string | yes |  |  |
+
+### SharedZone
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `center` | object | yes |  |  |
+| `center.lat` | number | yes |  |  |
+| `center.lon` | number | yes |  |  |
+| `id` | string | yes |  | Its place in this list, and nothing else. |
+| `name` | string | yes |  |  |
+| `points` | array of object | yes |  |  |
+| `points[].lat` | number | yes |  |  |
+| `points[].lon` | number | yes |  |  |
+| `radius_m` | number | yes |  |  |
+| `shape` | string | yes | one of `circle`, `polygon` |  |
 
 ### SignIn
 

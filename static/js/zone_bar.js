@@ -125,7 +125,7 @@ const ZoneBar = {
   // Loads the zone chosen last, else the first.
   choose() {
     const id = this.remembered();
-    const zone = Zones.rows.find( ( each ) => each.id === id ) || Zones.rows[ 0 ];
+    const zone = Maps.zones().find( ( each ) => each.id === id ) || Maps.zones()[ 0 ];
     this.clean();
     if ( zone ) {
       this.base = JSON.stringify( Zones.settingsOf( zone ) );
@@ -146,12 +146,13 @@ const ZoneBar = {
   sync() {
     if ( !this.on || ( Zones.draft && !Zones.draft.id ) ) return;
     const row = this.row();
-    if ( !row ) {
+    // Deleted, or not on the map that is open.
+    if ( !row || !Maps.zones().includes( row ) ) {
       const gone = Zones.draft;
       this.moving = false;
       this.choose();
       // Another one took the place of one that was deleted.
-      if ( gone && Zones.draft && FlyoverMap.showing() ) Zones.lookAt( Zones.draft );
+      if ( gone && !row && Zones.draft && FlyoverMap.showing() ) Zones.lookAt( Zones.draft );
       return;
     }
     [ "position" , "device_id" , "watch_until" ].forEach( ( field ) => { Zones.draft[ field ] = row[ field ]; } );
@@ -343,6 +344,7 @@ const ZoneBar = {
     Dom.show( Dom.get( "zone-power" ) , Boolean( row ) );
     Dom.show( Dom.get( "zone-bar-add" ) , !draft || Boolean( draft.id ) );
     Dom.show( Dom.get( "zone-bar-empty" ) , !draft );
+    Dom.text( Dom.get( "zone-bar-empty" ) , I18n.get( Maps.now() && Zones.rows.length > 0 ? "maps.no_zones" : "zones.empty" ) );
     const placing = Boolean( draft ) && ( this.moving || ( !draft.id && draft.shape !== "follow" ) );
     Dom.show( Dom.get( "zone-bar-placing" ) , placing );
     Dom.show( Dom.get( "zone-bar-placed" ) , this.moving );
@@ -350,7 +352,7 @@ const ZoneBar = {
     this.paintState();
     if ( !draft ) return;
     Dom.text( Dom.get( "zone-pick-name" ) , row ? row.name : I18n.get( "zones.new_title" ) );
-    Dom.swap( Dom.get( "zone-pick-list" ) , ...Zones.rows.map( ( zone ) => {
+    Dom.swap( Dom.get( "zone-pick-list" ) , ...Maps.zones().map( ( zone ) => {
       const chosen = row === zone;
       const button = Dom.el( "button" , { class: "dropdown-item" + ( chosen ? " active" : "" ) , attrs: { type: "button" } , on: { click: () => this.pick( zone.id ) } , children: [
         Dom.el( "span" , { class: "me-auto text-truncate" , text: zone.name } ),

@@ -8,6 +8,7 @@ import (
 	fiber "github.com/gofiber/fiber/v3"
 
 	adsb "flyovernotifier/server/adsb"
+	db "flyovernotifier/server/db"
 	flights "flyovernotifier/server/flights"
 	flyover "flyovernotifier/server/flyover"
 	geo "flyovernotifier/server/geo"
@@ -89,6 +90,9 @@ type aircraftRow struct {
 	Path         []geo.Point `json:"path" jsonschema_description:"Where it is expected to go in the next 4 minutes, as the corners of a line. Empty when it is on the ground, or does not report enough to tell."`
 	Crossings    []crossingRow `json:"crossings" jsonschema_description:"Every place the path crosses the edge of one of your switched-on zones, whether or not it would alert."`
 	Nearest      *nearestRow `json:"nearest" jsonschema_description:"Where the path comes closest to where you last said you are, when that is ahead of it and within 5 km. Null otherwise."`
+	PlaneAlertIDs []string `json:"plane_alert_ids" jsonschema_description:"With map_id: which plane alerts on that map this aircraft matches, wherever it is, or near its airport for one about an airport."`
+
+	aircraft adsb.Aircraft
 }
 
 func ( aircraftRow ) APIName() ( name string ) { name = "Aircraft"; return }
@@ -127,6 +131,7 @@ type listAircraftRequest struct {
 	North *float64 `json:"north,omitempty" query:"north" jsonschema:"minimum=-90,maximum=90"`
 	East  *float64 `json:"east,omitempty" query:"east" jsonschema:"minimum=-180,maximum=180"`
 	View  string   `json:"view,omitempty" query:"view" jsonschema:"maxLength=32" jsonschema_description:"Any word, to tell apart several boxes you are watching at once: up to 3."`
+	MapID string   `json:"map_id,omitempty" query:"map_id" jsonschema:"maxLength=64" jsonschema_description:"One of your maps, from GET /api/saved-maps (saved_maps_list over MCP): plane_alert_ids then says which aircraft its plane alerts pick out. Its zones do not change the answer."`
 }
 
 // box is the part of the map asked for, nil for none.
@@ -158,22 +163,103 @@ func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *listAircraftRequest 
 	}
 	zones , err := models.ListZones( handlers.store( c ) , security.UserFrom( c ).ID )
 	if err != nil { return }
-	spot , located := handlers.mySpot( c )
-	type watched struct {
-		zone   *models.Zone
-		wanted flyover.Wanted
-		area   adsb.Area
-	}
-	places := []watched{}
+	prefs , err := models.GetFlyoverPrefs( handlers.store( c ) , security.UserFrom( c ).ID )
+	if err != nil { return }
+	look := aircraftLook{ box: box , choice: flyover.ChoiceOf( prefs ) }
+	look.spot , look.located = handlers.mySpot( c )
 	for _ , zone := range zones {
 		if zone.Enabled == false { continue }
 		around , known := handlers.Live.For( security.ScopeFrom( c ) , zone )
-		wanted , ok := flyover.WantedFor( zone , around , known )
-		if ok { places = append( places , watched{ zone , wanted , flyover.AreaFor( wanted ) } ) }
+		look.watch( zone , around , known )
 	}
-	prefs , err := models.GetFlyoverPrefs( handlers.store( c ) , security.UserFrom( c ).ID )
-	if err != nil { return }
-	choice := flyover.ChoiceOf( prefs )
+	picks := planePicks{}
+	if in.MapID != "" {
+		if picks , err = handlers.mapPicks( c , in.MapID ); err != nil { return }
+	}
+	if box != nil {
+		shown , _ := box.Areas()
+		handlers.Views.Look( security.ScopeFrom( c ) , security.UserFrom( c ).ID , in.View , shown )
+	}
+	reply = handlers.aircraftIn( &look )
+	for index := range reply.Aircraft { reply.Aircraft[ index ].PlaneAlertIDs = picks.of( &reply.Aircraft[ index ].aircraft ) }
+	return
+}
+
+// planePick is one plane alert on a map. A map picks out every aircraft that
+// matches, not only those near a zone: near which zone would say where a zone
+// that follows someone is.
+type planePick struct {
+	alert  *models.PlaneAlert
+	places []flyover.PlanePlace
+}
+
+type planePicks []planePick
+
+func picksOf( alerts []*models.PlaneAlert ) ( picks planePicks ) {
+	for _ , alert := range alerts {
+		pick := planePick{ alert: alert }
+		if alert.Airport != nil { pick.places = flyover.PlacesFor( alert , nil , nil ) }
+		picks = append( picks , pick )
+	}
+	return
+}
+
+// of is the plane alerts that pick an aircraft out.
+func ( picks planePicks ) of( aircraft *adsb.Aircraft ) ( ids []string ) {
+	ids = []string{}
+	for _ , pick := range picks {
+		if flyover.Chosen( &pick.alert.PlaneAlertSettings , aircraft ) == false { continue }
+		if pick.alert.Airport != nil {
+			if near , _ := flyover.NearestPlace( pick.places , aircraft , flyover.AirportReachM( &pick.alert.PlaneAlertSettings ) ); near == nil { continue }
+		}
+		ids = append( ids , pick.alert.ID )
+	}
+	return
+}
+
+// mapPicks is the plane alerts on one of the caller's own maps.
+func ( handlers *Handlers ) mapPicks( c fiber.Ctx , map_id string ) ( picks planePicks , err error ) {
+	store , user_id := handlers.store( c ) , security.UserFrom( c ).ID
+	saved , get_err := models.GetSavedMap( store , map_id )
+	if get_err == nil && saved.UserID != user_id { get_err = db.ErrNotFound }
+	if get_err != nil {
+		err = savedMapRefusal( get_err )
+		return
+	}
+	alerts , err := models.ListPlaneAlerts( store , user_id )
+	if err == nil { picks = picksOf( planeAlertsOn( saved , alerts ) ) }
+	return
+}
+
+// watchedZone is a zone aircraft are judged against, and where it is now.
+type watchedZone struct {
+	zone   *models.Zone
+	wanted flyover.Wanted
+	area   adsb.Area
+}
+
+// aircraftLook is what someone wants to see: a part of the map, or with no box
+// what is around them and the zones.
+type aircraftLook struct {
+	box     *flyover.Box
+	zones   []watchedZone
+	spot    flyover.Spot
+	located bool
+	choice  adsb.Choice
+	// anytime leaves out when each zone alerts.
+	anytime bool
+}
+
+func ( look *aircraftLook ) watch( zone *models.Zone , around flyover.Spot , known bool ) {
+	wanted , ok := flyover.WantedFor( zone , around , known )
+	if ok { look.zones = append( look.zones , watchedZone{ zone , wanted , flyover.AreaFor( wanted ) } ) }
+}
+
+// aircraftIn answers a look with what the feed has. It asks for nothing: that
+// is Views.Look.
+func ( handlers *Handlers ) aircraftIn( look *aircraftLook ) ( reply *aircraftReply ) {
+	box , places , choice := look.box , look.zones , look.choice
+	spot , located := look.spot , look.located
 	areas := []adsb.Area{}
 	for _ , place := range places { areas = append( areas , place.area ) }
 	around := flyover.AroundArea( spot )
@@ -182,7 +268,6 @@ func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *listAircraftRequest 
 	if box != nil {
 		var shown []adsb.Area
 		shown , reply.Complete = box.Areas()
-		handlers.Views.Look( security.ScopeFrom( c ) , security.UserFrom( c ).ID , in.View , shown )
 		reply.Looking = handlers.cfg().Flyover.Enabled && handlers.Feed.Waiting( shown , choice )
 		areas = append( areas , shown[ 0 ] )
 	}
@@ -208,7 +293,7 @@ func ( handlers *Handlers ) listAircraft( c fiber.Ctx , in *listAircraftRequest 
 			}
 			pass , found := flyover.Predict( &aircraft , place.wanted , now )
 			if flyover.Unwanted( place.zone , &aircraft ) != "" { found = false }
-			if found && place.zone.AlertsAt( now.Add( pass.StartsIn ) ) == false { found = false }
+			if found && look.anytime == false && place.zone.AlertsAt( now.Add( pass.StartsIn ) ) == false { found = false }
 			if found == false {
 				if crosses == false { continue }
 				if skip , known := flyover.WhySkipped( &aircraft , place.zone , place.wanted , pathAhead , now ); known {
@@ -289,7 +374,7 @@ func newAircraftRow( aircraft *adsb.Aircraft , now time.Time ) ( row aircraftRow
 		Kind: flyover.KindOf( aircraft ) , Icon: flyover.IconOf( aircraft ) , Military: aircraft.Military , Lat: aircraft.Lat , Lon: aircraft.Lon,
 		OnGround: aircraft.OnGround , SpeedKt: aircraft.SpeedKt , TrackDeg: aircraft.TrackDeg , RateFpm: aircraft.RateFpm,
 		AgeSeconds: int( now.Sub( aircraft.SeenAt ).Seconds() ) , Source: aircraft.Source,
-		Passes: []passRow{} , Skips: []skipRow{} , Path: []geo.Point{} , Crossings: []crossingRow{},
+		Passes: []passRow{} , Skips: []skipRow{} , Path: []geo.Point{} , Crossings: []crossingRow{} , PlaneAlertIDs: []string{} , aircraft: *aircraft,
 	}
 	if aircraft.HasAltitude {
 		feet := aircraft.AltitudeFt

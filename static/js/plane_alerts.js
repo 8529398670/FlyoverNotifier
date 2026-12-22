@@ -43,6 +43,8 @@ const PlaneAlerts = {
   },
 
   paint() {
+    Maps.paint();
+    if ( Maps.held() ) return;
     Dom.show( Dom.get( "plane-alerts-empty" ) , this.rows.length === 0 );
     Dom.show( Dom.get( "plane-add" ) , !this.draft );
     Dom.swap( Dom.get( "plane-alerts-list" ) , ...this.rows.map( ( alert ) => this.row( alert ) ) );
@@ -95,6 +97,7 @@ const PlaneAlerts = {
     return Dom.el( "li" , { attrs: { "data-key": "plane-alert-" + alert.id } , children: [
       name,
       Dom.el( "div" , { class: "small text-body-secondary text-break" , text: [ matches === alert.name ? "" : matches , where , Ways.summary( alert ) ].filter( Boolean ).join( " · " ) } ),
+      Maps.rowPart( "plane_alert_ids" , alert ),
       reach ? Dom.el( "div" , { class: "small mb-1 text-break" , text: reach } ) : null,
       actions,
     ].filter( Boolean ) } );

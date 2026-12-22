@@ -138,6 +138,15 @@
         <span class="visually-hidden" data-i18n="ui.loading"></span>
       </div>
 
+      <!-- A map's address with no map for whoever opened it: js/shared_map.js. -->
+      <section id="map-gone" class="card" hidden>
+        <div class="card-body">
+          <h2 class="h4 card-title" data-i18n="maps.gone_heading"></h2>
+          <p id="map-gone-text"></p>
+          <a id="map-gone-home" href="/"></a>
+        </div>
+      </section>
+
       <section id="signed-out" class="card" hidden>
         <div class="card-body">
           <h2 class="h4 card-title" data-i18n="signed_out.heading"></h2>
@@ -708,7 +717,29 @@
         <!-- The map, the zones and what is on its way: js/flyover_map.js,
              js/places.js, js/zones.js, js/zone_bar.js and js/follow.js. data-no-track: it shows where people live. -->
         <section class="view view-full" data-view="map" data-path="/map" id="map-panel" data-no-track hidden>
-          <h2 class="view-title" data-i18n="map.heading"></h2>
+          <h2 class="view-title" id="map-heading" data-i18n="map.heading"></h2>
+          <!-- Which map is open, and the open one's own controls: js/maps.js. -->
+          <div id="maps-bar" class="d-flex flex-wrap align-items-center gap-2">
+            <div class="dropdown">
+              <button type="button" class="btn btn-outline-primary dropdown-toggle fw-semibold maps-pick" data-bs-toggle="dropdown" aria-expanded="false" data-no-track><span class="visually-hidden" data-i18n="maps.pick_label"></span> <span id="maps-pick-name"></span></button>
+              <div class="dropdown-menu maps-menu">
+                <ul id="maps-pick-list" class="list-unstyled mb-0"></ul>
+                <div data-write>
+                  <hr class="dropdown-divider" />
+                  <button id="maps-new" type="button" class="dropdown-item"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><span data-i18n="maps.new_button"></span></button>
+                </div>
+              </div>
+            </div>
+            <span id="map-access-badge" class="badge text-bg-secondary" hidden></span>
+            <button id="map-edit" type="button" class="btn btn-sm btn-outline-secondary" data-write aria-controls="map-edit-card" aria-expanded="false" hidden><i class="bi bi-pencil me-1" aria-hidden="true"></i><span data-i18n="maps.edit_button"></span></button>
+            <button id="map-copy" type="button" class="btn btn-sm btn-outline-secondary" hidden><i class="bi bi-link-45deg me-1" aria-hidden="true"></i><span data-i18n="maps.copy_link"></span></button>
+          </div>
+          <!-- In place of all that on someone else's map: js/shared_map.js. -->
+          <div id="visitor-bar" class="d-flex flex-wrap align-items-center gap-2" hidden>
+            <span class="badge text-bg-secondary"><i class="bi bi-eye" aria-hidden="true"></i> <span data-i18n="maps.visitor_badge"></span></span>
+            <button id="visitor-copy" type="button" class="btn btn-sm btn-outline-primary" data-i18n="maps.visitor_copy" hidden></button>
+            <a id="visitor-home" class="ms-auto" href="/"></a>
+          </div>
           <!-- On a wide screen, the zones and everything about them: Zones.layOut
                moves the form's groups into the menus. -->
           <section class="card" id="zone-bar" hidden>
@@ -819,6 +850,69 @@
               </section>
             </div>
             <div class="col-lg-4 map-aside">
+              <section class="card" id="map-edit-card" data-write data-no-track hidden>
+                <div class="card-body d-flex flex-column gap-3">
+                  <div class="d-flex align-items-baseline justify-content-between gap-2">
+                    <h3 class="card-title mb-0" data-i18n="maps.edit_title"></h3>
+                    <button id="map-edit-close" type="button" class="btn-close" data-i18n-attr="aria-label:nav.close"></button>
+                  </div>
+                  <form id="map-name-form" novalidate>
+                    <label for="map-name" class="form-label" data-i18n="maps.name_label"></label>
+                    <div class="input-group">
+                      <input id="map-name" class="form-control" type="text" maxlength="80" autocomplete="off" />
+                      <button type="submit" class="btn btn-outline-primary" data-i18n="maps.save_button"></button>
+                    </div>
+                  </form>
+                  <fieldset>
+                    <legend class="form-label fs-6" data-i18n="zones.heading"></legend>
+                    <div id="map-zones" class="d-flex flex-column gap-1"></div>
+                    <p id="map-zones-empty" class="small text-body-secondary mb-0" data-i18n="zones.empty" hidden></p>
+                  </fieldset>
+                  <fieldset>
+                    <legend class="form-label fs-6" data-i18n="plane_alerts.heading"></legend>
+                    <div id="map-planes" class="d-flex flex-column gap-1"></div>
+                    <p id="map-planes-empty" class="small text-body-secondary mb-0" data-i18n="maps.no_planes" hidden></p>
+                    <div class="form-text" data-i18n="maps.planes_help"></div>
+                  </fieldset>
+                  <div>
+                    <button id="map-view" type="button" class="btn btn-sm btn-outline-primary"><i class="bi bi-aspect-ratio me-1" aria-hidden="true"></i><span data-i18n="maps.view_button"></span></button>
+                    <div class="form-text" data-i18n="maps.view_help"></div>
+                  </div>
+                  <fieldset>
+                    <legend class="form-label fs-6" data-i18n="maps.access_label"></legend>
+                    <div class="form-check">
+                      <input id="map-access-private" class="form-check-input" type="radio" name="map-access" value="private" />
+                      <label for="map-access-private" class="form-check-label" data-i18n="maps.access_private"></label>
+                    </div>
+                    <div class="form-check">
+                      <input id="map-access-signed_in" class="form-check-input" type="radio" name="map-access" value="signed_in" />
+                      <label for="map-access-signed_in" class="form-check-label" data-i18n="maps.access_signed_in"></label>
+                    </div>
+                    <div class="form-check mb-0">
+                      <input id="map-access-anyone" class="form-check-input" type="radio" name="map-access" value="anyone" />
+                      <label for="map-access-anyone" class="form-check-label" data-i18n="maps.access_anyone"></label>
+                    </div>
+                    <p id="map-share-note" class="form-text mb-0" hidden></p>
+                  </fieldset>
+                  <div id="map-link-row" class="d-flex flex-column gap-2" hidden>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                      <code id="map-link" class="text-break"></code>
+                      <button id="map-link-copy" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="ui.copy"></button>
+                    </div>
+                    <form id="map-ending-form" novalidate>
+                      <label for="map-ending" class="form-label" data-i18n="maps.ending_label"></label>
+                      <div class="input-group">
+                        <input id="map-ending" class="form-control" type="text" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="map-ending-help" />
+                        <button type="submit" class="btn btn-outline-primary" data-i18n="maps.save_button"></button>
+                      </div>
+                      <div id="map-ending-help" class="form-text" data-i18n="maps.ending_help"></div>
+                    </form>
+                    <p id="map-ending-note" class="alert alert-warning small py-2 mb-0" data-i18n="maps.ending_guess" hidden></p>
+                    <div><button id="map-ending-random" type="button" class="btn btn-sm btn-link p-0" data-i18n="maps.ending_random"></button></div>
+                  </div>
+                  <div><button id="map-delete" type="button" class="btn btn-sm btn-outline-danger" data-i18n="maps.delete_button"></button></div>
+                </div>
+              </section>
               <section class="card" id="zone-form-card" hidden>
                 <div class="card-body">
                   <div class="d-flex align-items-baseline justify-content-between gap-2">
@@ -1154,6 +1248,7 @@
                 <option value="zone" data-i18n="zones.heading"></option>
                 <option value="plane" data-i18n="plane_alerts.heading"></option>
               </select>
+              <select id="alerts-map" class="form-select w-auto" data-no-track data-i18n-attr="aria-label:maps.filter_label" hidden></select>
             </div>
             <section class="card" id="plane-form-card" hidden>
               <div class="card-body">
@@ -2667,6 +2762,8 @@
   <script src="/js/map_turn.js"></script>
   <script src="/js/vector_base.js"></script>
   <script src="/js/flyover_map.js"></script>
+  <script src="/js/maps.js"></script>
+  <script src="/js/shared_map.js"></script>
   <script src="/js/places.js"></script>
   <script src="/js/zones.js"></script>
   <script src="/js/class_groups.js"></script>

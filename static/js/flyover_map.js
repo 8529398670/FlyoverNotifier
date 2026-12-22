@@ -71,15 +71,67 @@ const FlyoverMap = {
   flights: {},
   flightEveryMs: 60000,
 
+  // What someone shared is being looked at (shared_map.js), not one's own.
+  visiting: false,
+  airportLayer: null,
+  // The saved map it was last moved to, "" for everything.
+  openMap: "",
+
   async init( me ) {
     Dom.show( Dom.get( "map-panel" ) , true );
     // The first screen for anyone who has it.
     Nav.fallback = "map";
+    this.build();
+
+    this.hearable = window.localStorage.getItem( this.hearableKey ) !== "off";
+    this.paintHearable();
+    Dom.all( "[data-hearable]" ).forEach( ( button ) => button.addEventListener( "click" , () => {
+      this.hearable = !this.hearable;
+      window.localStorage.setItem( this.hearableKey , this.hearable ? "on" : "off" );
+      this.paintHearable();
+      this.drawHearable( true );
+    } ) );
+
+    // Leaflet measures its box once, and a hidden screen has no size.
+    window.addEventListener( "nav" , ( event ) => {
+      if ( event.detail.screen === "map" ) this.opened();
+      else this.setFull( false );
+    } );
+    Places.init();
+    try {
+      await Zones.init( me );
+    } finally {
+      // Places.take sets it, unless the zones did not load.
+      if ( !this.baseLayer ) this.setBase( "" );
+    }
+    Follow.init( me );
+  },
+
+  // Someone else's map, with SharedMap's answers in place of the person's own.
+  visit() {
+    this.visiting = true;
+    this.build();
+    this.setBase( "" );
+    this.drawVisited();
+    this.map.invalidateSize();
+    this.showView( SharedMap.map.view );
+    this.fitted = true;
+    this.poll();
+  },
+
+  drawVisited() {
+    this.drawZones( SharedMap.zones() , null );
+    this.drawAirports();
+  },
+
+  // The map itself and what goes with it wherever it is shown.
+  build() {
     this.map = L.map( "flyover-map" , { worldCopyJump: true , maxZoom: 18 , minZoom: 3 } ).setView( [ 39.5 , -98.35 ] , 4 );
     this.map.attributionControl.setPrefix( false );
     MapTurn.init( this.map );
     this.hearLayer = L.layerGroup().addTo( this.map );
     this.zoneLayer = L.layerGroup().addTo( this.map );
+    this.airportLayer = L.layerGroup().addTo( this.map );
     this.trailLayer = L.layerGroup().addTo( this.map );
     this.pathLayer = L.layerGroup().addTo( this.map );
     Dom.get( "map-fit" ).addEventListener( "click" , () => this.fit() );
@@ -92,35 +144,11 @@ const FlyoverMap = {
       this.paintPaths();
       if ( this.payload ) this.draw( this.payload );
     } );
-
-    this.hearable = window.localStorage.getItem( this.hearableKey ) !== "off";
-    this.paintHearable();
-    Dom.all( "[data-hearable]" ).forEach( ( button ) => button.addEventListener( "click" , () => {
-      this.hearable = !this.hearable;
-      window.localStorage.setItem( this.hearableKey , this.hearable ? "on" : "off" );
-      this.paintHearable();
-      this.drawHearable( true );
-    } ) );
-
     this.map.on( "moveend" , () => this.onMoved() );
     this.map.on( "zoomend" , () => this.paintZoom() );
     this.paintZoom();
     AircraftIcons.fillKey( Dom.get( "aircraft-key" ) );
-
-    // Leaflet measures its box once, and a hidden screen has no size.
-    window.addEventListener( "nav" , ( event ) => {
-      if ( event.detail.screen === "map" ) this.opened();
-      else this.setFull( false );
-    } );
     document.addEventListener( "visibilitychange" , () => this.poll() );
-    Places.init();
-    try {
-      await Zones.init( me );
-    } finally {
-      // Places.take sets it, unless the zones did not load.
-      if ( !this.baseLayer ) this.setBase( "" );
-    }
-    Follow.init( me );
   },
 
   // ---- full screen
@@ -286,6 +314,7 @@ const FlyoverMap = {
   // The zone in the form is not among the zones, and is asked about as the
   // form has it.
   async drawHearable( again ) {
+    if ( this.visiting ) return;
     const note = Dom.get( "map-hearable-note" );
     // Someone who may only look cannot ask about a form, and has not changed
     // the zone in it.
@@ -380,9 +409,11 @@ const FlyoverMap = {
 
   opened() {
     this.map.invalidateSize();
-    if ( !this.fitted ) {
+    if ( !this.fitted || this.openMap !== Maps.id() ) {
+      this.openMap = Maps.id();
       this.start();
       this.fitted = true;
+      this.drawAirports();
     }
     this.askCredit();
     this.poll();
@@ -428,8 +459,20 @@ const FlyoverMap = {
     this.focus( hex );
   },
 
-  // Where to open: where it was left, else the zones.
+  // Goes to a saved map's view, whatever the shape of this screen.
+  showView( view ) {
+    const east = view.east > view.west ? view.east : view.east + 360;
+    this.map.fitBounds( [ [ view.south , view.west ] , [ view.north , east ] ] , { animate: false } );
+  },
+
+  // Where to open: a saved map's own view, else where it was left, else the
+  // zones.
   start() {
+    const map = Maps.now();
+    if ( map ) {
+      this.showView( map.view );
+      return;
+    }
     const place = this.savedPlace();
     if ( place ) this.map.setView( [ place.lat , place.lon ] , place.zoom );
     else this.fit();
@@ -444,9 +487,14 @@ const FlyoverMap = {
 
   onMoved() {
     if ( !this.fitted ) return;
+    // The server looks where the map opens, not where a visitor has moved it.
+    if ( this.visiting ) {
+      if ( this.payload ) this.drawStatus( this.payload );
+      return;
+    }
     this.askCredit();
     const center = this.map.getCenter().wrap();
-    window.localStorage.setItem( this.placeKey , JSON.stringify( { lat: center.lat , lon: center.lng , zoom: this.map.getZoom() } ) );
+    if ( !this.openMap && !Maps.id() ) window.localStorage.setItem( this.placeKey , JSON.stringify( { lat: center.lat , lon: center.lng , zoom: this.map.getZoom() } ) );
     window.clearTimeout( this.settling );
     this.settling = window.setTimeout( () => this.poll() , Math.max( this.settleMs , this.askedAt + this.leastMs - Date.now() ) );
     this.looked = 0;
@@ -476,6 +524,10 @@ const FlyoverMap = {
   // an aircraft three minutes away would be off the map.
   fit() {
     const bounds = L.latLngBounds( [] );
+    if ( this.visiting ) {
+      this.showView( SharedMap.map.view );
+      return;
+    }
     // The zone in the form is in a layer of its own, with the dots to drag.
     [ this.zoneLayer , Zones.layer ].forEach( ( layers ) => layers.eachLayer( ( layer ) => { if ( layer.getBounds ) bounds.extend( layer.getBounds() ); } ) );
     if ( this.hereMarker ) bounds.extend( this.hereMarker.getLatLng() );
@@ -492,6 +544,34 @@ const FlyoverMap = {
     } );
     this.zones = zones;
     this.drawHearable( true );
+  },
+
+  // The airports that the open map's plane alerts are about.
+  drawAirports() {
+    if ( !this.airportLayer ) return;
+    const map = this.visiting ? null : Maps.now();
+    const airports = this.visiting ? SharedMap.map.airports : PlaneAlerts.rows.filter( ( alert ) => map && alert.airport && map.plane_alert_ids.includes( alert.id ) ).map( ( alert ) => alert.airport );
+    this.airportLayer.clearLayers();
+    airports.forEach( ( airport ) => {
+      const icon = L.divIcon( { className: "airport-mark" , iconSize: null , html: Dom.el( "span" , { text: airport.code } ) } );
+      L.marker( [ airport.lat , airport.lon ] , { icon , alt: airport.name , keyboard: false } ).bindTooltip( airport.name ).addTo( this.airportLayer );
+    } );
+  },
+
+  // The answer about the aircraft: a visitor's, or the person's own with only
+  // what is about the zones on the map that is open.
+  async ask() {
+    if ( this.visiting ) return SharedMap.aircraft();
+    const map = Maps.now();
+    const question = Object.assign( this.box() , { view: this.viewID } , map ? { map_id: map.id } : {} );
+    const payload = await Api.request( "/api/aircraft" + Api.query( question ) );
+    const here = Maps.now();
+    if ( here ) {
+      payload.aircraft.forEach( ( aircraft ) => [ "passes" , "skips" , "crossings" ].forEach( ( part ) => {
+        aircraft[ part ] = aircraft[ part ].filter( ( each ) => here.zone_ids.includes( each.zone_id ) );
+      } ) );
+    }
+    return payload;
   },
 
   shapeOf( zone , position ) {
@@ -534,12 +614,16 @@ const FlyoverMap = {
     this.askedAt = Date.now();
     let wait = this.everyMs;
     try {
-      const question = Object.assign( this.box() , { view: this.viewID } );
-      const payload = await Api.request( "/api/aircraft" + Api.query( question ) );
+      const payload = await this.ask();
       this.looked = payload.looking ? this.looked + 1 : 0;
       if ( payload.looking && this.looked <= this.lookingMost ) wait = this.lookingMs;
       this.draw( payload );
     } catch ( error ) {
+      // It is no longer shared: nothing more is asked.
+      if ( this.visiting && error.status === 404 ) {
+        this.fitted = false;
+        SharedMap.gone( error );
+      }
       Dom.text( Dom.get( "map-status" ) , error.message );
     } finally {
       this.asking = false;
@@ -621,6 +705,8 @@ const FlyoverMap = {
     marker.setZIndexOffset( coming ? 1000 : 0 );
     const element = marker.getElement();
     element.classList.toggle( "is-coming" , coming );
+    // One that a plane alert on this map is for.
+    element.classList.toggle( "is-chosen" , aircraft.plane_alert_ids.length > 0 );
     const presidential = aircraft.icon === "air_force_one";
     element.classList.toggle( "is-presidential" , presidential && !coming );
     element.classList.toggle( "is-military" , aircraft.military && !presidential && !coming );
@@ -798,6 +884,7 @@ const FlyoverMap = {
 
   // Asked for only while an aircraft is open, and again every minute.
   async askFlight( marker ) {
+    if ( this.visiting ) return;
     const key = this.flightKey( marker.aircraft );
     const known = this.flights[ key ];
     if ( known && Date.now() - known.askedAt < this.flightEveryMs ) return;
@@ -873,6 +960,7 @@ const FlyoverMap = {
 
   // Sets up an alert for this aircraft, or for others like it.
   alertChoices( aircraft ) {
+    if ( this.visiting ) return [];
     return [ Dom.el( "summary" , { text: I18n.get( "plane_alerts.choose" ) } ) ].concat( PlaneAlerts.choicesFor( aircraft ).map( ( choice ) => Dom.el( "button" , {
       class: "btn btn-sm btn-outline-secondary",
       text: choice.text,
@@ -923,7 +1011,7 @@ const FlyoverMap = {
       text( "flight-label" , I18n.get( "map.no_alert" ).replace( "{zone}" , () => skip.zone_name ) ),
       text( "" , this.skipText( skip ) ),
     ] ) ) );
-    parts.push( this.flightPart( aircraft ) );
+    if ( !this.visiting ) parts.push( this.flightPart( aircraft ) );
 
     const altitude = aircraft.on_ground ? I18n.get( "map.on_ground" ) : aircraft.altitude_ft === null ? I18n.get( "map.altitude_unknown" ) : Units.height( aircraft.altitude_ft );
     parts.push( div( "flight-stats" , [

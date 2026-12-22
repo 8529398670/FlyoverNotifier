@@ -111,6 +111,8 @@ const Nav = {
   // The screen (and card, if the path names one) a path opens, when this user
   // has that screen and the card is showing. null for anything else.
   find( path ) {
+    // Each of the person's saved maps is the Map screen (maps.js).
+    if ( Maps.at( path ) && this.available( "map" ) ) return { name: "map" , card: null };
     const node = Dom.all( "[data-path]" ).find( ( each ) => each.getAttribute( "data-path" ) === path );
     const view = node && node.closest( ".view" );
     if ( !view || !this.available( view.getAttribute( "data-view" ) ) ) return null;

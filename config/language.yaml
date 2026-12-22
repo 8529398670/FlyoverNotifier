@@ -145,6 +145,10 @@ undo:
   zone_change: "zone changed"
   use_everywhere: "switched on for all zones"
   zone_delete: "zone deleted"
+  map_add: "map added"
+  map_change: "map changed"
+  map_delete: "map deleted"
+  map_share: "sharing changed"
   plane_alert_add: "alert added"
   plane_alert_change: "alert changed"
   plane_alert_delete: "alert deleted"
@@ -1376,6 +1380,57 @@ ways:
   sound_sent: "Sent. Listen for it."
   sound_help: "Sounds uploaded at pushover.net, by whoever the app token belongs to, are listed here too."
   sound_incomplete: "Pushover could not be asked just now, so uploaded sounds may be missing."
+
+# Saved maps (static/js/maps.js), and one that someone shared
+# (static/js/shared_map.js).
+maps:
+  pick_label: "Map:"
+  # The one map that is always there: every zone and every aircraft.
+  everything: "Everything"
+  new_button: "New map"
+  new_title: "New map"
+  new_save: "Create map"
+  name_label: "Name"
+  save_button: "Save"
+  edit_button: "Edit map"
+  edit_title: "Edit map"
+  copy_link: "Copy link"
+  no_zones: "No zones on this map."
+  no_planes: "No plane alerts yet."
+  planes_help: "A map outlines the aircraft its plane alerts are for, wherever they are on it."
+  view_button: "Use this view"
+  view_help: "Makes the map open on the part of the world you are looking at now."
+  view_saved: "The map now opens on this view."
+  access_label: "Who can open it"
+  access_private: "Only me"
+  access_signed_in: "People signed in on this server"
+  access_anyone: "Anyone with the link"
+  badge_private: "Private"
+  badge_signed_in: "Signed-in people"
+  badge_anyone: "Anyone with the link"
+  share_note: "They can only look. They see where these zones are and what they are called: {zones}. They never see your alert settings or whose map it is."
+  share_note_none: "They can only look, and never see your alert settings or whose map it is."
+  # Beside a zone that goes where the reader goes.
+  follow_note: "Follows you, so other people never see it."
+  ending_label: "End of the link"
+  ending_help: "3-40 lowercase letters, digits and dashes. The old link stops working at once."
+  ending_guess: "People can guess a simple ending. Use a random one to keep the map to those you send it to."
+  ending_random: "Use a new random ending"
+  ending_confirm: "The link you have now will stop working. Make a new one?"
+  delete_button: "Delete map"
+  # On the Alerts screen: which maps a zone or plane alert is on.
+  on_maps: "On maps"
+  on_maps_label: "Maps with {name} on them"
+  filter_label: "Which map"
+  filter_any: "All maps"
+  filter_none: "On no map"
+  # What a visitor sees.
+  visitor_badge: "Shared map, view only"
+  visitor_copy: "Copy to my maps"
+  visitor_home: "Open FlyoverNotifier"
+  visitor_sign_in: "Sign in"
+  gone_heading: "This map is not available"
+  gone_body: "The link may have changed, or the map may be only for people who are signed in."
 
 # Chosen aircraft (static/js/plane_alerts.js).
 plane_alerts:
