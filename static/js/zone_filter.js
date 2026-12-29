@@ -38,7 +38,7 @@ const ZoneFilter = {
 
   fill( filter ) {
     Dom.get( "zone-filter-military" ).checked = filter.military;
-    Dom.get( "zone-filter-skip-medical" ).checked = filter.skip_medical;
+    Dom.get( "zone-filter-medical" ).checked = !filter.skip_medical;
     this.lists.forEach( ( field ) => { Dom.get( "zone-filter-" + field ).value = filter[ field ].join( ", " ); } );
     Dom.get( "zone-filter-classes-fold" ).open = filter.classes.length > 0;
     ClassGroups.fill( Dom.get( "zone-filter-classes" ) , "zone-filter" , filter.classes );
@@ -48,7 +48,7 @@ const ZoneFilter = {
   read() {
     const filter = this.of( {
       military: Dom.get( "zone-filter-military" ).checked,
-      skip_medical: Dom.get( "zone-filter-skip-medical" ).checked,
+      skip_medical: !Dom.get( "zone-filter-medical" ).checked,
       classes: ClassGroups.read( Dom.get( "zone-filter-classes" ) ),
     } );
     this.lists.forEach( ( field ) => {
