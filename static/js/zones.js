@@ -248,8 +248,9 @@ const Zones = {
     if ( zone.device_id && zone.device_id === Follow.device() ) name.appendChild( Dom.badge( I18n.get( "sessions.this_device" ) , "primary" ) );
     const details = [ I18n.get( "zones.summary" ).replace( "{mode}" , I18n.get( "zones.summary_" + zone.mode ) ).replace( "{count}" , String( zone.lead_minutes ) ) ];
     if ( zone.device_name && zone.device_name !== zone.name ) details.push( zone.device_name );
-    const only = ZoneFilter.summary( zone.filter );
+    const only = ZoneFilter.entries( ZoneFilter.of( zone.filter ) );
     if ( only ) details.push( I18n.get( "zones.summary_filter" ).replace( "{aircraft}" , () => only ) );
+    if ( zone.filter && zone.filter.skip_medical ) details.push( I18n.get( "zones.summary_skip_medical" ) );
     if ( zone.alert_when === "times" ) details.push( AlertTimes.summary( zone.windows ) );
     details.push( Ways.summary( zone ) );
     const button = ( key , look , click ) => Dom.el( "button" , { class: "btn btn-sm " + look , text: I18n.get( key ) , attrs: { type: "button" } , on: { click } } );

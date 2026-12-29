@@ -90,6 +90,14 @@ field empty for all aircraft, which is how a zone starts.
 | Callsign | `callsigns`, such as `JIA*` for an airline |
 | Registration or address | `registrations`, such as `N*PD` |
 
+**Ignore medical aircraft**, in the same place, is off until you switch it on. The
+zone then sends nothing about air ambulances, hospital aircraft and organ flights,
+even ones that match a field above. Over the API it is `skip_medical` in `filter`.
+Aircraft do not say that they are medical, so they are recognized by their
+registered owner or their callsign: one registered to a bank or a leasing company
+still alerts. Military aircraft are never counted as medical, and plane alerts do
+not have this switch.
+
 The rest of the zone's settings still apply: an aircraft that matches also has to
 be heard there, or cross it. For military aircraft and others, choose **Anything I
 could hear** or **Only directly overhead**, because **Only military** leaves out

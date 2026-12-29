@@ -10,16 +10,18 @@ var ErrZoneFilterMany = errors.New( "each field of the filter takes up to 20 ent
 // ZoneFilter is which aircraft a zone alerts about. Any one entry of any field
 // is enough, unlike in PlaneAlertSettings, and with none at all every aircraft
 // is. It narrows what Mode already counts. The entries are as in
-// PlaneAlertSettings.
+// PlaneAlertSettings. SkipMedical is apart from those: it leaves out air
+// ambulances, also ones that an entry matches.
 type ZoneFilter struct {
 	Military      bool     `json:"military,omitempty"`
 	Classes       []string `json:"classes,omitempty"`
 	Types         []string `json:"types,omitempty"`
 	Callsigns     []string `json:"callsigns,omitempty"`
 	Registrations []string `json:"registrations,omitempty"`
+	SkipMedical   bool     `json:"skip_medical,omitempty"`
 }
 
-// Empty is whether it leaves nothing out.
+// Empty is whether it has no entries, so that only SkipMedical leaves any out.
 func ( filter *ZoneFilter ) Empty() ( result bool ) {
 	result = filter.Military == false && filter.nothingElse()
 	return

@@ -1,6 +1,7 @@
 // Which aircraft a zone alerts about (its filter): the controls for it in the
 // zone's form, or in the toolbar's Aircraft menu on a wide screen. Any one
-// entry is enough, and with none the zone is for every aircraft.
+// entry is enough, and with none the zone is for every aircraft. Leaving out
+// medical aircraft is apart from the entries.
 const ZoneFilter = {
   // The fields that take several entries, as typed with commas.
   lists: [ "types" , "callsigns" , "registrations" ],
@@ -13,24 +14,31 @@ const ZoneFilter = {
   // A copy with the fields always in one order, so that two can be compared as
   // text. Without a filter, the empty one.
   of( filter = {} ) {
-    const copy = { military: Boolean( filter.military ) };
+    const copy = { military: Boolean( filter.military ) , skip_medical: Boolean( filter.skip_medical ) };
     [ "classes" ].concat( this.lists ).forEach( ( field ) => { copy[ field ] = Array.from( filter[ field ] || [] ); } );
     return copy;
   },
 
+  // Whether it has no entries.
   empty( filter ) {
     return !filter.military && filter.classes.length === 0 && this.lists.every( ( field ) => filter[ field ].length === 0 );
   },
 
-  // What it lets through, in a line. "" for everything.
-  summary( filter ) {
+  // The entries, in a line. "" for every aircraft.
+  entries( filter ) {
     return [ filter.military ? I18n.get( "zones.filter_military_short" ) : "" ]
       .concat( filter.classes.map( ( each ) => AircraftIcons.label( each ) ) , filter.types , filter.callsigns , filter.registrations )
       .filter( Boolean ).join( ", " );
   },
 
+  // What it does, for the toolbar's button. "" for nothing.
+  summary( filter ) {
+    return [ this.entries( filter ) , filter.skip_medical ? I18n.get( "zones.summary_skip_medical" ) : "" ].filter( Boolean ).join( ", " );
+  },
+
   fill( filter ) {
     Dom.get( "zone-filter-military" ).checked = filter.military;
+    Dom.get( "zone-filter-skip-medical" ).checked = filter.skip_medical;
     this.lists.forEach( ( field ) => { Dom.get( "zone-filter-" + field ).value = filter[ field ].join( ", " ); } );
     Dom.get( "zone-filter-classes-fold" ).open = filter.classes.length > 0;
     ClassGroups.fill( Dom.get( "zone-filter-classes" ) , "zone-filter" , filter.classes );
@@ -40,6 +48,7 @@ const ZoneFilter = {
   read() {
     const filter = this.of( {
       military: Dom.get( "zone-filter-military" ).checked,
+      skip_medical: Dom.get( "zone-filter-skip-medical" ).checked,
       classes: ClassGroups.read( Dom.get( "zone-filter-classes" ) ),
     } );
     this.lists.forEach( ( field ) => {

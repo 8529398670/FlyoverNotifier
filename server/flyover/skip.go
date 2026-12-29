@@ -15,6 +15,8 @@ const (
 	SkipTooHigh = "too_high"
 	// SkipCivilian: the zone is for military aircraft only.
 	SkipCivilian = "civilian"
+	// SkipMedical: the zone leaves out air ambulances.
+	SkipMedical = "medical"
 	// SkipFilter: the zone's filter leaves it out.
 	SkipFilter = "filter"
 	// SkipTimes: the zone does not alert when it gets there.

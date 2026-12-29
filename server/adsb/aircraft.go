@@ -2,6 +2,7 @@
 // people watch, and keeps the latest position of each one.
 //
 //   - aircraft.go is one aircraft and reading a service's answer;
+//   - medical.go is which aircraft are air ambulances;
 //   - sources.go is the services: how each is asked, and how often;
 //   - areas.go turns the places into as few questions as possible;
 //   - feed.go does the asking and holds the result;
@@ -43,6 +44,10 @@ type Aircraft struct {
 	Description string
 	Category    string
 	Military    bool
+	// Owner is who it is registered to, where the service says, and Medical
+	// whether that or its callsign makes it an air ambulance (medical.go).
+	Owner       string
+	Medical     bool
 	Lat         float64
 	Lon         float64
 	AltitudeFt  float64
@@ -103,6 +108,7 @@ type reported struct {
 	Type         string   `json:"t"`
 	Description  string   `json:"desc"`
 	Category     string   `json:"category"`
+	Owner        string   `json:"ownOp"`
 	Flags        int      `json:"dbFlags"`
 	BaroAltitude altitude `json:"alt_baro"`
 	GeomAltitude altitude `json:"alt_geom"`
@@ -152,12 +158,14 @@ func ( row *reported ) aircraft( source string , received time.Time ) ( aircraft
 		Description:  strings.TrimSpace( row.Description ),
 		Category:     strings.ToUpper( row.Category ),
 		Military:     row.Flags & militaryFlag != 0,
+		Owner:        strings.TrimSpace( row.Owner ),
 		Lat:          *row.Lat,
 		Lon:          *row.Lon,
 		OnGround:     row.BaroAltitude.ground,
 		SeenAt:       received,
 		Source:       source,
 	}
+	aircraft.Medical = aircraft.medical()
 	// Height above the sea as GPS sees it is nearer the truth at low level
 	// than pressure altitude, which moves with the weather.
 	switch {

@@ -35,6 +35,19 @@ func TestAZoneFilterTakesAnyMatch( t *testing.T ) {
 	if why := Unwanted( zone , tanker ); why != SkipFilter { t.Errorf( "a military one that does not match: %q" , why ) }
 }
 
+func TestAZoneCanLeaveOutMedicalAircraft( t *testing.T ) {
+	ambulance := &adsb.Aircraft{ Hex: "a4c83e" , Flight: "N407SM" , Registration: "N407SM" , Type: "B407" , Medical: true }
+	police := &adsb.Aircraft{ Hex: "a1b2c3" , Flight: "N12PD" , Registration: "N12PD" , Type: "AS50" }
+	zone := hearingZone()
+	if why := Unwanted( zone , ambulance ); why != "" { t.Errorf( "switched off: %q" , why ) }
+	for name , filter := range map[ string ]models.ZoneFilter{ "no entries": {} , "helicopters": { Classes: []string{ IconHelicopter } } } {
+		filter.SkipMedical = true
+		zone.Filter = filter
+		if why := Unwanted( zone , ambulance ); why != SkipMedical { t.Errorf( "%s, an ambulance: %q" , name , why ) }
+		if why := Unwanted( zone , police ); why != "" { t.Errorf( "%s, another: %q" , name , why ) }
+	}
+}
+
 func TestAZoneFilterDecidesWhatCounts( t *testing.T ) {
 	now := time.Now()
 	aircraft := flying( now , 270 , 5000 , 90 )

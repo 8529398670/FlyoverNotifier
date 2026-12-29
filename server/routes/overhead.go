@@ -78,7 +78,7 @@ func ( overheadNowRow ) APIName() ( name string ) { name = "OverheadNow"; return
 type overheadComingRow struct {
 	planeRow
 	Counts          bool    `json:"counts" jsonschema_description:"The zone is due to alert about it, or has."`
-	Reason          string  `json:"reason" jsonschema:"enum=,enum=quiet,enum=too_high,enum=civilian,enum=filter,enum=times,enum=turning,enum=later" jsonschema_description:"Why it crosses the zone without counting, as in skips of GET /api/aircraft (aircraft_list over MCP). Empty when it counts."`
+	Reason          string  `json:"reason" jsonschema:"enum=,enum=quiet,enum=too_high,enum=civilian,enum=medical,enum=filter,enum=times,enum=turning,enum=later" jsonschema_description:"Why it crosses the zone without counting, as in skips of GET /api/aircraft (aircraft_list over MCP). Empty when it counts."`
 	StartsInSeconds int     `json:"starts_in_seconds" jsonschema_description:"Until it can be heard there, or crosses the edge."`
 	PassInSeconds   int     `json:"pass_in_seconds" jsonschema_description:"Until it is nearest."`
 	Over            bool    `json:"over" jsonschema_description:"It will go over the zone itself."`

@@ -1076,6 +1076,7 @@ map:
   skip_quiet: "Too quiet: about {db} dB at {altitude}, and this zone needs {least} dB."
   skip_too_high: "Too high: {altitude}, and this zone ignores aircraft above {limit}."
   skip_civilian: "Not military, and this zone is only for military aircraft."
+  skip_medical: "A medical aircraft, and this zone ignores those."
   skip_filter: "Not one of the aircraft this zone is for."
   skip_times: "This zone does not alert at that time."
   skip_turning: "Not yet: it is turning, and may not come this way."
@@ -1242,6 +1243,8 @@ zones:
   # Which aircraft it is for. The other fields are named as in plane_alerts.
   filter_label: "Only these aircraft"
   filter_help: "Alerts about an aircraft that matches any one of these. Leave them all empty for every aircraft."
+  filter_skip_medical_label: "Ignore medical aircraft"
+  filter_skip_medical_help: "No alerts about air ambulances and hospital aircraft. They are recognized by their registered owner or callsign, so one registered to a bank or a leasing company still alerts."
   filter_military_label: "Military aircraft"
   filter_military_short: "Military"
   filter_entries_help: "Separate several entries with commas. * stands for anything, ? for one character."
@@ -1358,6 +1361,7 @@ zones:
   summary: "{mode}, {count} min warning"
   # {aircraft} is what its filter lets through.
   summary_filter: "only {aircraft}"
+  summary_skip_medical: "no medical"
 
 # The ways an alert can be sent, in a zone's form
 # (static/js/ways.js), and as names wherever one is mentioned.

@@ -5241,7 +5241,7 @@
             "type": "boolean"
           },
           "filter": {
-            "description": "Alert only about aircraft that match any one entry of any field here, such as military true with classes helicopter for both. It narrows what mode counts: a hearing zone still has to hear them, so use hearing or overhead, not military, to add others to military ones. Every aircraft when a new one leaves it out, or when it is empty ({}); left out of a change, it stays as it was, and one that is sent replaces all of it.",
+            "description": "Alert only about aircraft that match any one entry of any field here, such as military true with classes helicopter for both. It narrows what mode counts: a hearing zone still has to hear them, so use hearing or overhead, not military, to add others to military ones. Every aircraft when a new one leaves it out, or when it is empty ({}). skip_medical is apart from those: it leaves out aircraft that match too. Left out of a change, it stays as it was, and one that is sent replaces all of it.",
             "oneOf": [
               {
                 "properties": {
@@ -5272,6 +5272,10 @@
                     },
                     "maxItems": 20,
                     "type": "array"
+                  },
+                  "skip_medical": {
+                    "description": "Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a bank or a leasing company still alerts.",
+                    "type": "boolean"
                   },
                   "types": {
                     "description": "ICAO aircraft types, such as C17, B74* or CRJ?. * is any characters and ? any one, in any case, here and in the two below.",
@@ -5666,6 +5670,10 @@
                 "maxItems": 20,
                 "type": "array"
               },
+              "skip_medical": {
+                "description": "Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a bank or a leasing company still alerts.",
+                "type": "boolean"
+              },
               "types": {
                 "description": "ICAO aircraft types, such as C17, B74* or CRJ?. * is any characters and ? any one, in any case, here and in the two below.",
                 "items": {
@@ -5948,7 +5956,7 @@
             "type": "boolean"
           },
           "filter": {
-            "description": "Alert only about aircraft that match any one entry of any field here, such as military true with classes helicopter for both. It narrows what mode counts: a hearing zone still has to hear them, so use hearing or overhead, not military, to add others to military ones. Every aircraft when a new one leaves it out, or when it is empty ({}); left out of a change, it stays as it was, and one that is sent replaces all of it.",
+            "description": "Alert only about aircraft that match any one entry of any field here, such as military true with classes helicopter for both. It narrows what mode counts: a hearing zone still has to hear them, so use hearing or overhead, not military, to add others to military ones. Every aircraft when a new one leaves it out, or when it is empty ({}). skip_medical is apart from those: it leaves out aircraft that match too. Left out of a change, it stays as it was, and one that is sent replaces all of it.",
             "oneOf": [
               {
                 "properties": {
@@ -5979,6 +5987,10 @@
                     },
                     "maxItems": 20,
                     "type": "array"
+                  },
+                  "skip_medical": {
+                    "description": "Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a bank or a leasing company still alerts.",
+                    "type": "boolean"
                   },
                   "types": {
                     "description": "ICAO aircraft types, such as C17, B74* or CRJ?. * is any characters and ? any one, in any case, here and in the two below.",

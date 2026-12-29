@@ -46,7 +46,7 @@ type zoneFields struct {
 	SteadyAnywaySeconds *int  `json:"steady_anyway_seconds,omitempty" jsonschema:"minimum=0,maximum=300" jsonschema_description:"For steady_only: count an aircraft that is still turning once it looks to be this many seconds away or less. 0, which a new one that leaves it out gets, is never; left out of a change, it stays as it was." error:"alerting anyway must be 0-300 seconds before"`
 	MilitaryOverhead *bool    `json:"military_overhead,omitempty" jsonschema_description:"For hearing and military: a military aircraft whose path crosses the zone counts however high or quiet it is. max_altitude_ft still applies. true when a new one leaves it out; left out of a change, it stays as it was."`
 	IgnoreHeight  *bool       `json:"ignore_height,omitempty" jsonschema_description:"For hearing and military: judge how loud an aircraft is only by how far to the side it passes, as if it flew low. Everything that crosses the zone then counts, and much that passes near it. max_altitude_ft still applies. false when a new one leaves it out; left out of a change, it stays as it was."`
-	Filter        *zoneFilterFields `json:"filter,omitempty" jsonschema_description:"Alert only about aircraft that match any one entry of any field here, such as military true with classes helicopter for both. It narrows what mode counts: a hearing zone still has to hear them, so use hearing or overhead, not military, to add others to military ones. Every aircraft when a new one leaves it out, or when it is empty ({}); left out of a change, it stays as it was, and one that is sent replaces all of it."`
+	Filter        *zoneFilterFields `json:"filter,omitempty" jsonschema_description:"Alert only about aircraft that match any one entry of any field here, such as military true with classes helicopter for both. It narrows what mode counts: a hearing zone still has to hear them, so use hearing or overhead, not military, to add others to military ones. Every aircraft when a new one leaves it out, or when it is empty ({}). skip_medical is apart from those: it leaves out aircraft that match too. Left out of a change, it stays as it was, and one that is sent replaces all of it."`
 	QuietFrom     string      `json:"quiet_from,omitempty" jsonschema_description:"HH:MM. Alerts from here to quiet_to are kept in the history and not sent."`
 	QuietTo       string      `json:"quiet_to,omitempty" jsonschema_description:"HH:MM, which may be the next morning."`
 	TimeZone      string      `json:"time_zone,omitempty" jsonschema_description:"The time zone of the quiet hours and windows, such as America/New_York."`
@@ -70,12 +70,13 @@ type zoneFilterFields struct {
 	Types         []string `json:"types,omitempty" jsonschema:"maxItems=20" jsonschema_description:"ICAO aircraft types, such as C17, B74* or CRJ?. * is any characters and ? any one, in any case, here and in the two below."`
 	Callsigns     []string `json:"callsigns,omitempty" jsonschema:"maxItems=20" jsonschema_description:"Such as JIA5420, or JIA* for an airline."`
 	Registrations []string `json:"registrations,omitempty" jsonschema:"maxItems=20" jsonschema_description:"Registrations, such as N123AB or N*PD, or aircraft addresses (hex)."`
+	SkipMedical   bool     `json:"skip_medical,omitempty" jsonschema_description:"Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a bank or a leasing company still alerts."`
 }
 
 // filter is the filter asked for. The classes come out in the order of
 // flyover.Classes, each once.
 func ( fields *zoneFilterFields ) filter() ( filter models.ZoneFilter , refused *refusal ) {
-	filter = models.ZoneFilter{ Military: fields.Military , Types: fields.Types , Callsigns: fields.Callsigns , Registrations: fields.Registrations }
+	filter = models.ZoneFilter{ Military: fields.Military , Types: fields.Types , Callsigns: fields.Callsigns , Registrations: fields.Registrations , SkipMedical: fields.SkipMedical }
 	known := flyover.Classes()
 	for _ , class := range fields.Classes {
 		if slices.Contains( known , class ) == false {
@@ -141,6 +142,7 @@ type zoneFilterRow struct {
 	Types         []string `json:"types"`
 	Callsigns     []string `json:"callsigns"`
 	Registrations []string `json:"registrations"`
+	SkipMedical   bool     `json:"skip_medical"`
 }
 
 func ( zoneFilterRow ) APIName() ( name string ) { name = "ZoneFilter"; return }
@@ -163,7 +165,7 @@ type zoneRow struct {
 	SteadyAnywaySeconds int   `json:"steady_anyway_seconds" jsonschema_description:"For steady_only: an aircraft this many seconds away or less counts while still turning. 0 is never."`
 	MilitaryOverhead bool     `json:"military_overhead" jsonschema_description:"Whether a military aircraft that crosses the zone counts however high or quiet it is."`
 	IgnoreHeight  bool        `json:"ignore_height" jsonschema_description:"Whether an aircraft's height is left out when judging how loud it is."`
-	Filter        zoneFilterRow `json:"filter" jsonschema_description:"Which aircraft it alerts about: those that match any one entry of any field. All of them when every field is empty."`
+	Filter        zoneFilterRow `json:"filter" jsonschema_description:"Which aircraft it alerts about: those that match any one entry of any field. All of them when every field is empty. Then, with skip_medical, air ambulances and hospital aircraft are left out."`
 	QuietFrom     string      `json:"quiet_from"`
 	QuietTo       string      `json:"quiet_to"`
 	TimeZone      string      `json:"time_zone"`
@@ -197,7 +199,7 @@ func ( handlers *Handlers ) zoneRow( c fiber.Ctx , zone *models.Zone ) ( row zon
 		MaxAltitudeFt: zone.MaxAltitudeFt , ElevationFt: zone.ElevationFt , SteadyOnly: zone.SteadyOnly(),
 		SteadyTurnSeconds: zone.SteadyTurnOr() , SteadyAnywaySeconds: zone.SteadyAnywaySeconds,
 		MilitaryOverhead: zone.MilitaryOverhead() , IgnoreHeight: zone.IgnoreHeight,
-		Filter: zoneFilterRow{ Military: zone.Filter.Military , Classes: listed( zone.Filter.Classes ) , Types: listed( zone.Filter.Types ) , Callsigns: listed( zone.Filter.Callsigns ) , Registrations: listed( zone.Filter.Registrations ) },
+		Filter: zoneFilterRow{ Military: zone.Filter.Military , Classes: listed( zone.Filter.Classes ) , Types: listed( zone.Filter.Types ) , Callsigns: listed( zone.Filter.Callsigns ) , Registrations: listed( zone.Filter.Registrations ) , SkipMedical: zone.Filter.SkipMedical },
 		QuietFrom: zone.QuietFrom , QuietTo: zone.QuietTo , TimeZone: zone.TimeZone,
 		Enabled: zone.Enabled , Push: zone.Push , IPB: zone.IPB , Pushover: zone.Pushover , Urgency: models.UrgencyOr( zone.Urgency ) , Sound: zone.Sound , CreatedAt: zone.CreatedAt,
 		DeviceID: zone.DeviceID , DeviceName: zone.DeviceName,
