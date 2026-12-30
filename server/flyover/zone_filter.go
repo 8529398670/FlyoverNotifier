@@ -15,15 +15,24 @@ func Matches( filter *models.ZoneFilter , aircraft *adsb.Aircraft ) ( result boo
 }
 
 // Unwanted is why a zone is not for an aircraft wherever it flies, SkipCivilian,
-// SkipMedical or SkipFilter, and empty for one it is for.
+// SkipMedical, SkipHiddenOwner or SkipFilter, and empty for one it is for.
 func Unwanted( zone *models.Zone , aircraft *adsb.Aircraft ) ( reason string ) {
 	switch {
 	case zone.Mode == models.ModeMilitary && aircraft.Military == false:
 		reason = SkipCivilian
 	case zone.Filter.SkipMedical && aircraft.Medical:
 		reason = SkipMedical
+	case zone.Filter.SkipMedical && zone.Filter.SkipHiddenOwner && maybeMedical( aircraft ):
+		reason = SkipHiddenOwner
 	case Matches( &zone.Filter , aircraft ) == false:
 		reason = SkipFilter
 	}
+	return
+}
+
+// maybeMedical is whether it is a civilian helicopter whose registered owner
+// only holds it for whoever flies it, as many air ambulances are.
+func maybeMedical( aircraft *adsb.Aircraft ) ( result bool ) {
+	result = aircraft.HiddenOwner && aircraft.Military == false && IconOf( aircraft ) == IconHelicopter
 	return
 }

@@ -66,3 +66,21 @@ func TestAZoneFilterDecidesWhatCounts( t *testing.T ) {
 		if near , ok := NearNow( &over , zone , &wanted , now ); ok == false || near.Counts != ( each.reason == "" ) { t.Errorf( "%s: %+v" , name , near ) }
 	}
 }
+
+func TestAZoneCanAssumeThatAHiddenOwnerIsMedical( t *testing.T ) {
+	hidden := adsb.Aircraft{ Hex: "a00002" , Registration: "N1TR" , Type: "A169" , HiddenOwner: true }
+	named , jet , military := hidden , hidden , hidden
+	named.HiddenOwner , jet.Type , military.Military = false , "GLF5" , true
+	zone := hearingZone()
+	for name , each := range map[ string ]struct { aircraft adsb.Aircraft; medical , assume bool; want string }{
+		"both":            { hidden , true , true , SkipHiddenOwner },
+		"not assumed":     { hidden , true , false , "" },
+		"medical are on":  { hidden , false , true , "" },
+		"a named owner":   { named , true , true , "" },
+		"a jet":           { jet , true , true , "" },
+		"a military one":  { military , true , true , "" },
+	} {
+		zone.Filter = models.ZoneFilter{ SkipMedical: each.medical , SkipHiddenOwner: each.assume }
+		if why := Unwanted( zone , &each.aircraft ); why != each.want { t.Errorf( "%s: %q" , name , why ) }
+	}
+}

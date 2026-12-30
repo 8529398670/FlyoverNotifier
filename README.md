@@ -94,8 +94,12 @@ field empty for all aircraft, which is how a zone starts.
 the zone sends nothing about air ambulances, hospital aircraft and organ flights,
 even ones that match a field above. Over the API, off is `skip_medical: true` in `filter`.
 Aircraft do not say that they are medical, so they are recognized by their
-registered owner or their callsign: one registered to a bank or a leasing company
-still alerts. Military aircraft are never counted as medical, and plane alerts do
+registered owner, their callsign, or a short list of known registrations in
+`server/adsb/medical.go`. One registered to a trust, a bank or a leasing company
+can still alert. **Assume helicopters with a hidden owner are medical**, which
+appears while medical aircraft are off, leaves out every civilian helicopter
+registered that way, private ones too. Over the API it is
+`skip_hidden_owner: true` beside `skip_medical`. Military aircraft are never counted as medical, and plane alerts do
 not have this switch.
 
 The rest of the zone's settings still apply: an aircraft that matches also has to

@@ -45,9 +45,11 @@ type Aircraft struct {
 	Category    string
 	Military    bool
 	// Owner is who it is registered to, where the service says, and Medical
-	// whether that or its callsign makes it an air ambulance (medical.go).
+	// whether that, its callsign or its registration makes it an air ambulance.
+	// HiddenOwner is whether the owner only holds it for somebody (medical.go).
 	Owner       string
 	Medical     bool
+	HiddenOwner bool
 	Lat         float64
 	Lon         float64
 	AltitudeFt  float64
@@ -165,7 +167,7 @@ func ( row *reported ) aircraft( source string , received time.Time ) ( aircraft
 		SeenAt:       received,
 		Source:       source,
 	}
-	aircraft.Medical = aircraft.medical()
+	aircraft.Medical , aircraft.HiddenOwner = aircraft.medical() , aircraft.hiddenOwner()
 	// Height above the sea as GPS sees it is nearer the truth at low level
 	// than pressure altitude, which moves with the weather.
 	switch {

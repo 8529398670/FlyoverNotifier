@@ -188,6 +188,8 @@ type Feed struct {
 	// after they are out of sight: only some sources name the owner, and
 	// another may be the first to see the aircraft again.
 	medical  map[ fixID ]bool
+	// hidden is the same for those with a hidden owner.
+	hidden   map[ fixID ]bool
 	// trails is where each aircraft has been, oldest first (trail.go).
 	trails   map[ fixID ][]heard
 	lanes    map[ laneID ]*lane
@@ -218,6 +220,7 @@ func New( control *db.Store , settings *config.Holder ) ( feed *Feed ) {
 		aircraft: map[ string ]map[ string ]*Aircraft{},
 		fixes:    map[ fixID ]fix{},
 		medical:  map[ fixID ]bool{},
+		hidden:   map[ fixID ]bool{},
 		trails:   map[ fixID ][]heard{},
 		lanes:    map[ laneID ]*lane{},
 		tracks:   tracks{ known: map[ departureID ]departureAnswer{} },
@@ -381,6 +384,7 @@ func ( feed *Feed ) Aircraft( choice Choice ) ( list []Aircraft ) {
 			if choice.Admits( source.Name ) == false { continue }
 			if report := reports[ source.Name ]; report != nil { fill( &merged , report ) }
 			if feed.medical[ fixID{ hex , source.Name } ] { merged.Medical = true }
+			if feed.hidden[ fixID{ hex , source.Name } ] { merged.HiddenOwner = true }
 		}
 		if merged.Military { merged.Medical = false }
 		list = append( list , merged )
@@ -697,6 +701,7 @@ func ( feed *Feed ) take( source *Source , state *lane , area Area , list []*Air
 	}
 	for _ , fresh := range list {
 		if fresh.Medical { feed.medical[ fixID{ fresh.Hex , source.Name } ] = true }
+		if fresh.HiddenOwner { feed.hidden[ fixID{ fresh.Hex , source.Name } ] = true }
 		if feed.aircraft[ fresh.Hex ] == nil { feed.aircraft[ fresh.Hex ] = map[ string ]*Aircraft{} }
 		known := feed.aircraft[ fresh.Hex ][ source.Name ]
 		if known != nil && fresh.SeenAt.After( known.SeenAt ) == false {
@@ -720,6 +725,7 @@ func fill( to *Aircraft , from *Aircraft ) {
 	if to.Owner == "" { to.Owner = from.Owner }
 	to.Military = to.Military || from.Military
 	to.Medical = to.Medical || from.Medical
+	to.HiddenOwner = to.HiddenOwner || from.HiddenOwner
 }
 
 // measureTurn works out how fast the track is changing, between reports from

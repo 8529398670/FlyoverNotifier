@@ -5273,8 +5273,12 @@
                     "maxItems": 20,
                     "type": "array"
                   },
+                  "skip_hidden_owner": {
+                    "description": "With skip_medical, also leave out civilian helicopters registered to a trust, a bank or a leasing company, assuming that they are medical. Some are not. Does nothing without skip_medical.",
+                    "type": "boolean"
+                  },
                   "skip_medical": {
-                    "description": "Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a bank or a leasing company still alerts.",
+                    "description": "Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a trust, a bank or a leasing company can still alert: see skip_hidden_owner.",
                     "type": "boolean"
                   },
                   "types": {
@@ -5670,8 +5674,12 @@
                 "maxItems": 20,
                 "type": "array"
               },
+              "skip_hidden_owner": {
+                "description": "With skip_medical, also leave out civilian helicopters registered to a trust, a bank or a leasing company, assuming that they are medical. Some are not. Does nothing without skip_medical.",
+                "type": "boolean"
+              },
               "skip_medical": {
-                "description": "Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a bank or a leasing company still alerts.",
+                "description": "Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a trust, a bank or a leasing company can still alert: see skip_hidden_owner.",
                 "type": "boolean"
               },
               "types": {
@@ -5988,8 +5996,12 @@
                     "maxItems": 20,
                     "type": "array"
                   },
+                  "skip_hidden_owner": {
+                    "description": "With skip_medical, also leave out civilian helicopters registered to a trust, a bank or a leasing company, assuming that they are medical. Some are not. Does nothing without skip_medical.",
+                    "type": "boolean"
+                  },
                   "skip_medical": {
-                    "description": "Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a bank or a leasing company still alerts.",
+                    "description": "Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a trust, a bank or a leasing company can still alert: see skip_hidden_owner.",
                     "type": "boolean"
                   },
                   "types": {

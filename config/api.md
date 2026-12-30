@@ -5455,7 +5455,8 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 | `filter.classes` | array of string | no |  | Classes of aircraft, such as helicopter or tanker: classes in GET /api/zones (zones_list over MCP) has them all, and icon in GET /api/aircraft is an aircraft's. military_helicopter and tandem_helicopter are classes of their own. |
 | `filter.military` | boolean | no |  | Every military aircraft. |
 | `filter.registrations` | array of string | no |  | Registrations, such as N123AB or N*PD, or aircraft addresses (hex). |
-| `filter.skip_medical` | boolean | no |  | Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a bank or a leasing company still alerts. |
+| `filter.skip_hidden_owner` | boolean | no |  | With skip_medical, also leave out civilian helicopters registered to a trust, a bank or a leasing company, assuming that they are medical. Some are not. Does nothing without skip_medical. |
+| `filter.skip_medical` | boolean | no |  | Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a trust, a bank or a leasing company can still alert: see skip_hidden_owner. |
 | `filter.types` | array of string | no |  | ICAO aircraft types, such as C17, B74* or CRJ?. * is any characters and ? any one, in any case, here and in the two below. |
 | `heard_above_db` | number or null | no | 20 to 90 | For hearing and military: the least estimated level at the zone's edge that counts, in dB. Lower counts more aircraft; 48 is normal. Left out, sensitivity decides. With neither, a new zone gets 48 and a change leaves it as it was. |
 | `ignore_height` | boolean or null | no |  | For hearing and military: judge how loud an aircraft is only by how far to the side it passes, as if it flew low. Everything that crosses the zone then counts, and much that passes near it. max_altitude_ft still applies. false when a new one leaves it out; left out of a change, it stays as it was. |
@@ -5556,7 +5557,8 @@ Like GET /api/zones/hearable, for settings that are still being chosen. Nothing 
 | `filter.classes` | array of string | no |  | Classes of aircraft, such as helicopter or tanker: classes in GET /api/zones (zones_list over MCP) has them all, and icon in GET /api/aircraft is an aircraft's. military_helicopter and tandem_helicopter are classes of their own. |
 | `filter.military` | boolean | no |  | Every military aircraft. |
 | `filter.registrations` | array of string | no |  | Registrations, such as N123AB or N*PD, or aircraft addresses (hex). |
-| `filter.skip_medical` | boolean | no |  | Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a bank or a leasing company still alerts. |
+| `filter.skip_hidden_owner` | boolean | no |  | With skip_medical, also leave out civilian helicopters registered to a trust, a bank or a leasing company, assuming that they are medical. Some are not. Does nothing without skip_medical. |
+| `filter.skip_medical` | boolean | no |  | Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a trust, a bank or a leasing company can still alert: see skip_hidden_owner. |
 | `filter.types` | array of string | no |  | ICAO aircraft types, such as C17, B74* or CRJ?. * is any characters and ? any one, in any case, here and in the two below. |
 | `heard_above_db` | number or null | no | 20 to 90 | As for POST /api/zones. |
 | `ignore_height` | boolean | no |  | As for POST /api/zones. |
@@ -5611,7 +5613,8 @@ Replaces every setting of the zone, so send them all. Left out, the hearing leve
 | `filter.classes` | array of string | no |  | Classes of aircraft, such as helicopter or tanker: classes in GET /api/zones (zones_list over MCP) has them all, and icon in GET /api/aircraft is an aircraft's. military_helicopter and tandem_helicopter are classes of their own. |
 | `filter.military` | boolean | no |  | Every military aircraft. |
 | `filter.registrations` | array of string | no |  | Registrations, such as N123AB or N*PD, or aircraft addresses (hex). |
-| `filter.skip_medical` | boolean | no |  | Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a bank or a leasing company still alerts. |
+| `filter.skip_hidden_owner` | boolean | no |  | With skip_medical, also leave out civilian helicopters registered to a trust, a bank or a leasing company, assuming that they are medical. Some are not. Does nothing without skip_medical. |
+| `filter.skip_medical` | boolean | no |  | Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a trust, a bank or a leasing company can still alert: see skip_hidden_owner. |
 | `filter.types` | array of string | no |  | ICAO aircraft types, such as C17, B74* or CRJ?. * is any characters and ? any one, in any case, here and in the two below. |
 | `heard_above_db` | number or null | no | 20 to 90 | For hearing and military: the least estimated level at the zone's edge that counts, in dB. Lower counts more aircraft; 48 is normal. Left out, sensitivity decides. With neither, a new zone gets 48 and a change leaves it as it was. |
 | `ignore_height` | boolean or null | no |  | For hearing and military: judge how loud an aircraft is only by how far to the side it passes, as if it flew low. Everything that crosses the zone then counts, and much that passes near it. max_altitude_ft still applies. false when a new one leaves it out; left out of a change, it stays as it was. |
@@ -7204,7 +7207,7 @@ The shapes the routes above refer to by name.
 | `lead_minutes` | number | yes |  | The zone's warning time. |
 | `loudest_db` | number | yes |  | A rough estimate of how loud it is at most while over the zone. |
 | `max_altitude_ft` | number | yes |  | The zone's height limit, 0 for none. |
-| `reason` | string | yes | one of `quiet`, `too_high`, `civilian`, `medical`, `filter`, `times`, `turning`, `later` | quiet: estimated too quiet to count. too_high: above the zone's height limit. civilian: the zone is for military aircraft only. medical: it is an air ambulance or a hospital's, and the zone leaves those out. filter: the zone's filter leaves this aircraft out. times: the zone does not alert at that time. turning: it is turning and may not come. later: it is further off than the warning time. The last two can still become a pass. |
+| `reason` | string | yes | one of `quiet`, `too_high`, `civilian`, `medical`, `hidden_owner`, `filter`, `times`, `turning`, `later` | quiet: estimated too quiet to count. too_high: above the zone's height limit. civilian: the zone is for military aircraft only. medical: it is an air ambulance or a hospital's, and the zone leaves those out. hidden_owner: it is a helicopter registered to a trust, a bank or a leasing company, and the zone takes those for medical ones. filter: the zone's filter leaves this aircraft out. times: the zone does not alert at that time. turning: it is turning and may not come. later: it is further off than the warning time. The last two can still become a pass. |
 | `zone_id` | string | yes |  |  |
 | `zone_name` | string | yes |  |  |
 
@@ -7517,7 +7520,7 @@ One of these:
 | `name` | string | yes |  | The callsign, else the registration, else the 24-bit address. |
 | `over` | boolean | yes |  | It will go over the zone itself. |
 | `pass_in_seconds` | integer | yes |  | Until it is nearest. |
-| `reason` | string | yes | one of ``, `quiet`, `too_high`, `civilian`, `medical`, `filter`, `times`, `turning`, `later` | Why it crosses the zone without counting, as in skips of GET /api/aircraft (aircraft_list over MCP). Empty when it counts. |
+| `reason` | string | yes | one of ``, `quiet`, `too_high`, `civilian`, `medical`, `hidden_owner`, `filter`, `times`, `turning`, `later` | Why it crosses the zone without counting, as in skips of GET /api/aircraft (aircraft_list over MCP). Empty when it counts. |
 | `registration` | string | yes |  |  |
 | `starts_in_seconds` | integer | yes |  | Until it can be heard there, or crosses the edge. |
 | `type` | string | yes |  |  |
@@ -8144,7 +8147,7 @@ One of these:
 | `device_name` | string | yes |  |  |
 | `elevation_ft` | number | yes |  |  |
 | `enabled` | boolean | yes |  |  |
-| `filter` | [`ZoneFilter`](#zonefilter) | yes |  | Which aircraft it alerts about: those that match any one entry of any field. All of them when every field is empty. Then, with skip_medical, air ambulances and hospital aircraft are left out. |
+| `filter` | [`ZoneFilter`](#zonefilter) | yes |  | Which aircraft it alerts about: those that match any one entry of any field. All of them when every field is empty. Then, with skip_medical, air ambulances and hospital aircraft are left out, and with skip_hidden_owner too, helicopters whose registered owner does not say who flies them. |
 | `heard_above_db` | number | yes |  | The least estimated level that counts as hearable, in dB. |
 | `id` | string | yes |  |  |
 | `ignore_height` | boolean | yes |  | Whether an aircraft's height is left out when judging how loud it is. |
@@ -8213,6 +8216,7 @@ One of these:
 | `classes` | array of string | yes |  |  |
 | `military` | boolean | yes |  |  |
 | `registrations` | array of string | yes |  |  |
+| `skip_hidden_owner` | boolean | yes |  |  |
 | `skip_medical` | boolean | yes |  |  |
 | `types` | array of string | yes |  |  |
 

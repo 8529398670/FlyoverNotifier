@@ -1077,6 +1077,7 @@ map:
   skip_too_high: "Too high: {altitude}, and this zone ignores aircraft above {limit}."
   skip_civilian: "Not military, and this zone is only for military aircraft."
   skip_medical: "A medical aircraft, and this zone has those switched off."
+  skip_hidden_owner: "A helicopter with a hidden owner, and this zone assumes those are medical."
   skip_filter: "Not one of the aircraft this zone is for."
   skip_times: "This zone does not alert at that time."
   skip_turning: "Not yet: it is turning, and may not come this way."
@@ -1246,6 +1247,8 @@ zones:
   filter_military_label: "Military aircraft"
   filter_military_short: "Military"
   filter_medical_label: "Medical aircraft"
+  filter_hidden_label: "Assume helicopters with a hidden owner are medical"
+  filter_hidden_help: "Leaves out helicopters registered to a trust, a bank or a leasing company, as many air ambulances are. Some private ones are too, and those stop alerting as well."
   filter_entries_help: "Separate several entries with commas. * stands for anything, ? for one character."
   filter_entry_title: "Letters, digits and dashes, with * and ?. An entry cannot be only * and ?."
   filter_mode_military: "This zone tells you about military aircraft only, so others that match are left out. To get those too, choose another option under Tell me about."
@@ -1361,6 +1364,7 @@ zones:
   # {aircraft} is what its filter lets through.
   summary_filter: "only {aircraft}"
   summary_skip_medical: "no medical"
+  summary_skip_hidden: "no medical or hidden owners"
 
 # The ways an alert can be sent, in a zone's form
 # (static/js/ways.js), and as names wherever one is mentioned.

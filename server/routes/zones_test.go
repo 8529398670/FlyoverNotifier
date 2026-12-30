@@ -243,16 +243,19 @@ func TestAZonesFilter( t *testing.T ) {
 		if got := fmt.Sprint( row[ "filter" ] ); status != 200 || got != want { t.Fatalf( "%d %s, not %s" , status , got , want ) }
 		if got := fmt.Sprint( rowsOf( t , alice , "/api/zones" , "zones" )[ "Home" ][ "filter" ] ); got != want { t.Fatalf( "listed as %s" , got ) }
 	}
-	const none = "map[callsigns:[] classes:[] military:false registrations:[] skip_medical:false types:[]]"
-	const both = "map[callsigns:[] classes:[helicopter tanker] military:true registrations:[N*PD] skip_medical:false types:[]]"
+	const none = "map[callsigns:[] classes:[] military:false registrations:[] skip_hidden_owner:false skip_medical:false types:[]]"
+	const both = "map[callsigns:[] classes:[helicopter tanker] military:true registrations:[N*PD] skip_hidden_owner:false skip_medical:false types:[]]"
 	expect( nil , none )
 	expect( fiber.Map{ "filter": fiber.Map{ "military": true , "classes": []string{ "tanker" , "helicopter" , "tanker" } , "registrations": []string{ " n*pd " , "N*PD" } } } , both )
 	// A change that says nothing about it keeps it, and an empty one removes it.
 	expect( nil , both )
-	expect( fiber.Map{ "filter": fiber.Map{ "types": []string{ "C17" } } } , "map[callsigns:[] classes:[] military:false registrations:[] skip_medical:false types:[C17]]" )
-	const no_medical = "map[callsigns:[] classes:[] military:false registrations:[] skip_medical:true types:[]]"
+	expect( fiber.Map{ "filter": fiber.Map{ "types": []string{ "C17" } } } , "map[callsigns:[] classes:[] military:false registrations:[] skip_hidden_owner:false skip_medical:false types:[C17]]" )
+	const no_medical = "map[callsigns:[] classes:[] military:false registrations:[] skip_hidden_owner:false skip_medical:true types:[]]"
 	expect( fiber.Map{ "filter": fiber.Map{ "skip_medical": true } } , no_medical )
 	expect( nil , no_medical )
+	const no_hidden = "map[callsigns:[] classes:[] military:false registrations:[] skip_hidden_owner:true skip_medical:true types:[]]"
+	expect( fiber.Map{ "filter": fiber.Map{ "skip_medical": true , "skip_hidden_owner": true } } , no_hidden )
+	expect( nil , no_hidden )
 	expect( fiber.Map{ "filter": fiber.Map{} } , none )
 	many := []string{}
 	for index := range 21 { many = append( many , fmt.Sprintf( "C%d" , index ) ) }

@@ -23,7 +23,17 @@ func TestMedicalAircraftAreKnownByOwnerOrCallsign( t *testing.T ) {
 	for flight , want := range map[ string ]bool{ "MEDEVAC1": true , "LN407SM": true , "HLE27": true , "CHX16": true , "N407SM": false , "LNABC": false , "LIFT12": false , "DAL123": false , "": false } {
 		if got := ( &Aircraft{ Flight: flight } ).medical(); got != want { t.Errorf( "callsign %q: %v" , flight , got ) }
 	}
+	if ( &Aircraft{ Registration: "N693CF" , Owner: "TVPX AIRCRAFT SOLUTIONS INC TRUSTEE" } ).medical() == false { t.Error( "a known one" ) }
 	if ( &Aircraft{ Flight: "MEDEVAC1" , Military: true } ).medical() { t.Error( "a military one" ) }
+}
+
+func TestAnOwnerCanBeHidden( t *testing.T ) {
+	for owner , want := range map[ string ]bool{
+		"TVPX AIRCRAFT SOLUTIONS INC TRUSTEE": true , "BUCKEYE LEASING LLC": true , "BANK OF UTAH TRUSTEE": true , "PNC EQUIPMENT FINANCE LLC": true,
+		"": false , "CITY OF BOSTON": false , "AIR METHODS LLC": false , "TRUSTEES OF THE UNIVERSITY OF PENNSYLVANIA": false , "BANKS AVIATION LLC": false,
+	} {
+		if got := ( &Aircraft{ Owner: owner } ).hiddenOwner(); got != want { t.Errorf( "owner %q: %v" , owner , got ) }
+	}
 }
 
 // Another source, which does not name the owner, sees it again later.
@@ -36,7 +46,7 @@ func TestAMedicalAircraftIsRemembered( t *testing.T ) {
 		if err != nil { t.Fatal( err ) }
 		feed.take( FindSource( name ) , &lane{} , area , list , now , 0 )
 	}
-	heard( SourceADSBFi , `{"ac":[{"hex":"a4c83e","lat":42,"lon":-71,"ownOp":"MED-TRANS CORP"},{"hex":"a1b2c3","lat":42,"lon":-71,"ownOp":"CITY OF BOSTON"}]}` )
+	heard( SourceADSBFi , `{"ac":[{"hex":"a4c83e","lat":42,"lon":-71,"ownOp":"MED-TRANS CORP"},{"hex":"a1b2c3","lat":42,"lon":-71,"ownOp":"BUCKEYE LEASING LLC"}]}` )
 	delete( feed.aircraft , "a4c83e" )
 	delete( feed.aircraft , "a1b2c3" )
 	heard( SourceADSBLol , `{"ac":[{"hex":"a4c83e","lat":42,"lon":-71},{"hex":"a1b2c3","lat":42,"lon":-71}]}` )
@@ -44,5 +54,6 @@ func TestAMedicalAircraftIsRemembered( t *testing.T ) {
 	if len( list ) != 2 { t.Fatalf( "%d aircraft" , len( list ) ) }
 	for _ , each := range list {
 		if each.Medical != ( each.Hex == "a4c83e" ) { t.Errorf( "%s: %v" , each.Hex , each.Medical ) }
+		if each.HiddenOwner != ( each.Hex == "a1b2c3" ) { t.Errorf( "%s, hidden: %v" , each.Hex , each.HiddenOwner ) }
 	}
 }

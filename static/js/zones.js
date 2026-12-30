@@ -250,7 +250,8 @@ const Zones = {
     if ( zone.device_name && zone.device_name !== zone.name ) details.push( zone.device_name );
     const only = ZoneFilter.entries( ZoneFilter.of( zone.filter ) );
     if ( only ) details.push( I18n.get( "zones.summary_filter" ).replace( "{aircraft}" , () => only ) );
-    if ( zone.filter && zone.filter.skip_medical ) details.push( I18n.get( "zones.summary_skip_medical" ) );
+    const medical = ZoneFilter.medical( ZoneFilter.of( zone.filter ) );
+    if ( medical ) details.push( medical );
     if ( zone.alert_when === "times" ) details.push( AlertTimes.summary( zone.windows ) );
     details.push( Ways.summary( zone ) );
     const button = ( key , look , click ) => Dom.el( "button" , { class: "btn btn-sm " + look , text: I18n.get( key ) , attrs: { type: "button" } , on: { click } } );

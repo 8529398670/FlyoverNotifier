@@ -910,12 +910,13 @@
             "type": "number"
           },
           "reason": {
-            "description": "quiet: estimated too quiet to count. too_high: above the zone's height limit. civilian: the zone is for military aircraft only. medical: it is an air ambulance or a hospital's, and the zone leaves those out. filter: the zone's filter leaves this aircraft out. times: the zone does not alert at that time. turning: it is turning and may not come. later: it is further off than the warning time. The last two can still become a pass.",
+            "description": "quiet: estimated too quiet to count. too_high: above the zone's height limit. civilian: the zone is for military aircraft only. medical: it is an air ambulance or a hospital's, and the zone leaves those out. hidden_owner: it is a helicopter registered to a trust, a bank or a leasing company, and the zone takes those for medical ones. filter: the zone's filter leaves this aircraft out. times: the zone does not alert at that time. turning: it is turning and may not come. later: it is further off than the warning time. The last two can still become a pass.",
             "enum": [
               "quiet",
               "too_high",
               "civilian",
               "medical",
+              "hidden_owner",
               "filter",
               "times",
               "turning",
@@ -2147,6 +2148,7 @@
               "too_high",
               "civilian",
               "medical",
+              "hidden_owner",
               "filter",
               "times",
               "turning",
@@ -4589,7 +4591,7 @@
           },
           "filter": {
             "$ref": "#/components/schemas/ZoneFilter",
-            "description": "Which aircraft it alerts about: those that match any one entry of any field. All of them when every field is empty. Then, with skip_medical, air ambulances and hospital aircraft are left out."
+            "description": "Which aircraft it alerts about: those that match any one entry of any field. All of them when every field is empty. Then, with skip_medical, air ambulances and hospital aircraft are left out, and with skip_hidden_owner too, helicopters whose registered owner does not say who flies them."
           },
           "heard_above_db": {
             "description": "The least estimated level that counts as hearable, in dB.",
@@ -4956,6 +4958,9 @@
             },
             "type": "array"
           },
+          "skip_hidden_owner": {
+            "type": "boolean"
+          },
           "skip_medical": {
             "type": "boolean"
           },
@@ -4971,6 +4976,7 @@
           "classes",
           "military",
           "registrations",
+          "skip_hidden_owner",
           "skip_medical",
           "types"
         ],
@@ -25962,8 +25968,12 @@
                             "maxItems": 20,
                             "type": "array"
                           },
+                          "skip_hidden_owner": {
+                            "description": "With skip_medical, also leave out civilian helicopters registered to a trust, a bank or a leasing company, assuming that they are medical. Some are not. Does nothing without skip_medical.",
+                            "type": "boolean"
+                          },
                           "skip_medical": {
-                            "description": "Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a bank or a leasing company still alerts.",
+                            "description": "Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a trust, a bank or a leasing company can still alert: see skip_hidden_owner.",
                             "type": "boolean"
                           },
                           "types": {
@@ -26483,8 +26493,12 @@
                         "maxItems": 20,
                         "type": "array"
                       },
+                      "skip_hidden_owner": {
+                        "description": "With skip_medical, also leave out civilian helicopters registered to a trust, a bank or a leasing company, assuming that they are medical. Some are not. Does nothing without skip_medical.",
+                        "type": "boolean"
+                      },
                       "skip_medical": {
-                        "description": "Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a bank or a leasing company still alerts.",
+                        "description": "Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a trust, a bank or a leasing company can still alert: see skip_hidden_owner.",
                         "type": "boolean"
                       },
                       "types": {
@@ -26751,8 +26765,12 @@
                             "maxItems": 20,
                             "type": "array"
                           },
+                          "skip_hidden_owner": {
+                            "description": "With skip_medical, also leave out civilian helicopters registered to a trust, a bank or a leasing company, assuming that they are medical. Some are not. Does nothing without skip_medical.",
+                            "type": "boolean"
+                          },
                           "skip_medical": {
-                            "description": "Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a bank or a leasing company still alerts.",
+                            "description": "Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a trust, a bank or a leasing company can still alert: see skip_hidden_owner.",
                             "type": "boolean"
                           },
                           "types": {

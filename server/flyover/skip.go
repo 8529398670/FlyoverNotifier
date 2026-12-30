@@ -17,6 +17,9 @@ const (
 	SkipCivilian = "civilian"
 	// SkipMedical: the zone leaves out air ambulances.
 	SkipMedical = "medical"
+	// SkipHiddenOwner: the zone takes helicopters with a hidden owner for air
+	// ambulances.
+	SkipHiddenOwner = "hidden_owner"
 	// SkipFilter: the zone's filter leaves it out.
 	SkipFilter = "filter"
 	// SkipTimes: the zone does not alert when it gets there.

@@ -11,14 +11,16 @@ var ErrZoneFilterMany = errors.New( "each field of the filter takes up to 20 ent
 // is enough, unlike in PlaneAlertSettings, and with none at all every aircraft
 // is. It narrows what Mode already counts. The entries are as in
 // PlaneAlertSettings. SkipMedical is apart from those: it leaves out air
-// ambulances, also ones that an entry matches.
+// ambulances, also ones that an entry matches. With it, SkipHiddenOwner also
+// leaves out helicopters whose registered owner does not say who flies them.
 type ZoneFilter struct {
-	Military      bool     `json:"military,omitempty"`
-	Classes       []string `json:"classes,omitempty"`
-	Types         []string `json:"types,omitempty"`
-	Callsigns     []string `json:"callsigns,omitempty"`
-	Registrations []string `json:"registrations,omitempty"`
-	SkipMedical   bool     `json:"skip_medical,omitempty"`
+	Military        bool     `json:"military,omitempty"`
+	Classes         []string `json:"classes,omitempty"`
+	Types           []string `json:"types,omitempty"`
+	Callsigns       []string `json:"callsigns,omitempty"`
+	Registrations   []string `json:"registrations,omitempty"`
+	SkipMedical     bool     `json:"skip_medical,omitempty"`
+	SkipHiddenOwner bool     `json:"skip_hidden_owner,omitempty"`
 }
 
 // Empty is whether it has no entries, so that only SkipMedical leaves any out.

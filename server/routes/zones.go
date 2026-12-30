@@ -65,18 +65,19 @@ type zoneFields struct {
 
 // zoneFilterFields is a zone's filter as a request gives it.
 type zoneFilterFields struct {
-	Military      bool     `json:"military,omitempty" jsonschema_description:"Every military aircraft."`
-	Classes       []string `json:"classes,omitempty" jsonschema:"maxItems=30" jsonschema_description:"Classes of aircraft, such as helicopter or tanker: classes in GET /api/zones (zones_list over MCP) has them all, and icon in GET /api/aircraft is an aircraft's. military_helicopter and tandem_helicopter are classes of their own."`
-	Types         []string `json:"types,omitempty" jsonschema:"maxItems=20" jsonschema_description:"ICAO aircraft types, such as C17, B74* or CRJ?. * is any characters and ? any one, in any case, here and in the two below."`
-	Callsigns     []string `json:"callsigns,omitempty" jsonschema:"maxItems=20" jsonschema_description:"Such as JIA5420, or JIA* for an airline."`
-	Registrations []string `json:"registrations,omitempty" jsonschema:"maxItems=20" jsonschema_description:"Registrations, such as N123AB or N*PD, or aircraft addresses (hex)."`
-	SkipMedical   bool     `json:"skip_medical,omitempty" jsonschema_description:"Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a bank or a leasing company still alerts."`
+	Military        bool     `json:"military,omitempty" jsonschema_description:"Every military aircraft."`
+	Classes         []string `json:"classes,omitempty" jsonschema:"maxItems=30" jsonschema_description:"Classes of aircraft, such as helicopter or tanker: classes in GET /api/zones (zones_list over MCP) has them all, and icon in GET /api/aircraft is an aircraft's. military_helicopter and tandem_helicopter are classes of their own."`
+	Types           []string `json:"types,omitempty" jsonschema:"maxItems=20" jsonschema_description:"ICAO aircraft types, such as C17, B74* or CRJ?. * is any characters and ? any one, in any case, here and in the two below."`
+	Callsigns       []string `json:"callsigns,omitempty" jsonschema:"maxItems=20" jsonschema_description:"Such as JIA5420, or JIA* for an airline."`
+	Registrations   []string `json:"registrations,omitempty" jsonschema:"maxItems=20" jsonschema_description:"Registrations, such as N123AB or N*PD, or aircraft addresses (hex)."`
+	SkipMedical     bool     `json:"skip_medical,omitempty" jsonschema_description:"Leave out air ambulances and hospital aircraft, also ones that match an entry. They are known by their registered owner or callsign, so one registered to a trust, a bank or a leasing company can still alert: see skip_hidden_owner."`
+	SkipHiddenOwner bool     `json:"skip_hidden_owner,omitempty" jsonschema_description:"With skip_medical, also leave out civilian helicopters registered to a trust, a bank or a leasing company, assuming that they are medical. Some are not. Does nothing without skip_medical."`
 }
 
 // filter is the filter asked for. The classes come out in the order of
 // flyover.Classes, each once.
 func ( fields *zoneFilterFields ) filter() ( filter models.ZoneFilter , refused *refusal ) {
-	filter = models.ZoneFilter{ Military: fields.Military , Types: fields.Types , Callsigns: fields.Callsigns , Registrations: fields.Registrations , SkipMedical: fields.SkipMedical }
+	filter = models.ZoneFilter{ Military: fields.Military , Types: fields.Types , Callsigns: fields.Callsigns , Registrations: fields.Registrations , SkipMedical: fields.SkipMedical , SkipHiddenOwner: fields.SkipHiddenOwner }
 	known := flyover.Classes()
 	for _ , class := range fields.Classes {
 		if slices.Contains( known , class ) == false {
@@ -137,12 +138,13 @@ func ( fields *zoneFields ) settings() ( settings models.ZoneSettings , refused 
 }
 
 type zoneFilterRow struct {
-	Military      bool     `json:"military"`
-	Classes       []string `json:"classes"`
-	Types         []string `json:"types"`
-	Callsigns     []string `json:"callsigns"`
-	Registrations []string `json:"registrations"`
-	SkipMedical   bool     `json:"skip_medical"`
+	Military        bool     `json:"military"`
+	Classes         []string `json:"classes"`
+	Types           []string `json:"types"`
+	Callsigns       []string `json:"callsigns"`
+	Registrations   []string `json:"registrations"`
+	SkipMedical     bool     `json:"skip_medical"`
+	SkipHiddenOwner bool     `json:"skip_hidden_owner"`
 }
 
 func ( zoneFilterRow ) APIName() ( name string ) { name = "ZoneFilter"; return }
@@ -165,7 +167,7 @@ type zoneRow struct {
 	SteadyAnywaySeconds int   `json:"steady_anyway_seconds" jsonschema_description:"For steady_only: an aircraft this many seconds away or less counts while still turning. 0 is never."`
 	MilitaryOverhead bool     `json:"military_overhead" jsonschema_description:"Whether a military aircraft that crosses the zone counts however high or quiet it is."`
 	IgnoreHeight  bool        `json:"ignore_height" jsonschema_description:"Whether an aircraft's height is left out when judging how loud it is."`
-	Filter        zoneFilterRow `json:"filter" jsonschema_description:"Which aircraft it alerts about: those that match any one entry of any field. All of them when every field is empty. Then, with skip_medical, air ambulances and hospital aircraft are left out."`
+	Filter        zoneFilterRow `json:"filter" jsonschema_description:"Which aircraft it alerts about: those that match any one entry of any field. All of them when every field is empty. Then, with skip_medical, air ambulances and hospital aircraft are left out, and with skip_hidden_owner too, helicopters whose registered owner does not say who flies them."`
 	QuietFrom     string      `json:"quiet_from"`
 	QuietTo       string      `json:"quiet_to"`
 	TimeZone      string      `json:"time_zone"`
@@ -199,7 +201,7 @@ func ( handlers *Handlers ) zoneRow( c fiber.Ctx , zone *models.Zone ) ( row zon
 		MaxAltitudeFt: zone.MaxAltitudeFt , ElevationFt: zone.ElevationFt , SteadyOnly: zone.SteadyOnly(),
 		SteadyTurnSeconds: zone.SteadyTurnOr() , SteadyAnywaySeconds: zone.SteadyAnywaySeconds,
 		MilitaryOverhead: zone.MilitaryOverhead() , IgnoreHeight: zone.IgnoreHeight,
-		Filter: zoneFilterRow{ Military: zone.Filter.Military , Classes: listed( zone.Filter.Classes ) , Types: listed( zone.Filter.Types ) , Callsigns: listed( zone.Filter.Callsigns ) , Registrations: listed( zone.Filter.Registrations ) , SkipMedical: zone.Filter.SkipMedical },
+		Filter: zoneFilterRow{ Military: zone.Filter.Military , Classes: listed( zone.Filter.Classes ) , Types: listed( zone.Filter.Types ) , Callsigns: listed( zone.Filter.Callsigns ) , Registrations: listed( zone.Filter.Registrations ) , SkipMedical: zone.Filter.SkipMedical , SkipHiddenOwner: zone.Filter.SkipHiddenOwner },
 		QuietFrom: zone.QuietFrom , QuietTo: zone.QuietTo , TimeZone: zone.TimeZone,
 		Enabled: zone.Enabled , Push: zone.Push , IPB: zone.IPB , Pushover: zone.Pushover , Urgency: models.UrgencyOr( zone.Urgency ) , Sound: zone.Sound , CreatedAt: zone.CreatedAt,
 		DeviceID: zone.DeviceID , DeviceName: zone.DeviceName,
