@@ -954,7 +954,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.getLanguage )
 	apidoc.Mount( app , "POST" , "/api/location" , apidoc.Op{
 		Summary: "Say where you are",
-		Description: "Moves your follow zones here for the next 10 minutes. Only each device's latest position is kept, in memory. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.",
+		Description: "Moves your follow zones here for the next 10 minutes. Only each device's latest position is kept, in memory. Zones whose alert_when is there switch on when it shows you there, and off when it shows you have left. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.",
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 403 },
 	} , handlers.setLocation , handlers.Guard.RequireLogin )
@@ -1777,6 +1777,12 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Tag: "Flyovers",
 		Errors: []int{ 400 , 401 , 403 , 404 },
 	} , handlers.deleteZone , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/zones/{zone_id}/leave" , apidoc.Op{
+		Summary: "Say that you have left a zone",
+		Description: "For a zone whose alert_when is there: it stops alerting, and your follow zones carry on, as if a position had shown you leaving. While positions still come from inside, it stays off until they have shown you leave and come back.",
+		Tag: "Flyovers",
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.leaveZone , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/zones/{zone_id}/restore" , apidoc.Op{
 		Summary: "Put a deleted zone back",
 		Description: "Undoes a delete from the last 10 minutes.",
@@ -2319,7 +2325,7 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 	server.Register( mcp.ForRoute( "POST /api/location" , handlers.setLocation , mcp.Tool{
 		Name: "location_set",
 		Title: "Say where you are",
-		Description: "Moves your follow zones here for the next 10 minutes. Only each device's latest position is kept, in memory. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.",
+		Description: "Moves your follow zones here for the next 10 minutes. Only each device's latest position is kept, in memory. Zones whose alert_when is there switch on when it shows you there, and off when it shows you have left. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/keys/self/mint" , handlers.mintAgentKey , mcp.Tool{
 		Name: "mint_api_key",
@@ -2595,6 +2601,11 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Title: "Where an aircraft would count as hearable from a zone that is not saved",
 		Description: "Like GET /api/zones/hearable, for settings that are still being chosen. Nothing is saved.",
 		ReadOnly: true,
+	} , nil ) )
+	server.Register( mcp.ForRoute( "POST /api/zones/{zone_id}/leave" , handlers.leaveZone , mcp.Tool{
+		Name: "zones_leave",
+		Title: "Say that you have left a zone",
+		Description: "For a zone whose alert_when is there: it stops alerting, and your follow zones carry on, as if a position had shown you leaving. While positions still come from inside, it stays off until they have shown you leave and come back.",
 	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/zones" , handlers.listZones , mcp.Tool{
 		Name: "zones_list",

@@ -1335,12 +1335,36 @@ zones:
   when_any: "Any time (24/7)"
   when_times: "At set times"
   when_started: "Only for a while"
+  when_there: "When I'm there"
   when_any_help: "Watched all the time, whether or not this page is open."
   when_times_help: "For aircraft that reach it in these times. You can still press Go on the zone at any other time."
   when_started_help: "Starts when you save and stops by itself, up to 24 hours later. Turn it on from its row under Alerts to start it again."
   # The same where settings save by themselves, with a Start button under it.
   when_started_bar_help: "Off until you press Start. It stops by itself, up to 24 hours later."
   when_running_help: "Alerting until {time}. Change the length to start again from now."
+  when_there_help: "Turns on when your phone shows you are here, and off when it shows you have left. Once it is on, you can close this page."
+  there_on_label: "Turn on when"
+  there_enter: "I cross into the zone"
+  there_arrive: "I arrive near the center"
+  # {unit} is ft or m.
+  there_distance_label: "How near ({unit})"
+  there_seconds_label: "Stay for (seconds)"
+  there_gps_label: "Meanwhile, the zone that goes where I go"
+  there_gps_pause: "Pauses"
+  there_gps_keep: "Stays on too"
+  there_help: "This page has to be open for a moment when you get here, and again after you leave."
+  # Over the map, when the browser would ask before sharing the location.
+  there_ask: "Some zones turn on when you are there. Check where you are now?"
+  there_check: "Check my location"
+  there_arrived: "You're at {zone}. Its alerts are on, and you can close this page."
+  # The button for someone who closed the page before leaving.
+  there_leave: "I've left"
+  badge_there: "On, you're there"
+  badge_not_there: "Off until you get there"
+  # {zone} is the zone they are at.
+  badge_paused: "Paused while you're at {zone}"
+  summary_there_enter: "when I'm there"
+  summary_there_arrive: "when I arrive"
   # One set time: days to tick, a start and an end.
   window_label: "Time {number}"
   window_remove: "Remove"

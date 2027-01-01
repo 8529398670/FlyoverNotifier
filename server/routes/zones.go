@@ -50,9 +50,13 @@ type zoneFields struct {
 	QuietFrom     string      `json:"quiet_from,omitempty" jsonschema_description:"HH:MM. Alerts from here to quiet_to are kept in the history and not sent."`
 	QuietTo       string      `json:"quiet_to,omitempty" jsonschema_description:"HH:MM, which may be the next morning."`
 	TimeZone      string      `json:"time_zone,omitempty" jsonschema_description:"The time zone of the quiet hours and windows, such as America/New_York."`
-	AlertWhen     *string     `json:"alert_when,omitempty" jsonschema:"enum=any,enum=times,enum=started" jsonschema_description:"When it alerts. any: any time, which a new one that leaves it out does. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. Left out of a change, this, windows and watch_minutes stay as they were. Changing it ends a running watch."`
+	AlertWhen     *string     `json:"alert_when,omitempty" jsonschema:"enum=any,enum=times,enum=started,enum=there" jsonschema_description:"When it alerts. any: any time, which a new one that leaves it out does. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. there: only while you are there, going by POST /api/location; not for follow zones. Left out of a change, this, windows, watch_minutes and the there_ fields stay as they were. Changing it ends a running watch."`
 	Windows       []models.AlertWindow `json:"windows,omitempty" jsonschema_description:"The times for times, 1 to 10. They need time_zone."`
 	WatchMinutes  int         `json:"watch_minutes,omitempty" jsonschema:"minimum=0,maximum=1440" jsonschema_description:"How long the page's Go button watches the zone for. 60 when left out. It starts nothing itself." error:"a watch lasts at most 24 hours"`
+	ThereOn        *string  `json:"there_on,omitempty" jsonschema:"enum=enter,enum=arrive" jsonschema_description:"For there, when you count as there. enter, the usual: as soon as you cross into the zone. arrive: once you have stayed near its middle. Either way you have left once you are at least 50 m outside. Only read with alert_when, like the three below."`
+	ThereDistanceM *float64 `json:"there_distance_m,omitempty" jsonschema:"minimum=10,maximum=5000" jsonschema_description:"For arrive: how near the middle, in meters. 61 (200 feet) when left out." error:"the distance from the middle must be 10-5000 meters"`
+	ThereSeconds   *int     `json:"there_seconds,omitempty" jsonschema:"minimum=0,maximum=600" jsonschema_description:"For arrive: how long to stay near it. 10 when left out." error:"the time to stay must be 0-600 seconds"`
+	ThereKeepGPS   bool     `json:"there_keep_gps,omitempty" jsonschema_description:"true leaves your follow zones on while you are there too. Otherwise they pause, those of the device that got there and those of any device."`
 	Enabled       bool        `json:"enabled" jsonschema_description:"Changing it is for good: it ends a switch from POST /api/zones/{zone_id}/switch (zones_switch over MCP)."`
 	Push          bool        `json:"push" jsonschema_description:"Send to your own devices."`
 	IPB           bool        `json:"ipb" jsonschema_description:"Send through iPB."`
@@ -126,6 +130,10 @@ func ( fields *zoneFields ) settings() ( settings models.ZoneSettings , refused 
 	if fields.Urgency != nil { settings.Urgency = *fields.Urgency }
 	if fields.Sound != nil { settings.Sound = *fields.Sound }
 	if fields.AlertWhen != nil { settings.AlertWhen , settings.Windows , settings.WatchMinutes = *fields.AlertWhen , fields.Windows , fields.WatchMinutes }
+	if fields.ThereOn != nil { settings.ThereOn = *fields.ThereOn }
+	if fields.ThereDistanceM != nil { settings.ThereDistanceM = *fields.ThereDistanceM }
+	settings.ThereSeconds , settings.ThereKeepGPS = models.ThereSecondsUsual , fields.ThereKeepGPS
+	if fields.ThereSeconds != nil { settings.ThereSeconds = *fields.ThereSeconds }
 	if fields.Shape == models.ShapeCircle {
 		if fields.Center == nil {
 			refused = refuse( fiber.StatusBadRequest , models.ErrZonePlace.Error() )
@@ -171,7 +179,13 @@ type zoneRow struct {
 	QuietFrom     string      `json:"quiet_from"`
 	QuietTo       string      `json:"quiet_to"`
 	TimeZone      string      `json:"time_zone"`
-	AlertWhen     string      `json:"alert_when" jsonschema:"enum=any,enum=times,enum=started" jsonschema_description:"When it alerts: any for any time, times for only in windows, started for only while it is being watched."`
+	AlertWhen     string      `json:"alert_when" jsonschema:"enum=any,enum=times,enum=started,enum=there" jsonschema_description:"When it alerts: any for any time, times for only in windows, started for only while it is being watched, there for only while you are there."`
+	ThereOn        string     `json:"there_on" jsonschema:"enum=enter,enum=arrive" jsonschema_description:"For there: whether crossing into it counts, or only staying near its middle."`
+	ThereDistanceM float64    `json:"there_distance_m"`
+	ThereSeconds   int        `json:"there_seconds"`
+	ThereKeepGPS   bool       `json:"there_keep_gps" jsonschema_description:"Whether your follow zones stay on while you are there."`
+	ArrivedAt      *time.Time `json:"arrived_at" jsonschema_description:"For there: since when you have been there, or null when you are not."`
+	PausedBy       string     `json:"paused_by" jsonschema_description:"For a follow zone: the id of the zone you are at, which alerts in its place. Empty when it is not paused."`
 	Windows       []models.AlertWindow `json:"windows"`
 	WatchMinutes  int         `json:"watch_minutes"`
 	WatchUntil    *time.Time  `json:"watch_until" jsonschema_description:"When the watch of this zone that is running ends, or null for none."`
@@ -194,6 +208,20 @@ type zoneRow struct {
 
 func ( zoneRow ) APIName() ( name string ) { name = "Zone"; return }
 
+// oneRow is zoneRow for a zone that was not read with the others, which decide
+// whether one that follows is paused.
+func ( handlers *Handlers ) oneRow( c fiber.Ctx , zone *models.Zone ) ( row zoneRow , err error ) {
+	if zone.Shape == models.ShapeFollow {
+		zones , list_err := models.ListZones( handlers.store( c ) , zone.UserID )
+		if err = list_err; err != nil { return }
+		for _ , each := range zones {
+			if each.ID == zone.ID { zone.PausedBy = each.PausedBy }
+		}
+	}
+	row = handlers.zoneRow( c , zone )
+	return
+}
+
 func ( handlers *Handlers ) zoneRow( c fiber.Ctx , zone *models.Zone ) ( row zoneRow ) {
 	row = zoneRow{
 		ID: zone.ID , Name: zone.Name , Shape: zone.Shape , Center: zone.Center , RadiusM: zone.RadiusM , Points: zone.Points,
@@ -206,8 +234,11 @@ func ( handlers *Handlers ) zoneRow( c fiber.Ctx , zone *models.Zone ) ( row zon
 		Enabled: zone.Enabled , Push: zone.Push , IPB: zone.IPB , Pushover: zone.Pushover , Urgency: models.UrgencyOr( zone.Urgency ) , Sound: zone.Sound , CreatedAt: zone.CreatedAt,
 		DeviceID: zone.DeviceID , DeviceName: zone.DeviceName,
 		AlertWhen: zone.WhenOr() , Windows: zone.Windows , WatchMinutes: zone.WatchMinutesOr(),
+		ThereOn: zone.ThereOn , ThereDistanceM: math.Round( zone.ThereDistanceOr() * 10 ) / 10 , ThereSeconds: zone.ThereSeconds , ThereKeepGPS: zone.ThereKeepGPS,
+		ArrivedAt: zone.ArrivedAt() , PausedBy: zone.PausedBy,
 		SwitchAt: zone.SwitchAt() , SwitchMinutes: zone.SwitchMinutesOr(),
 	}
+	if zone.WhenOr() != models.WhenThere { row.ThereOn , row.ThereSeconds = models.ThereEnter , models.ThereSecondsUsual }
 	if row.Windows == nil { row.Windows = []models.AlertWindow{} }
 	if zone.Started( time.Now() ) { row.WatchUntil = zone.WatchUntil }
 	if zone.Shape == models.ShapeFollow {
@@ -442,8 +473,8 @@ func ( handlers *Handlers ) createZone( c fiber.Ctx , in *createZoneRequest ) ( 
 		return
 	}
 	handlers.zonesChanged( c )
-	row := handlers.zoneRow( c , zone )
-	reply = &row
+	row , err := handlers.oneRow( c , zone )
+	if err == nil { reply = &row }
 	return
 }
 
@@ -469,8 +500,8 @@ func ( handlers *Handlers ) updateZone( c fiber.Ctx , in *updateZoneRequest ) ( 
 		return
 	}
 	handlers.zonesChanged( c )
-	row := handlers.zoneRow( c , zone )
-	reply = &row
+	row , err := handlers.oneRow( c , zone )
+	if err == nil { reply = &row }
 	return
 }
 
@@ -491,8 +522,8 @@ func ( handlers *Handlers ) watchZone( c fiber.Ctx , in *watchZoneRequest ) ( re
 		return
 	}
 	handlers.zonesChanged( c )
-	row := handlers.zoneRow( c , zone )
-	reply = &row
+	row , err := handlers.oneRow( c , zone )
+	if err == nil { reply = &row }
 	return
 }
 
@@ -514,8 +545,8 @@ func ( handlers *Handlers ) switchZone( c fiber.Ctx , in *switchZoneRequest ) ( 
 		return
 	}
 	handlers.zonesChanged( c )
-	row := handlers.zoneRow( c , zone )
-	reply = &row
+	row , err := handlers.oneRow( c , zone )
+	if err == nil { reply = &row }
 	return
 }
 
@@ -561,6 +592,15 @@ type locationRequest struct {
 	geo.Point
 	DeviceID  string   `json:"device_id,omitempty" jsonschema:"maxLength=64" jsonschema_description:"Which of your devices this is: any id it keeps for itself. Zones with the same device_id go around it, and nothing else moves them."`
 	AltitudeM *float64 `json:"altitude_m,omitempty" jsonschema:"minimum=-500,maximum=10000" jsonschema_description:"Your height above sea level in meters, if known." error:"the altitude must be -500 to 10000 meters"`
+	AccuracyM *float64 `json:"accuracy_m,omitempty" jsonschema:"minimum=0,maximum=100000000" jsonschema_description:"How far off the position may be, in meters, if known. One that may be more than 200 m off never says that you got to a zone or left it."`
+	CheckOnly bool     `json:"check_only,omitempty" jsonschema_description:"Only see whether you got to a zone or left one, for zones whose alert_when is there. The position is not kept, and your follow zones stay where they are."`
+}
+
+type locationReply struct {
+	Ok       bool   `json:"ok"`
+	ZoneID   string `json:"zone_id" jsonschema_description:"The zone this device is at, of those whose alert_when is there. Empty for none."`
+	ZoneName string `json:"zone_name"`
+	Arrived  bool   `json:"arrived" jsonschema_description:"Whether it only just got there, by this position."`
 }
 
 // setLocation keeps the position in memory and nowhere else: not in the
@@ -569,21 +609,62 @@ type locationRequest struct {
 // @route("POST /api/location", summary="Say where you are",
 //     tag="Flyovers",
 //     description="Moves your follow zones here for the next 10 minutes. Only each device's latest position is kept, in memory. "
-//         "Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.",
+//         "Zones whose alert_when is there switch on when it shows you there, and off when it shows you have left. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.",
 //     mcp="location_set",
 // )
-func ( handlers *Handlers ) setLocation( c fiber.Ctx , in *locationRequest ) ( reply *okReply , err error ) {
+func ( handlers *Handlers ) setLocation( c fiber.Ctx , in *locationRequest ) ( reply *locationReply , err error ) {
 	if in.Point.Valid() == false {
 		err = refuse( fiber.StatusBadRequest , "lat must be -90 to 90 and lon -180 to 180" )
 		return
 	}
 	spot := flyover.Spot{ Point: in.Point , At: time.Now() }
+	accuracy_m := 0.0
+	if in.AccuracyM != nil { accuracy_m = *in.AccuracyM }
+	if reply , err = handlers.arrive( c , in.DeviceID , in.Point , accuracy_m ); err != nil || in.CheckOnly { return }
 	if in.AltitudeM != nil { spot.ElevationFt , spot.HasElevation = *in.AltitudeM / geo.MetersPerFt , true }
 	_ , located := handlers.mySpot( c )
 	handlers.Live.Set( security.ScopeFrom( c ) , security.UserFrom( c ).ID , in.DeviceID , spot )
 	// A device has a zone that the person's other devices show.
 	if located == false || in.DeviceID != "" { handlers.zonesChanged( c ) }
-	reply = &okReply{ Ok: true }
+	return
+}
+
+// arrive switches zones over when the position says that the person has got to
+// one of them, or has left it.
+func ( handlers *Handlers ) arrive( c fiber.Ctx , device string , point geo.Point , accuracy_m float64 ) ( reply *locationReply , err error ) {
+	store , user_id := handlers.store( c ) , security.UserFrom( c ).ID
+	zones , err := models.ListZones( store , user_id )
+	if err != nil { return }
+	now := time.Now()
+	move := handlers.Arrivals.Look( security.ScopeFrom( c ) , user_id , device , point , accuracy_m , zones , now )
+	answer := &locationReply{ Ok: true , Arrived: move.Arrived }
+	if move.At != nil { answer.ZoneID , answer.ZoneName = move.At.ID , move.At.Name }
+	if move.Changed {
+		if err = models.MoveArrivals( store , user_id , device , answer.ZoneID , move.Silent , now ); err != nil { return }
+		handlers.zonesChanged( c )
+	}
+	reply = answer
+	return
+}
+
+type leaveZoneRequest struct {
+	zoneIDPath
+}
+
+// @route("POST /api/zones/{zone_id}/leave", summary="Say that you have left a zone",
+//     tag="Flyovers", errors=(404,),
+//     description="For a zone whose alert_when is there: it stops alerting, and your follow zones carry on, as if a position had shown you leaving. While positions still come from inside, it stays off until they have shown you leave and come back.",
+//     mcp="zones_leave",
+// )
+func ( handlers *Handlers ) leaveZone( c fiber.Ctx , in *leaveZoneRequest ) ( reply *zoneRow , err error ) {
+	zone , leave_err := models.LeaveZone( handlers.store( c ) , security.UserFrom( c ).ID , in.ZoneID , time.Now() )
+	if leave_err != nil {
+		err = zoneRefusal( leave_err )
+		return
+	}
+	handlers.zonesChanged( c )
+	row , err := handlers.oneRow( c , zone )
+	if err == nil { reply = &row }
 	return
 }
 

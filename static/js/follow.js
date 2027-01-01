@@ -42,6 +42,7 @@ const Follow = {
 
   async init( me ) {
     if ( me.viewing || me.role === "viewer" ) return;
+    There.init();
     this.madeKey = "location-zone-made:" + me.id;
     Dom.get( "follow-start" ).addEventListener( "click" , () => this.start( false ) );
     Dom.onPress( Dom.get( "follow-stop" ) , () => this.stop() );
@@ -144,7 +145,7 @@ const Follow = {
       this.steer( first );
       this.send();
     } , ( error ) => this.failed( error ) , { enableHighAccuracy: true , maximumAge: 10000 , timeout: 30000 } );
-    this.timer = window.setInterval( () => this.send() , this.leastMs );
+    this.timer = window.setInterval( () => this.send() , There.soonMs );
     this.stayAwake();
     this.paint();
   },
@@ -172,6 +173,8 @@ const Follow = {
   },
 
   paint() {
+    // What is sent while following says where they are too.
+    There.look();
     Dom.show( Dom.get( "follow-start" ) , !this.on() );
     Dom.show( Dom.get( "follow-stop" ) , this.on() );
     const turn = Dom.get( "follow-turn" );
@@ -277,24 +280,32 @@ const Follow = {
   },
 
   due() {
-    if ( !this.last ) return false;
-    if ( !this.sent ) return true;
-    const waited = Date.now() - this.sent.at;
+    return Boolean( this.last ) && this.dueAfter( this.sent , this.last );
+  },
+
+  // Whether a position is worth sending, after the one sent before it.
+  dueAfter( sent , coords ) {
+    const soon = There.soon( coords );
+    if ( !sent ) return true;
+    const waited = Date.now() - sent.at;
+    // The timer may turn a moment early.
+    if ( soon ) return waited >= There.soonMs - 500;
     if ( waited < this.leastMs ) return false;
-    return waited >= this.mostMs || FlyoverMap.map.distance( [ this.sent.lat , this.sent.lon ] , [ this.last.latitude , this.last.longitude ] ) >= this.movedMeters;
+    return waited >= this.mostMs || FlyoverMap.map.distance( [ sent.lat , sent.lon ] , [ coords.latitude , coords.longitude ] ) >= this.movedMeters;
   },
 
   async send() {
     if ( !this.due() ) return;
     const first = !this.sent;
-    const body = { lat: this.last.latitude , lon: this.last.longitude , device_id: this.device() };
+    const body = { lat: this.last.latitude , lon: this.last.longitude , device_id: this.device() , ...There.sure( this.last ) };
     if ( this.last.altitude !== null && this.last.altitude > -500 && this.last.altitude < 10000 ) body.altitude_m = this.last.altitude;
     this.sent = { lat: body.lat , lon: body.lon , at: Date.now() };
     // Before the position: a zone that waits for any device is still waiting.
     if ( first ) await this.list( true );
     if ( !this.on() ) return;
+    let reply;
     try {
-      await Api.post( "/api/location" , body );
+      reply = await Api.post( "/api/location" , body );
     } catch ( error ) {
       // Tried again at the next turn of the timer.
       this.sent = null;
@@ -302,6 +313,7 @@ const Follow = {
     }
     Zones.position = { lat: body.lat , lon: body.lon };
     Zones.rows.filter( ( zone ) => zone.device_id === body.device_id ).forEach( ( zone ) => { zone.position = Zones.position; } );
+    There.took( reply );
     if ( first ) await Zones.refresh();
     else Zones.paint();
   },

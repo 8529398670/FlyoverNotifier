@@ -56,8 +56,9 @@ func SwitchZone( store *db.Store , user_id uint64 , zone_id string , enabled boo
 		found.settle( now )
 		until := now.Add( length ).UTC()
 		if enabled && found.WhenOr() != WhenAny { found.WatchUntil = &until }
-		if enabled && found.WhenOr() == WhenStarted {
-			// Its watch is what ends. Switched on with none, it is off.
+		if enabled && ( found.WhenOr() == WhenStarted || found.WhenOr() == WhenThere ) {
+			// Its watch is what ends. Switched on with none, it
+			// is off, or waits for the person to get there.
 			found.Enabled , found.Switches = true , nil
 		} else { found.switchFor( enabled , until ) }
 		found.SwitchMinutes = int( length / time.Minute )

@@ -370,6 +370,7 @@ const ZoneBar = {
     const button = ( text , look , click ) => Dom.el( "button" , { class: "btn btn-sm " + look , text , attrs: { type: "button" } , on: { click: async () => { if ( await this.settled() ) await click( this.row() ); } } } );
     const watched = zone.enabled && AlertTimes.watched( zone );
     Dom.swap( Dom.get( "zone-power-actions" ) ,
+      zone.arrived_at && button( I18n.get( "zones.there_leave" ) , "btn-outline-secondary" , ( row ) => Zones.leave( row.id ) ),
       watched && button( I18n.get( "zones.watch_stop" ) , "btn-outline-danger" , ( row ) => Zones.watch( row.id , 0 ) ),
       zone.enabled && !watched && zone.alert_when === "times" && button( I18n.get( "zones.watch_go" ).replace( "{length}" , () => AlertTimes.lengthText( zone.watch_minutes ) ) , "btn-success" , ( row ) => Zones.watch( row.id , row.watch_minutes ) ),
       button( I18n.get( zone.enabled ? "zones.turn_off" : "zones.turn_on" ) , zone.enabled ? "btn-outline-secondary" : "btn-success" , ( row ) => Zones.toggle( row ) ),

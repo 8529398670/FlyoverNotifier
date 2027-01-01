@@ -8,8 +8,8 @@ import (
 	db "flyovernotifier/server/db"
 )
 
-// When a zone alerts: any time, only in some windows, or only while a watch
-// someone started is running. What counts is when an aircraft reaches the
+// When a zone alerts: any time, only in some windows, only while a watch
+// someone started is running, or only while they are there. What counts is when an aircraft reaches the
 // zone, not when it was first seen coming.
 const (
 	WhenAny = "any"
@@ -17,6 +17,8 @@ const (
 	WhenTimes = "times"
 	// WhenStarted is only while a watch of the zone is running.
 	WhenStarted = "started"
+	// WhenThere is only while the person is at the zone: see zone_there.go.
+	WhenThere = "there"
 )
 
 const (
@@ -28,7 +30,7 @@ const (
 const watchMinutesUsual = 60
 
 var (
-	ErrZoneWhen = errors.New( "alert_when must be any, times or started; times needs at least one window, and watch_minutes must be 1-1440" )
+	ErrZoneWhen = errors.New( "alert_when must be any, times, started or there; times needs at least one window, and watch_minutes must be 1-1440" )
 	ErrWindows  = errors.New( "alert times need days from 0 (Sunday) to 6, a start and an end as HH:MM, and a known time zone; there can be at most 10" )
 )
 
@@ -95,7 +97,7 @@ func ( settings *ZoneSettings ) checkWhen() ( err error ) {
 	}
 	settings.AlertWhen = settings.WhenOr()
 	switch settings.AlertWhen {
-	case WhenAny , WhenStarted:
+	case WhenAny , WhenStarted , WhenThere:
 		settings.Windows = nil
 	case WhenTimes:
 		if len( settings.Windows ) == 0 {
@@ -106,6 +108,7 @@ func ( settings *ZoneSettings ) checkWhen() ( err error ) {
 	default:
 		err = ErrZoneWhen
 	}
+	if err == nil { err = settings.checkThere() }
 	return
 }
 
@@ -151,7 +154,10 @@ func ( zone *Zone ) AlertsAt( at time.Time ) ( result bool ) {
 		result = true
 	case WhenTimes:
 		result = inWindows( zone.Windows , zone.TimeZone , at )
+	case WhenThere:
+		result = len( zone.Arrivals ) > 0
 	}
+	if zone.PausedBy != "" { result = false }
 	return
 }
 

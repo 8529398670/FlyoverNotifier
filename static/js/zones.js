@@ -67,7 +67,7 @@ const Zones = {
     // What changes where the zone hears is kept in view on the map.
     [ "where" , "hearing" , "limits" ].forEach( ( name ) => document.querySelector( '[data-zone-group="' + name + '"]' ).addEventListener( "input" , () => { FlyoverMap.keepHeard = true; } ) );
     AlertTimes.init();
-    [ "zone-when" , "zone-watch-unit" ].forEach( ( id ) => Dom.get( id ).addEventListener( "change" , () => this.paintForm() ) );
+    [ "zone-when" , "zone-watch-unit" , "zone-there-on" ].forEach( ( id ) => Dom.get( id ).addEventListener( "change" , () => this.paintForm() ) );
     Dom.get( "zone-watch-length" ).addEventListener( "input" , () => this.paintForm() );
     Dom.get( "zone-quiet" ).addEventListener( "change" , () => this.paintForm() );
     Dom.get( "zone-elevation" ).addEventListener( "input" , () => {
@@ -101,6 +101,7 @@ const Zones = {
     this.paint();
     FlyoverMap.poll();
     if ( listed ) Follow.check();
+    There.look();
   },
 
   paint() {
@@ -139,9 +140,10 @@ const Zones = {
   // which is made again whenever something changes, with what was typed in it.
   switches: new Map(),
 
-  // Whether the zone is on, as its row says: not one waiting to be started.
+  // Whether the zone is on, as its row says: not one waiting to be started, or for
+  // them to get there.
   isOn( zone ) {
-    return zone.enabled && ( zone.alert_when !== "started" || AlertTimes.watched( zone ) );
+    return zone.enabled && ( AlertTimes.watched( zone ) || ( zone.alert_when === "there" ? Boolean( zone.arrived_at ) : zone.alert_when !== "started" ) );
   },
 
   // Whether it is on, in a few words, and the color that goes with them.
@@ -150,6 +152,9 @@ const Zones = {
     if ( !zone.enabled ) return zone.switch_at ? until( "zones.badge_off_until" , zone.switch_at , "secondary" ) : { text: I18n.get( "zones.badge_off" ) , tone: "secondary" , badge: true };
     if ( AlertTimes.watched( zone ) ) return until( "zones.badge_watched" , zone.watch_until , "success" );
     if ( zone.alert_when === "started" ) return { text: I18n.get( "zones.badge_not_started" ) , tone: "secondary" , badge: true };
+    if ( zone.alert_when === "there" ) return { text: I18n.get( zone.arrived_at ? "zones.badge_there" : "zones.badge_not_there" ) , tone: zone.arrived_at ? "success" : "secondary" , badge: true };
+    const instead = zone.paused_by && this.rows.find( ( each ) => each.id === zone.paused_by );
+    if ( instead ) return { text: I18n.get( "zones.badge_paused" ).replace( "{zone}" , () => instead.name ) , tone: "secondary" , badge: true };
     if ( zone.switch_at ) return until( "zones.badge_on_until" , zone.switch_at , "success" );
     return { text: I18n.get( "zones.badge_on" ) , tone: "success" , badge: false };
   },
@@ -244,7 +249,7 @@ const Zones = {
     const watched = AlertTimes.watched( zone );
     const status = this.statusOf( zone );
     if ( status.badge ) name.appendChild( Dom.badge( status.text , status.tone ) );
-    if ( zone.enabled && zone.waiting ) name.appendChild( Dom.badge( I18n.get( "zones.badge_waiting" ) , "warning" ) );
+    if ( zone.enabled && zone.waiting && !zone.paused_by ) name.appendChild( Dom.badge( I18n.get( "zones.badge_waiting" ) , "warning" ) );
     if ( zone.device_id && zone.device_id === Follow.device() ) name.appendChild( Dom.badge( I18n.get( "sessions.this_device" ) , "primary" ) );
     const details = [ I18n.get( "zones.summary" ).replace( "{mode}" , I18n.get( "zones.summary_" + zone.mode ) ).replace( "{count}" , String( zone.lead_minutes ) ) ];
     if ( zone.device_name && zone.device_name !== zone.name ) details.push( zone.device_name );
@@ -253,6 +258,7 @@ const Zones = {
     const medical = ZoneFilter.medical( ZoneFilter.of( zone.filter ) );
     if ( medical ) details.push( medical );
     if ( zone.alert_when === "times" ) details.push( AlertTimes.summary( zone.windows ) );
+    if ( zone.alert_when === "there" ) details.push( I18n.get( "zones.summary_there_" + zone.there_on ) );
     details.push( Ways.summary( zone ) );
     const button = ( key , look , click ) => Dom.el( "button" , { class: "btn btn-sm " + look , text: I18n.get( key ) , attrs: { type: "button" } , on: { click } } );
     // One that waits to be started has "Turn on for" instead.
@@ -262,6 +268,7 @@ const Zones = {
     const alerts = button( "zones.alerts_button" , "btn-outline-secondary" , () => this.editAlerts( zone ) );
     alerts.setAttribute( "data-alerts" , "" );
     const actions = Dom.rowActions( zone.name , editing ? [] : [
+      zone.arrived_at && button( "zones.there_leave" , "btn-outline-secondary" , () => this.leave( zone.id ) ),
       zone.enabled && watched && button( "zones.watch_stop" , "btn-outline-danger" , () => this.watch( zone.id , 0 ) ),
       goes && Dom.el( "button" , { class: "btn btn-sm btn-success" , text: I18n.get( "zones.watch_go" ).replace( "{length}" , () => AlertTimes.lengthText( zone.watch_minutes ) ) , attrs: { type: "button" } , on: { click: () => this.watch( zone.id , zone.watch_minutes ) } } ),
       alerts,
@@ -286,7 +293,7 @@ const Zones = {
     const settings = {};
     [ "name" , "shape" , "radius_m" , "mode" , "heard_above_db" , "lead_minutes" , "max_altitude_ft" , "elevation_ft" , "steady_only" , "steady_turn_seconds" , "steady_anyway_seconds" , "military_overhead" , "ignore_height" ,
       "quiet_from" , "quiet_to" , "time_zone" , "enabled" , "push" , "pushover" , "ipb" , "urgency" , "sound" ,
-      "alert_when" , "windows" , "watch_minutes" ].forEach( ( field ) => { settings[ field ] = zone[ field ]; } );
+      "alert_when" , "windows" , "watch_minutes" , "there_on" , "there_distance_m" , "there_seconds" , "there_keep_gps" ].forEach( ( field ) => { settings[ field ] = zone[ field ]; } );
     settings.filter = ZoneFilter.of( zone.filter );
     if ( zone.shape === "circle" ) settings.center = zone.center;
     if ( zone.shape === "polygon" ) settings.points = zone.points;
@@ -313,6 +320,15 @@ const Zones = {
       App.showError( error.message );
       return null;
     }
+  },
+
+  // They have left a zone that waits for them, and no position has shown it.
+  async leave( id ) {
+    try {
+      await Api.post( "/api/zones/" + id + "/leave" );
+      if ( There.at === id ) There.at = "";
+      await this.refresh();
+    } catch ( error ) { App.showError( error.message ); }
   },
 
   async toggle( zone ) {
@@ -361,6 +377,7 @@ const Zones = {
       mode: "hearing" , heard_above_db: 48 , lead_minutes: 3 , max_altitude_ft: 0 , elevation_ft: 0 , steady_only: true , steady_turn_seconds: 90 , steady_anyway_seconds: 0 , military_overhead: true , ignore_height: false , filter: ZoneFilter.of(),
       quiet_from: "" , quiet_to: "" , time_zone: "" , enabled: true , ...Ways.defaults(),
       alert_when: "any" , windows: [] , watch_minutes: 60 , watch_until: null,
+      there_on: "enter" , there_distance_m: 61 , there_seconds: 10 , there_keep_gps: false,
     };
   },
 
@@ -455,6 +472,14 @@ const Zones = {
     const hours = draft.watch_minutes >= 60 && draft.watch_minutes % 30 === 0;
     Dom.get( "zone-watch-length" ).value = hours ? draft.watch_minutes / 60 : draft.watch_minutes;
     Dom.get( "zone-watch-unit" ).value = hours ? "60" : "1";
+    Dom.get( "zone-there-on" ).value = draft.there_on;
+    Dom.text( Dom.get( "zone-there-distance-label" ) , I18n.get( "zones.there_distance_label" ).replace( "{unit}" , Units.near() ) );
+    const distance = Dom.get( "zone-there-distance" );
+    distance.min = Units.round( Math.ceil( Units.feetToNear( 10 / 0.3048 ) ) , 0 );
+    distance.max = Units.round( Math.floor( Units.feetToNear( 5000 / 0.3048 ) ) , 0 );
+    distance.value = Units.round( Units.feetToNear( draft.there_distance_m / 0.3048 ) , 0 );
+    Dom.get( "zone-there-seconds" ).value = draft.there_seconds;
+    Dom.get( "zone-there-gps" ).value = draft.there_keep_gps ? "keep" : "pause";
     Ways.fill( draft );
     Dom.text( Dom.get( "zone-ceiling-label" ) , I18n.get( "zones.ceiling_label" ).replace( "{unit}" , Units.near() ) );
     Dom.get( "zone-ceiling" ).value = draft.max_altitude_ft ? Units.round( Units.feetToNear( draft.max_altitude_ft ) , 0 ) : "";
@@ -614,6 +639,13 @@ const Zones = {
 
   paintShape() {
     const shape = this.draft.shape;
+    // One that goes along with them is nowhere to get to.
+    const there = Dom.get( "zone-when-there" );
+    there.hidden = there.disabled = shape === "follow";
+    if ( there.disabled && there.selected ) {
+      Dom.get( "zone-when" ).value = "any";
+      this.paintWhen();
+    }
     // A zone in the toolbar moves only once that is asked for.
     const fixed = ZoneBar.on && this.draft.id !== "";
     Dom.show( Dom.get( "zone-draw-hint" ) , !ZoneBar.on || shape === "follow" );
@@ -712,6 +744,8 @@ const Zones = {
     const length = Dom.get( "zone-watch-length" );
     Dom.show( Dom.get( "zone-windows" ) , when === "times" );
     Dom.show( Dom.get( "zone-watch-field" ) , when === "started" );
+    Dom.show( Dom.get( "zone-there" ) , when === "there" );
+    Dom.show( Dom.get( "zone-there-stay" ) , Dom.get( "zone-there-on" ).value === "arrive" );
     length.max = Dom.get( "zone-watch-unit" ).value === "60" ? "24" : "1440";
     length.min = Dom.get( "zone-watch-unit" ).value === "60" ? "0.25" : "1";
     // In the toolbar, choosing it starts nothing by itself.
@@ -880,7 +914,11 @@ const Zones = {
   },
 
   middle() {
-    const draft = this.draft;
+    return this.middleOf( this.draft );
+  },
+
+  // The middle of a zone that stays in one place, null for none.
+  middleOf( draft ) {
     if ( draft.shape === "circle" ) return draft.center;
     if ( draft.shape !== "polygon" || draft.points.length < 3 ) return null;
     const sum = draft.points.reduce( ( total , point ) => ( { lat: total.lat + point.lat , lon: total.lon + point.lon } ) , { lat: 0 , lon: 0 } );
@@ -913,6 +951,20 @@ const Zones = {
     return { steady_turn_seconds: kept( "turn" ) , steady_anyway_seconds: kept( "anyway" ) };
   },
 
+  // What counts as being there. What is hidden or wrong stays as it was.
+  readThere() {
+    const kept = ( id , field , across ) => {
+      const box = Dom.get( id );
+      return box.closest( "[hidden]" ) || !box.checkValidity() ? this.draft[ field ] : across( Number( box.value ) );
+    };
+    return {
+      there_on: Dom.get( "zone-there-on" ).value,
+      there_distance_m: kept( "zone-there-distance" , "there_distance_m" , ( value ) => Math.min( 5000 , Math.max( 10 , Units.nearToFeet( value ) * 0.3048 ) ) ),
+      there_seconds: kept( "zone-there-seconds" , "there_seconds" , ( value ) => value ),
+      there_keep_gps: Dom.get( "zone-there-gps" ).value === "keep",
+    };
+  },
+
   // What the controls say, apart from where the zone is.
   read() {
     const quiet = Dom.get( "zone-quiet" ).checked;
@@ -931,6 +983,7 @@ const Zones = {
       filter: ZoneFilter.read(),
       ...this.readSteady(),
       ...Ways.read(),
+      ...this.readThere(),
       quiet_from: quiet ? Dom.get( "zone-quiet-from" ).value : "",
       quiet_to: quiet ? Dom.get( "zone-quiet-to" ).value : "",
       alert_when: when,

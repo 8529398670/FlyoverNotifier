@@ -715,7 +715,7 @@
         </section>
 
         <!-- The map, the zones and what is on its way: js/flyover_map.js,
-             js/places.js, js/zones.js, js/zone_bar.js and js/follow.js. data-no-track: it shows where people live. -->
+             js/places.js, js/zones.js, js/zone_bar.js, js/there.js and js/follow.js. data-no-track: it shows where people live. -->
         <section class="view view-full" data-view="map" data-path="/map" id="map-panel" data-no-track hidden>
           <h2 class="view-title" id="map-heading" data-i18n="map.heading"></h2>
           <!-- Which map is open, and the open one's own controls: js/maps.js. -->
@@ -823,6 +823,10 @@
                       <ul id="places-list" class="list-unstyled mb-0" role="listbox" data-i18n-attr="aria-label:places.list_label"></ul>
                       <p id="places-google" class="google-maps-credit mb-0" translate="no" hidden>Google Maps</p>
                     </div>
+                  </div>
+                  <div id="there-ask" class="alert alert-info d-flex flex-wrap align-items-center gap-2 py-2 mb-0" data-write hidden>
+                    <span class="me-auto" data-i18n="zones.there_ask"></span>
+                    <button id="there-check" type="button" class="btn btn-sm btn-primary" data-i18n="zones.there_check"></button>
                   </div>
                   <p id="map-google-failed" class="alert alert-warning py-2 mb-0" role="status" hidden><span data-i18n="map.google_failed"></span> <a href="/address-search" data-i18n="nav.place_providers"></a></p>
                   <div id="map-frame" class="map-frame">
@@ -1116,6 +1120,7 @@
                               <option value="any" data-i18n="zones.when_any"></option>
                               <option value="times" data-i18n="zones.when_times"></option>
                               <option value="started" data-i18n="zones.when_started"></option>
+                              <option id="zone-when-there" value="there" data-i18n="zones.when_there"></option>
                             </select>
                           </div>
                           <div id="zone-watch-field" hidden>
@@ -1129,6 +1134,33 @@
                             </div>
                           </div>
                           <div id="zone-when-help" class="form-text mt-0"></div>
+                          <div id="zone-there" class="d-flex flex-column gap-2" hidden>
+                            <div>
+                              <label for="zone-there-on" class="form-label" data-i18n="zones.there_on_label"></label>
+                              <select id="zone-there-on" class="form-select">
+                                <option value="enter" data-i18n="zones.there_enter"></option>
+                                <option value="arrive" data-i18n="zones.there_arrive"></option>
+                              </select>
+                            </div>
+                            <div id="zone-there-stay" class="row g-2" hidden>
+                              <div class="col-6">
+                                <label for="zone-there-distance" class="form-label small" id="zone-there-distance-label"></label>
+                                <input id="zone-there-distance" class="form-control" type="number" step="1" required inputmode="numeric" />
+                              </div>
+                              <div class="col-6">
+                                <label for="zone-there-seconds" class="form-label small" data-i18n="zones.there_seconds_label"></label>
+                                <input id="zone-there-seconds" class="form-control" type="number" min="0" max="600" step="1" required inputmode="numeric" />
+                              </div>
+                            </div>
+                            <div>
+                              <label for="zone-there-gps" class="form-label" data-i18n="zones.there_gps_label"></label>
+                              <select id="zone-there-gps" class="form-select" aria-describedby="zone-there-help">
+                                <option value="pause" data-i18n="zones.there_gps_pause"></option>
+                                <option value="keep" data-i18n="zones.there_gps_keep"></option>
+                              </select>
+                              <div id="zone-there-help" class="form-text" data-i18n="zones.there_help"></div>
+                            </div>
+                          </div>
                           <div id="zone-windows" class="d-flex flex-column gap-2" hidden>
                             <div id="zone-windows-list" class="d-flex flex-column gap-2"></div>
                             <div>
@@ -2787,6 +2819,7 @@
   <script src="/js/class_groups.js"></script>
   <script src="/js/zone_filter.js"></script>
   <script src="/js/zone_bar.js"></script>
+  <script src="/js/there.js"></script>
   <script src="/js/follow.js"></script>
   <script src="/js/replay.js"></script>
   <script src="/js/alerts.js"></script>

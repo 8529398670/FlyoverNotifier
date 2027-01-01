@@ -136,6 +136,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`zones_delete`](#zones_delete) | [`POST /api/zones/{zone_id}/delete`](api.md#post-apizoneszone_iddelete) | any key | Delete a zone |
 | [`zones_hearable`](#zones_hearable) | [`GET /api/zones/hearable`](api.md#get-apizoneshearable) | any key | Where an aircraft counts as hearable from your zones |
 | [`zones_hearable_preview`](#zones_hearable_preview) | [`POST /api/zones/hearable/preview`](api.md#post-apizoneshearablepreview) | any key | Where an aircraft would count as hearable from a zone that is not saved |
+| [`zones_leave`](#zones_leave) | [`POST /api/zones/{zone_id}/leave`](api.md#post-apizoneszone_idleave) | any key | Say that you have left a zone |
 | [`zones_list`](#zones_list) | [`GET /api/zones`](api.md#get-apizones) | any key | List your zones |
 | [`zones_restore`](#zones_restore) | [`POST /api/zones/{zone_id}/restore`](api.md#post-apizoneszone_idrestore) | any key | Put a deleted zone back |
 | [`zones_switch`](#zones_switch) | [`POST /api/zones/{zone_id}/switch`](api.md#post-apizoneszone_idswitch) | any key | Turn a zone on or off for a while |
@@ -1465,7 +1466,7 @@ Forgets where your devices are, or one of them. The follow zones around them wai
 
 ## location_set
 
-Moves your follow zones here for the next 10 minutes. Only each device's latest position is kept, in memory. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.
+Moves your follow zones here for the next 10 minutes. Only each device's latest position is kept, in memory. Zones whose alert_when is there switch on when it shows you there, and off when it shows you have left. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.
 
 |  |  |
 |---|---|
@@ -1477,7 +1478,9 @@ Moves your follow zones here for the next 10 minutes. Only each device's latest 
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `accuracy_m` | number or null | no | 0 to 100000000 | How far off the position may be, in meters, if known. One that may be more than 200 m off never says that you got to a zone or left it. |
 | `altitude_m` | number or null | no | -500 to 10000 | Your height above sea level in meters, if known. |
+| `check_only` | boolean | no |  | Only see whether you got to a zone or left one, for zones whose alert_when is there. The position is not kept, and your follow zones stay where they are. |
 | `device_id` | string | no | at most 64 characters | Which of your devices this is: any id it keeps for itself. Zones with the same device_id go around it, and nothing else moves them. |
 | `lat` | number | yes |  |  |
 | `lon` | number | yes |  |  |
@@ -2352,7 +2355,7 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `alert_when` | string or null | no | one of `any`, `times`, `started` | When it alerts. any: any time, which a new one that leaves it out does. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. Left out of a change, this, windows and watch_minutes stay as they were. Changing it ends a running watch. |
+| `alert_when` | string or null | no | one of `any`, `times`, `started`, `there` | When it alerts. any: any time, which a new one that leaves it out does. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. there: only while you are there, going by POST /api/location; not for follow zones. Left out of a change, this, windows, watch_minutes and the there_ fields stay as they were. Changing it ends a running watch. |
 | `center` | object or null | no |  | The middle of a circle. |
 | `center.lat` | number | yes |  |  |
 | `center.lon` | number | yes |  |  |
@@ -2390,6 +2393,10 @@ Watch a place: you are alerted before an aircraft passes over it, or close enoug
 | `steady_anyway_seconds` | integer or null | no | 0 to 300 | For steady_only: count an aircraft that is still turning once it looks to be this many seconds away or less. 0, which a new one that leaves it out gets, is never; left out of a change, it stays as it was. |
 | `steady_only` | boolean or null | no |  | Wait for an aircraft that is turning to straighten toward the zone, unless it is so close that it passes however the turn ends. true when a new one leaves it out; left out of a change, it stays as it was. |
 | `steady_turn_seconds` | integer or null | no | 5 to 180 | For steady_only: it has to pass whether its turn ends now or goes on for up to this many seconds. Lower alerts earlier and is wrong more often. 90 when a new one leaves it out; left out of a change, it stays as it was. |
+| `there_distance_m` | number or null | no | 10 to 5000 | For arrive: how near the middle, in meters. 61 (200 feet) when left out. |
+| `there_keep_gps` | boolean | no |  | true leaves your follow zones on while you are there too. Otherwise they pause, those of the device that got there and those of any device. |
+| `there_on` | string or null | no | one of `enter`, `arrive` | For there, when you count as there. enter, the usual: as soon as you cross into the zone. arrive: once you have stayed near its middle. Either way you have left once you are at least 50 m outside. Only read with alert_when, like the three below. |
+| `there_seconds` | integer or null | no | 0 to 600 | For arrive: how long to stay near it. 10 when left out. |
 | `time_zone` | string | no |  | The time zone of the quiet hours and windows, such as America/New_York. |
 | `urgency` | string or null | no | one of `quiet`, `normal`, `high`, `emergency` | How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was. |
 | `watch_minutes` | integer | no | 0 to 1440 | How long the page's Go button watches the zone for. 60 when left out. It starts nothing itself. |
@@ -2477,6 +2484,22 @@ Like GET /api/zones/hearable, for settings that are still being chosen. Nothing 
 | `shape` | string | yes | one of `circle`, `polygon`, `follow` | As for POST /api/zones. |
 | `typical` | boolean | no |  | True for an example and not a real aircraft: a zone with a lower height limit is then measured at that limit, not left out. |
 
+## zones_leave
+
+For a zone whose alert_when is there: it stops alerting, and your follow zones carry on, as if a position had shown you leaving. While positions still come from inside, it stays off until they have shown you leave and come back.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/zones/{zone_id}/leave`](api.md#post-apizoneszone_idleave) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `zone_id` | string | yes |  | The zone's id, from GET /api/zones (zones_list over MCP). |
+
 ## zones_list
 
 The places you watch, by name, and where you last said you were. Nobody else can see them.
@@ -2542,7 +2565,7 @@ Replaces every setting of the zone, so send them all. Left out, the hearing leve
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `alert_when` | string or null | no | one of `any`, `times`, `started` | When it alerts. any: any time, which a new one that leaves it out does. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. Left out of a change, this, windows and watch_minutes stay as they were. Changing it ends a running watch. |
+| `alert_when` | string or null | no | one of `any`, `times`, `started`, `there` | When it alerts. any: any time, which a new one that leaves it out does. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. there: only while you are there, going by POST /api/location; not for follow zones. Left out of a change, this, windows, watch_minutes and the there_ fields stay as they were. Changing it ends a running watch. |
 | `center` | object or null | no |  | The middle of a circle. |
 | `center.lat` | number | yes |  |  |
 | `center.lon` | number | yes |  |  |
@@ -2580,6 +2603,10 @@ Replaces every setting of the zone, so send them all. Left out, the hearing leve
 | `steady_anyway_seconds` | integer or null | no | 0 to 300 | For steady_only: count an aircraft that is still turning once it looks to be this many seconds away or less. 0, which a new one that leaves it out gets, is never; left out of a change, it stays as it was. |
 | `steady_only` | boolean or null | no |  | Wait for an aircraft that is turning to straighten toward the zone, unless it is so close that it passes however the turn ends. true when a new one leaves it out; left out of a change, it stays as it was. |
 | `steady_turn_seconds` | integer or null | no | 5 to 180 | For steady_only: it has to pass whether its turn ends now or goes on for up to this many seconds. Lower alerts earlier and is wrong more often. 90 when a new one leaves it out; left out of a change, it stays as it was. |
+| `there_distance_m` | number or null | no | 10 to 5000 | For arrive: how near the middle, in meters. 61 (200 feet) when left out. |
+| `there_keep_gps` | boolean | no |  | true leaves your follow zones on while you are there too. Otherwise they pause, those of the device that got there and those of any device. |
+| `there_on` | string or null | no | one of `enter`, `arrive` | For there, when you count as there. enter, the usual: as soon as you cross into the zone. arrive: once you have stayed near its middle. Either way you have left once you are at least 50 m outside. Only read with alert_when, like the three below. |
+| `there_seconds` | integer or null | no | 0 to 600 | For arrive: how long to stay near it. 10 when left out. |
 | `time_zone` | string | no |  | The time zone of the quiet hours and windows, such as America/New_York. |
 | `urgency` | string or null | no | one of `quiet`, `normal`, `high`, `emergency` | How hard Pushover and iPB try to be noticed. quiet makes no sound, high gets through Pushover's quiet hours, emergency repeats until you acknowledge it or the aircraft has passed. high when a new one leaves it out; left out of a change, it stays as it was. |
 | `watch_minutes` | integer | no | 0 to 1440 | How long the page's Go button watches the zone for. 60 when left out. It starts nothing itself. |

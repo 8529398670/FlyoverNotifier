@@ -3152,10 +3152,19 @@
         "readOnlyHint": false,
         "title": "Say where you are"
       },
-      "description": "Moves your follow zones here for the next 10 minutes. Only each device's latest position is kept, in memory. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.",
+      "description": "Moves your follow zones here for the next 10 minutes. Only each device's latest position is kept, in memory. Zones whose alert_when is there switch on when it shows you there, and off when it shows you have left. Send it again as you move: the web page does while it is open, and a phone's own automation can with an API key.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "accuracy_m": {
+            "description": "How far off the position may be, in meters, if known. One that may be more than 200 m off never says that you got to a zone or left it.",
+            "maximum": 100000000,
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "altitude_m": {
             "description": "Your height above sea level in meters, if known.",
             "maximum": 10000,
@@ -3164,6 +3173,10 @@
               "number",
               "null"
             ]
+          },
+          "check_only": {
+            "description": "Only see whether you got to a zone or left one, for zones whose alert_when is there. The position is not kept, and your follow zones stay where they are.",
+            "type": "boolean"
           },
           "device_id": {
             "description": "Which of your devices this is: any id it keeps for itself. Zones with the same device_id go around it, and nothing else moves them.",
@@ -5183,11 +5196,12 @@
         "additionalProperties": false,
         "properties": {
           "alert_when": {
-            "description": "When it alerts. any: any time, which a new one that leaves it out does. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. Left out of a change, this, windows and watch_minutes stay as they were. Changing it ends a running watch.",
+            "description": "When it alerts. any: any time, which a new one that leaves it out does. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. there: only while you are there, going by POST /api/location; not for follow zones. Left out of a change, this, windows, watch_minutes and the there_ fields stay as they were. Changing it ends a running watch.",
             "enum": [
               "any",
               "times",
-              "started"
+              "started",
+              "there"
             ],
             "type": [
               "string",
@@ -5441,6 +5455,39 @@
             "description": "For steady_only: it has to pass whether its turn ends now or goes on for up to this many seconds. Lower alerts earlier and is wrong more often. 90 when a new one leaves it out; left out of a change, it stays as it was.",
             "maximum": 180,
             "minimum": 5,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "there_distance_m": {
+            "description": "For arrive: how near the middle, in meters. 61 (200 feet) when left out.",
+            "maximum": 5000,
+            "minimum": 10,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "there_keep_gps": {
+            "description": "true leaves your follow zones on while you are there too. Otherwise they pause, those of the device that got there and those of any device.",
+            "type": "boolean"
+          },
+          "there_on": {
+            "description": "For there, when you count as there. enter, the usual: as soon as you cross into the zone. arrive: once you have stayed near its middle. Either way you have left once you are at least 50 m outside. Only read with alert_when, like the three below.",
+            "enum": [
+              "enter",
+              "arrive"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "there_seconds": {
+            "description": "For arrive: how long to stay near it. 10 when left out.",
+            "maximum": 600,
+            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -5803,6 +5850,32 @@
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Say that you have left a zone"
+      },
+      "description": "For a zone whose alert_when is there: it stops alerting, and your follow zones carry on, as if a position had shown you leaving. While positions still come from inside, it stays off until they have shown you leave and come back.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "zone_id": {
+            "description": "The zone's id, from GET /api/zones (zones_list over MCP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "zone_id"
+        ],
+        "type": "object"
+      },
+      "name": "zones_leave",
+      "route": "POST /api/zones/{zone_id}/leave",
+      "title": "Say that you have left a zone"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
         "readOnlyHint": true,
         "title": "List your zones"
       },
@@ -5906,11 +5979,12 @@
         "additionalProperties": false,
         "properties": {
           "alert_when": {
-            "description": "When it alerts. any: any time, which a new one that leaves it out does. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. Left out of a change, this, windows and watch_minutes stay as they were. Changing it ends a running watch.",
+            "description": "When it alerts. any: any time, which a new one that leaves it out does. times: only for aircraft that reach it in one of windows. started: only while a watch from POST /api/zones/{zone_id}/watch (zones_watch over MCP) is running. there: only while you are there, going by POST /api/location; not for follow zones. Left out of a change, this, windows, watch_minutes and the there_ fields stay as they were. Changing it ends a running watch.",
             "enum": [
               "any",
               "times",
-              "started"
+              "started",
+              "there"
             ],
             "type": [
               "string",
@@ -6164,6 +6238,39 @@
             "description": "For steady_only: it has to pass whether its turn ends now or goes on for up to this many seconds. Lower alerts earlier and is wrong more often. 90 when a new one leaves it out; left out of a change, it stays as it was.",
             "maximum": 180,
             "minimum": 5,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "there_distance_m": {
+            "description": "For arrive: how near the middle, in meters. 61 (200 feet) when left out.",
+            "maximum": 5000,
+            "minimum": 10,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "there_keep_gps": {
+            "description": "true leaves your follow zones on while you are there too. Otherwise they pause, those of the device that got there and those of any device.",
+            "type": "boolean"
+          },
+          "there_on": {
+            "description": "For there, when you count as there. enter, the usual: as soon as you cross into the zone. arrive: once you have stayed near its middle. Either way you have left once you are at least 50 m outside. Only read with alert_when, like the three below.",
+            "enum": [
+              "enter",
+              "arrive"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "there_seconds": {
+            "description": "For arrive: how long to stay near it. 10 when left out.",
+            "maximum": 600,
+            "minimum": 0,
             "type": [
               "integer",
               "null"

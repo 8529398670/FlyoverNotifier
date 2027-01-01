@@ -128,6 +128,7 @@ turn is assumed to go on for a minute and then straighten. Over the API this is
 | Any time (24/7) | Always |
 | At set times | Only aircraft that reach it in those times, on the days you tick. Up to 10, and one can run past midnight |
 | Only for a while | For the next minutes or hours you type, up to 24 hours. It starts when you press **Start**, or on a phone when you save. Then it is off until you start it again |
+| When I'm there | Only while you are at the zone: see below |
 
 While a zone is started this way it alerts in quiet hours too. **Stop** ends it
 early. The server does the watching, so you can close the page. Over the API:
@@ -141,6 +142,33 @@ comes back on, and still goes off at five. Turned on this way, a zone with set
 times, or only for a while, alerts about everything, in quiet hours too. **Turn
 on** and **Turn off** are for good. Over the API: `POST
 /api/zones/{zone_id}/switch` with `enabled` and `minutes`.
+
+**When I'm there** turns a zone on when you get to it. It is for circles and
+drawn shapes. The phone only has to show the server that you are there: from
+then on the server watches, and the page can be closed.
+
+| Setting | Meaning |
+|---|---|
+| Turn on when | **I cross into the zone**, or **I arrive near the center** and stay there. Over the API: `there_on`, `enter` or `arrive` |
+| How near | For arriving: 200 feet from the center unless you change it, 10 to 5000 meters. `there_distance_m` |
+| Stay for | For arriving: 10 seconds unless you change it, 0 to 600. `there_seconds` |
+| Meanwhile, the zone that goes where I go | **Pauses**, or **Stays on too**. Only the zone of the phone that arrived pauses, and one that goes around any device. `there_keep_gps` |
+
+- Opening the page when you are already there counts as arriving. It checks where
+  you are while it is in front, even with **Follow my location** off. The check
+  moves no zone, and the position is not kept.
+- If the browser would ask for your location first, a **Check my location**
+  button shows over the map instead.
+- Arriving at another such zone switches to it. Where two overlap, the one you
+  reached last is on.
+- It turns off once a position shows you at least 50 meters outside. If the page
+  was closed when you left, that is the next time you open it somewhere else, or
+  press **I've left** on the zone's row under Alerts, or in the **On** menu over
+  the map.
+- Quiet hours apply. That you are there is saved with the zone, and where you
+  are is not.
+- A phone's own automation can do the same with an API key: `POST /api/location`
+  with `check_only`, and `POST /api/zones/{zone_id}/leave`.
 
 Outside its alert times a zone sends nothing, but keeps learning for the
 Analysis screen. Switching it off stops that too.

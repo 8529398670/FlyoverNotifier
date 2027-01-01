@@ -108,6 +108,13 @@ type ZoneSettings struct {
 	AlertWhen    string        `json:"alert_when,omitempty"`
 	Windows      []AlertWindow `json:"windows,omitempty"`
 	WatchMinutes int           `json:"watch_minutes,omitempty"`
+	// ThereOn is what counts as being there, for WhenThere: see zone_there.go.
+	// ThereDistanceM and ThereSeconds are how near the middle and for how long,
+	// for ThereArrive. ThereKeepGPS leaves zones that follow the person on too.
+	ThereOn        string  `json:"there_on,omitempty"`
+	ThereDistanceM float64 `json:"there_distance_m,omitempty"`
+	ThereSeconds   int     `json:"there_seconds,omitempty"`
+	ThereKeepGPS   bool    `json:"there_keep_gps,omitempty"`
 }
 
 type Zone struct {
@@ -127,6 +134,13 @@ type Zone struct {
 	// switched for.
 	Switches      []time.Time `json:"switches,omitempty"`
 	SwitchMinutes int         `json:"switch_minutes,omitempty"`
+	// Arrivals is which of the person's devices are there, for WhenThere, and
+	// ThereSetAt when what counts as there was last changed.
+	Arrivals   []Arrival `json:"arrivals,omitempty"`
+	ThereSetAt time.Time `json:"there_set_at,omitzero"`
+	// PausedBy is the zone someone is at while this one, which follows them, is
+	// left out for it. ListZones fills it in.
+	PausedBy string `json:"-"`
 	CreatedAt time.Time `json:"created_at"`
 	SoftDelete
 }
@@ -309,10 +323,12 @@ func ListZones( store *db.Store , user_id uint64 ) ( zones []*Zone , err error )
 		zone := item.( *Zone )
 		if zone.Deleted() == false && ( user_id == 0 || zone.UserID == user_id ) {
 			zone.settle( now )
+			zone.ownArrivals()
 			zones = append( zones , zone )
 		}
 		return true
 	} )
+	pauseFollowers( zones )
 	sort.Slice( zones , func( i int , j int ) bool {
 		a , b := strings.ToLower( zones[ i ].Name ) , strings.ToLower( zones[ j ].Name )
 		return a < b || ( a == b && zones[ i ].ID < zones[ j ].ID )
@@ -387,11 +403,20 @@ func UpdateZone( store *db.Store , user_id uint64 , zone_id string , settings Zo
 			settings.AlertWhen , settings.Windows , settings.WatchMinutes = found.AlertWhen , found.Windows , found.WatchMinutes
 			// The windows are in this time zone.
 			if len( found.Windows ) > 0 { settings.TimeZone = found.TimeZone }
+			settings.ThereOn , settings.ThereDistanceM , settings.ThereSeconds , settings.ThereKeepGPS = found.ThereOn , found.ThereDistanceM , found.ThereSeconds , found.ThereKeepGPS
+			// Made to follow, it has nowhere to wait at.
+			if settings.Shape == ShapeFollow && settings.WhenOr() == WhenThere {
+				settings.AlertWhen = WhenAny
+				if tx_err = settings.checkThere(); tx_err != nil { return }
+			}
 		} else if settings.AlertWhen != found.AlertWhen {
 			// Choosing when it alerts ends a watch from before.
 			found.WatchUntil = nil
 		}
 		if settings.WatchMinutes != found.WatchMinutes { found.SwitchMinutes = 0 }
+		found.ownArrivals()
+		// Being there meant something else before.
+		if settings.sameThere( &found.ZoneSettings ) == false { found.Arrivals , found.ThereSetAt = nil , time.Now().UTC() }
 		found.ZoneSettings = settings
 		if device == nil { device = &ZoneDevice{ ID: found.DeviceID , Name: found.DeviceName } }
 		found.follow( *device )

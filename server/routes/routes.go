@@ -95,6 +95,7 @@ type Handlers struct {
 	// starts the feed.
 	Feed     *adsb.Feed
 	Live     *flyover.Live
+	Arrivals *flyover.Arrivals
 	// Views is the maps people have open, which the feed asks about too.
 	Views    *flyover.Views
 	Notifier *push.Notifier
@@ -154,6 +155,7 @@ func New( manager *instances.Manager , settings *config.Holder , guard *security
 		Version:  version,
 		Feed:     adsb.New( manager.Control() , settings ),
 		Live:     flyover.NewLive(),
+		Arrivals: flyover.NewArrivals(),
 		Views:    flyover.NewViews(),
 		Routes:   flights.NewRoutes(),
 		Airports: flights.NewAirports(),

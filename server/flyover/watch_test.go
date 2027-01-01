@@ -63,6 +63,22 @@ func TestAWatchAlertsUntilItEnds( t *testing.T ) {
 	if _ , err = models.UpdateZone( store , user.ID , zones[ 0 ].ID , changed , nil , models.Keep{} ); err != nil { t.Fatal( err ) }
 	if sent , _ , _ := alerts( store ); sent != 1 { t.Fatalf( "any time: %d" , sent ) }
 
+	// While they are there, with no position known any more: the page is closed.
+	changed.AlertWhen = models.WhenThere
+	if _ , err = models.UpdateZone( store , user.ID , zones[ 0 ].ID , changed , nil , models.Keep{} ); err != nil { t.Fatal( err ) }
+	nobody := func( string ) bool { return false }
+	for place , want := range map[ string ]int{ zones[ 0 ].ID: 1 , "": 0 } {
+		if err = models.MoveArrivals( store , user.ID , "phone" , place , nobody , now ); err != nil { t.Fatal( err ) }
+		if sent , _ , _ := alerts( store ); sent != want { t.Fatalf( "there %q: %d" , place , sent ) }
+	}
+
+	// The zone that follows them waits meanwhile, unless it was started.
+	around := &models.Zone{ ZoneSettings: models.ZoneSettings{ Shape: models.ShapeFollow } , PausedBy: "z" }
+	if around.AlertsAt( now ) { t.Fatal( "it is paused" ) }
+	until := now.Add( time.Hour )
+	around.WatchUntil = &until
+	if around.AlertsAt( now ) == false { t.Fatal( "it was started by hand" ) }
+
 	// Only a zone that is on and stays in one place learns.
 	off , follows := zones[ 0 ].ZoneSettings , zones[ 0 ].ZoneSettings
 	off.Enabled , follows.Shape = false , models.ShapeFollow
